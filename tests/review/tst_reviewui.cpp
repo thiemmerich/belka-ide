@@ -1,6 +1,8 @@
 #include "review/commentpopover.h"
 #include "review/reviewsession.h"
 #include "review/sendreviewdialog.h"
+#include "../app/comboprobe.h"
+#include "theme/theme.h"
 
 #include <QComboBox>
 #include <QDir>
@@ -11,6 +13,8 @@
 #include <QTest>
 
 namespace belka::review {
+
+namespace theme = belka::theme;
 
 namespace {
 
@@ -48,6 +52,7 @@ private slots:
     void dialogHeaderNamesWorktreeWhenAgentIsOutside();
     void dialogOmitsHeaderWhenAgentIsInside();
     void dialogDisablesAgentWhenSpaceHasNoAgent();
+    void agentComboIsDark();
 };
 
 void TstReviewUi::popoverSubmitsComment()
@@ -94,6 +99,27 @@ void TstReviewUi::dialogSendsToAgentWhenFree()
     QCOMPARE(dialog.destination(), SendReviewDialog::Destination::Agent);
     QCOMPARE(dialog.previewText(), session.agentPrompt(QStringLiteral("p1")));
     QVERIFY(dialog.canSend());
+}
+
+void TstReviewUi::agentComboIsDark()
+{
+    theme::setAccent(theme::Accent::Yellow);
+    ReviewSession session;
+    fillTwoComments(session);
+    SendReviewDialog dialog(session, QStringLiteral("p1"),
+                            {{QStringLiteral("p1"), QStringLiteral("alpha"), QString(), false},
+                             {QStringLiteral("p2"), QStringLiteral("beta"), QString(), false}},
+                            QString());
+    dialog.resize(640, 480);
+    dialog.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+    auto* box = dialog.findChild<QComboBox*>();
+    QVERIFY(box);
+    QVERIFY(box->isVisible());
+    box->setCurrentIndex(0);
+    QVERIFY(nearColor(comboFieldColor(box), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(box, 1), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(box, 0), theme::accent()));
 }
 
 void TstReviewUi::dialogForcesPullRequestWhenAgentBlocked()

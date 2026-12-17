@@ -2,6 +2,8 @@
 #include "app/noteitem.h"
 #include "backend/agentbackend.h"
 #include "herdr/herdrtypes.h"
+#include "theme/theme.h"
+#include "comboprobe.h"
 
 #include <QApplication>
 #include <QCoreApplication>
@@ -33,6 +35,7 @@ using belka::app::NoteItem;
 using belka::app::noteColorFor;
 using belka::protocol::Note;
 namespace protocol = belka::protocol;
+namespace theme = belka::theme;
 
 namespace {
 
@@ -399,6 +402,7 @@ class tst_BoardView : public QObject {
 private slots:
     void initTestCase();
     void opensGeneralBoardAndListsItsNotes();
+    void boardComboIsDark();
     void addNoteCreatesAndOpensPanel();
     void draggedNoteCallsMoveNote();
     void snapshotDuringDragKeepsNoteUnderMouse();
@@ -472,6 +476,31 @@ void tst_BoardView::opensGeneralBoardAndListsItsNotes()
     QVERIFY(view.findChild<NoteItem*>(QStringLiteral("note-g1")));
     QVERIFY(!view.findChild<NoteItem*>(QStringLiteral("note-w1-1")));
     QCOMPARE(status.last().first().toString(), QStringLiteral("1 post-it(s)"));
+}
+
+void tst_BoardView::boardComboIsDark()
+{
+    theme::setAccent(theme::Accent::Yellow);
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Ideia geral")),
+                     makeNote(QStringLiteral("w1-1"), QStringLiteral("w1"), QStringLiteral("Do space"))};
+
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    view.setActive(true);
+    view.setBackend(&backend);
+    view.setSnapshot(makeSnapshot());
+
+    auto* box = view.findChild<QComboBox*>(QStringLiteral("boardSelect"));
+    QVERIFY(box);
+    QVERIFY(box->count() >= 2);
+    QVERIFY(box->isVisible());
+    box->setCurrentIndex(0);
+    QVERIFY(nearColor(comboFieldColor(box), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(box, box->count() - 1), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(box, 0), theme::accent()));
 }
 
 void tst_BoardView::addNoteCreatesAndOpensPanel()

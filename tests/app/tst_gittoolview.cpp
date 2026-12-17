@@ -3,6 +3,7 @@
 #include "theme/theme.h"
 #include "diff/sidebysidediffview.h"
 #include "diff/unifieddiffview.h"
+#include "comboprobe.h"
 
 #include <QAbstractItemModel>
 #include <QClipboard>
@@ -28,6 +29,8 @@ using belka::app::GitToolView;
 using belka::app::ReviewTarget;
 using belka::diff::SideBySideDiffView;
 using belka::diff::UnifiedDiffView;
+
+namespace theme = belka::theme;
 
 namespace {
 
@@ -122,6 +125,7 @@ private slots:
     void showsFirstFileOfTarget();
     void promptAgentSendsOnlyToIdleAgent();
     void copyPromptPutsTextInClipboard();
+void promptAgentComboIsDark();
     void showsSideBySideDiff();
     void onlyVisibleDiffViewIsMounted();
     void navigatesFilesWithoutWrapping();
@@ -214,6 +218,24 @@ void TstGitToolView::promptAgentSendsOnlyToIdleAgent()
     QVERIFY(!send->isEnabled());
     send->click();
     QCOMPARE(spy.count(), 1);
+}
+
+void TstGitToolView::promptAgentComboIsDark()
+{
+    theme::setAccent(theme::Accent::Yellow);
+    GitToolView view;
+    view.resize(900, 700);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    view.setPromptAgents({{QStringLiteral("w1:p1"), QStringLiteral("alpha"), false},
+                          {QStringLiteral("w1:p2"), QStringLiteral("beta"), false}});
+    auto* box = view.findChild<QComboBox*>(QStringLiteral("gitPromptAgent"));
+    QVERIFY(box);
+    QVERIFY(box->isVisible());
+    box->setCurrentIndex(0);
+    QVERIFY(nearColor(comboFieldColor(box), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(box, 1), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(box, 0), theme::accent()));
 }
 
 void TstGitToolView::copyPromptPutsTextInClipboard()

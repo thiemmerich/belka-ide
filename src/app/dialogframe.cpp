@@ -37,12 +37,11 @@ QString frameStyleSheet()
         "QLineEdit, QComboBox, QPlainTextEdit { color: #C8CCD4; background: #1E1F22; border: 1px solid #4A4E55;"
         " border-radius: 4px; padding: 4px 6px; selection-background-color: %4; selection-color: %1; }"
         "QLineEdit:focus, QComboBox:focus { border: 1px solid %2; }"
-        "QComboBox QAbstractItemView { color: #C8CCD4; background: #2B2D30; border: 1px solid #4A4E55;"
-        " selection-background-color: #343B47; selection-color: #C8CCD4; outline: none; }"
         "QListWidget, QTreeWidget { color: #C8CCD4; background: #1E1F22; border: 1px solid #4A4E55; border-radius: 4px; }"
         "QScrollArea { background: transparent; border: none; }"
         "QScrollArea > QWidget { background: transparent; }")
-        .arg(theme::accentText().name(), theme::accent().name(), theme::accentHover().name(), theme::accent().name());
+        .arg(theme::accentText().name(), theme::accent().name(), theme::accentHover().name(), theme::accent().name())
+        + theme::comboStyleSheet();
 }
 
 QString sizeSettingsKey(const QString& key)

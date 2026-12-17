@@ -5,6 +5,7 @@
 #include "app/settingsview.h"
 #include "backend/agentbackend.h"
 #include "theme/theme.h"
+#include "../app/comboprobe.h"
 
 #include <QAbstractItemView>
 #include <QApplication>
@@ -462,26 +463,12 @@ void TstSettingsView::instructionsTargetComboIsDark()
     const QImage field = target->grab().toImage();
     QVERIFY(QColor(field.pixel(3, field.height() / 2)).red() < 0x40);
 
-    const auto popupPixel = [target](int row) {
-        target->showPopup();
-        QTest::qWait(50);
-        QAbstractItemView* list = target->view();
-        const QImage image = list->viewport()->grab().toImage();
-        const QRect rect = list->visualRect(list->model()->index(row, 0));
-        const QColor color(image.pixel(image.width() - 4, rect.center().y()));
-        target->hidePopup();
-        QTest::qWait(20);
-        return color;
-    };
-    const auto near = [](const QColor& actual, const QColor& expected) {
-        return qAbs(actual.red() - expected.red()) <= 16 && qAbs(actual.green() - expected.green()) <= 16
-            && qAbs(actual.blue() - expected.blue()) <= 16;
-    };
-    QVERIFY(near(popupPixel(target->count() - 1), QColor(0x1E, 0x1F, 0x22)));
-    QVERIFY(near(popupPixel(0), theme::accent()));
+    QVERIFY(nearColor(comboFieldColor(target), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(target, target->count() - 1), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(target, 0), theme::accent()));
 
     theme::setAccent(theme::Accent::Blue);
-    QVERIFY(near(popupPixel(0), QColor(0x35, 0x74, 0xF0)));
+    QVERIFY(nearColor(comboPopupColor(target, 0), QColor(0x35, 0x74, 0xF0)));
     theme::setAccent(theme::Accent::Yellow);
 }
 
