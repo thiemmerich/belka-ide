@@ -17,6 +17,7 @@ private slots:
     void gitFileCountKeepsZeroPlural();
     void serverErrorKeyIsPortuguese();
     void serverErrorWithoutKeyKeepsMessage();
+    void englishLoadsItsPluralForms();
 };
 
 void TstTranslations::initTestCase()
@@ -79,6 +80,13 @@ void TstTranslations::serverErrorWithoutKeyKeepsMessage()
                                   {QStringLiteral("key"), QStringLiteral("key_from_the_future")},
                                   {QStringLiteral("message"), QStringLiteral("something new")}};
     QCOMPARE(belka::backend::serverErrorText(unknownKey), QStringLiteral("something new"));
+}
+
+void TstTranslations::englishLoadsItsPluralForms()
+{
+    belka::app::language::install(QCoreApplication::instance(), QStringLiteral("en"));
+    QCOMPARE(QCoreApplication::translate("belka::app::ActivityView", "%n agent(s)", nullptr, 2), QStringLiteral("2 agents"));
+    QCOMPARE(QCoreApplication::translate("belka::app::ActivityView", "%n agent(s)", nullptr, 1), QStringLiteral("1 agent"));
 }
 
 QTEST_MAIN(TstTranslations)

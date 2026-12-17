@@ -40,16 +40,16 @@ QString resolve(const QString& setting, const QStringList& uiLanguages)
 
 void install(QCoreApplication* app, const QString& resolved)
 {
-    if (resolved == QLatin1String("en"))
-        return;
     const QLocale locale(resolved);
 
-    auto* qtTranslator = new QTranslator(app);
-    if (qtTranslator->load(locale, QStringLiteral("qtbase"), QStringLiteral("_"),
-                           QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
-        app->installTranslator(qtTranslator);
-    } else {
-        delete qtTranslator;
+    if (resolved != QLatin1String("en")) {
+        auto* qtTranslator = new QTranslator(app);
+        if (qtTranslator->load(locale, QStringLiteral("qtbase"), QStringLiteral("_"),
+                               QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
+            app->installTranslator(qtTranslator);
+        } else {
+            delete qtTranslator;
+        }
     }
 
     auto* belkaTranslator = new QTranslator(app);

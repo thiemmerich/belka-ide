@@ -112,6 +112,7 @@ private slots:
     void instructionsInstallAndRemoveKeepRestOfFile();
     void instructionsOutdatedBlockIsReplaced();
     void instructionsSpaceTargetFollowsSpaceFolder();
+    void instructionsSpaceTargetIsStoredByKind();
     void usesTwoIslands();
     void rightTitleFollowsSection();
     void narrowWindowUsesOneColumn();
@@ -440,6 +441,33 @@ void TstSettingsView::instructionsSpaceTargetFollowsSpaceFolder()
     confirmNextDialog();
     view.findChild<QPushButton*>(QStringLiteral("instructionsInstall"))->click();
     QVERIFY(QFile::exists(dir.filePath(QStringLiteral("AGENTS.md"))));
+    QCOMPARE(state->text(), QStringLiteral("installed"));
+}
+
+void TstSettingsView::instructionsSpaceTargetIsStoredByKind()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    {
+        app::SettingsView view(nullptr);
+        auto* target = view.findChild<QComboBox*>(QStringLiteral("instructionsTarget"));
+        QVERIFY(target);
+        target->setCurrentIndex(target->findData(QStringLiteral("space")));
+        view.setSpaceFolder(dir.path());
+        confirmNextDialog();
+        view.findChild<QPushButton*>(QStringLiteral("instructionsInstall"))->click();
+    }
+    QSettings stored(QStringLiteral("belka"), QStringLiteral("belka-ide"));
+    QCOMPARE(stored.value(QStringLiteral("agents/instructionsTarget")).toString(), QStringLiteral("space"));
+
+    stored.setValue(QStringLiteral("agents/instructionsTarget"), QStringLiteral("AGENTS.md na pasta do space atual"));
+    stored.sync();
+    app::SettingsView view(nullptr);
+    auto* target = view.findChild<QComboBox*>(QStringLiteral("instructionsTarget"));
+    auto* state = view.findChild<QLabel*>(QStringLiteral("instructionsState"));
+    QVERIFY(target && state);
+    QCOMPARE(target->currentData().toString(), QStringLiteral("space"));
+    view.setSpaceFolder(dir.path());
     QCOMPARE(state->text(), QStringLiteral("installed"));
 }
 

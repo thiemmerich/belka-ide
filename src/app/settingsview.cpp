@@ -71,6 +71,7 @@ constexpr auto kSpaceTargetLabel = QT_TRANSLATE_NOOP("belka::app::SettingsView",
 constexpr auto kOtherTargetLabel = QT_TRANSLATE_NOOP("belka::app::SettingsView", "Other file…");
 constexpr auto kSpaceTargetData = "space";
 constexpr auto kOtherTargetData = "other";
+constexpr auto kLegacySpaceTargetLabel = "AGENTS.md na pasta do space atual";
 constexpr int kSnippetPadding = 28;
 constexpr auto kSectionKey = "settings/section";
 
@@ -837,7 +838,11 @@ QWidget* SettingsView::buildAgentsPage()
     m_instructionsTarget->addItem(QCoreApplication::translate("belka::app::SettingsView", kOtherTargetLabel), QLatin1String(kOtherTargetData));
     QSettings stored(QStringLiteral("belka"), QStringLiteral("belka-ide"));
     const QString lastTarget = stored.value(QLatin1String(kInstructionsTargetKey)).toString();
-    const int lastIndex = m_instructionsTarget->findText(lastTarget);
+    int lastIndex = m_instructionsTarget->findData(lastTarget);
+    if (lastIndex < 0 && lastTarget == QLatin1String(kLegacySpaceTargetLabel))
+        lastIndex = m_instructionsTarget->findData(QLatin1String(kSpaceTargetData));
+    if (lastIndex < 0)
+        lastIndex = m_instructionsTarget->findText(lastTarget);
     m_instructionsTarget->setCurrentIndex(lastIndex);
     if (lastIndex < 0)
         m_instructionsTarget->setEditText(lastTarget);
@@ -1049,7 +1054,12 @@ void SettingsView::writeInstructions(const QString& path, const QString& content
         return;
     }
     QSettings stored(QStringLiteral("belka"), QStringLiteral("belka-ide"));
-    stored.setValue(QLatin1String(kInstructionsTargetKey), m_instructionsTarget->currentText().trimmed());
+    const int index = m_instructionsTarget->currentIndex();
+    const QString text = m_instructionsTarget->currentText().trimmed();
+    const QString kind = index >= 0 && text == m_instructionsTarget->itemText(index)
+        ? m_instructionsTarget->itemData(index).toString()
+        : QString();
+    stored.setValue(QLatin1String(kInstructionsTargetKey), kind.isEmpty() ? text : kind);
     refreshInstructions();
 }
 
