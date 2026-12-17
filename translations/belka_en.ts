@@ -2,6 +2,17 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en" sourcelanguage="en">
 <context>
+    <name>AgentBackend</name>
+    <message>
+        <source>not supported on this server</source>
+        <translation>not supported on this server</translation>
+    </message>
+    <message>
+        <source>not supported by this backend</source>
+        <translation>not supported by this backend</translation>
+    </message>
+</context>
+<context>
     <name>AgentInstructions</name>
     <message>
         <source>Could not create the folder %1</source>
@@ -45,6 +56,209 @@
     <message>
         <source>connection to belka-server dropped</source>
         <translation>connection to belka-server dropped</translation>
+    </message>
+</context>
+<context>
+    <name>BelkaErrors</name>
+    <message>
+        <source>space name is empty</source>
+        <translation>space name is empty</translation>
+    </message>
+    <message>
+        <source>space folder does not exist</source>
+        <translation>space folder does not exist</translation>
+    </message>
+    <message>
+        <source>could not generate an id</source>
+        <translation>could not generate an id</translation>
+    </message>
+    <message>
+        <source>could not write to the database</source>
+        <translation>could not write to the database</translation>
+    </message>
+    <message>
+        <source>space not found</source>
+        <translation>space not found</translation>
+    </message>
+    <message>
+        <source>invalid terminal size</source>
+        <translation>invalid terminal size</translation>
+    </message>
+    <message>
+        <source>terminal folder does not exist</source>
+        <translation>terminal folder does not exist</translation>
+    </message>
+    <message>
+        <source>command is empty</source>
+        <translation>command is empty</translation>
+    </message>
+    <message>
+        <source>could not open the terminal</source>
+        <translation>could not open the terminal</translation>
+    </message>
+    <message>
+        <source>terminal not found</source>
+        <translation>terminal not found</translation>
+    </message>
+    <message>
+        <source>terminal name is empty</source>
+        <translation>terminal name is empty</translation>
+    </message>
+    <message>
+        <source>terminal is still running</source>
+        <translation>terminal is still running</translation>
+    </message>
+    <message>
+        <source>terminal has no agent session</source>
+        <translation>terminal has no agent session</translation>
+    </message>
+    <message>
+        <source>terminal is not running</source>
+        <translation>terminal is not running</translation>
+    </message>
+    <message>
+        <source>terminal is not an agent</source>
+        <translation>terminal is not an agent</translation>
+    </message>
+    <message>
+        <source>agent is waiting for confirmation</source>
+        <translation>agent is waiting for confirmation</translation>
+    </message>
+    <message>
+        <source>invalid status</source>
+        <translation>invalid status</translation>
+    </message>
+    <message>
+        <source>board not found</source>
+        <translation>board not found</translation>
+    </message>
+    <message>
+        <source>post-it not found</source>
+        <translation>post-it not found</translation>
+    </message>
+    <message>
+        <source>post-it is not in the queue</source>
+        <translation>post-it is not in the queue</translation>
+    </message>
+    <message>
+        <source>done post-it not found</source>
+        <translation>done post-it not found</translation>
+    </message>
+    <message>
+        <source>undo expired or does not exist</source>
+        <translation>undo expired or does not exist</translation>
+    </message>
+    <message>
+        <source>activity text is empty</source>
+        <translation>activity text is empty</translation>
+    </message>
+    <message>
+        <source>activity not found</source>
+        <translation>activity not found</translation>
+    </message>
+    <message>
+        <source>worktree path must be absolute</source>
+        <translation>worktree path must be absolute</translation>
+    </message>
+    <message>
+        <source>path is not a git worktree</source>
+        <translation>path is not a git worktree</translation>
+    </message>
+    <message>
+        <source>worktree was not set by this terminal</source>
+        <translation>worktree was not set by this terminal</translation>
+    </message>
+    <message>
+        <source>terminal has no agent command</source>
+        <translation>terminal has no agent command</translation>
+    </message>
+    <message>
+        <source>agent is already running</source>
+        <translation>agent is already running</translation>
+    </message>
+    <message>
+        <source>agent is already starting</source>
+        <translation>agent is already starting</translation>
+    </message>
+    <message>
+        <source>another program is running in this terminal</source>
+        <translation>another program is running in this terminal</translation>
+    </message>
+    <message>
+        <source>stop the agent before forgetting its command</source>
+        <translation>stop the agent before forgetting its command</translation>
+    </message>
+    <message>
+        <source>no agent is running in this terminal</source>
+        <translation>no agent is running in this terminal</translation>
+    </message>
+    <message>
+        <source>agent is working</source>
+        <translation>agent is working</translation>
+    </message>
+    <message>
+        <source>invalid token</source>
+        <translation>invalid token</translation>
+    </message>
+    <message>
+        <source>command must start with a known agent, such as claude or codex</source>
+        <translation>command must start with a known agent, such as claude or codex</translation>
+    </message>
+    <message>
+        <source>command contains disallowed shell characters</source>
+        <translation>command contains disallowed shell characters</translation>
+    </message>
+    <message>
+        <source>post-it title is empty</source>
+        <translation>post-it title is empty</translation>
+    </message>
+    <message>
+        <source>unknown post-it color: %1</source>
+        <translation>unknown post-it color: %1</translation>
+    </message>
+    <message>
+        <source>unknown method: %1</source>
+        <translation>unknown method: %1</translation>
+    </message>
+    <message>
+        <source>another belka-server instance is already running</source>
+        <translation>another belka-server instance is already running</translation>
+    </message>
+    <message>
+        <source>invalid JSON</source>
+        <translation>invalid JSON</translation>
+    </message>
+    <message>
+        <source>connection is already identified</source>
+        <translation>connection is already identified</translation>
+    </message>
+    <message>
+        <source>only valid for the terminal itself</source>
+        <translation>only valid for the terminal itself</translation>
+    </message>
+    <message>
+        <source>only the space manager can do this</source>
+        <translation>only the space manager can do this</translation>
+    </message>
+    <message>
+        <source>the manager does not act on its own terminal</source>
+        <translation>the manager does not act on its own terminal</translation>
+    </message>
+    <message>
+        <source>outside this terminal&apos;s space</source>
+        <translation>outside this terminal's space</translation>
+    </message>
+    <message>
+        <source>only the window can do this</source>
+        <translation>only the window can do this</translation>
+    </message>
+    <message>
+        <source>outside this terminal&apos;s board</source>
+        <translation>outside this terminal's board</translation>
+    </message>
+    <message>
+        <source>outside this terminal&apos;s activities</source>
+        <translation>outside this terminal's activities</translation>
     </message>
 </context>
 <context>
@@ -113,6 +327,13 @@
     <message>
         <source>Cancel</source>
         <translation>Cancel</translation>
+    </message>
+</context>
+<context>
+    <name>Repository</name>
+    <message>
+        <source>No changes in %1</source>
+        <translation>No changes in %1</translation>
     </message>
 </context>
 <context>
