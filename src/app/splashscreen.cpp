@@ -111,7 +111,7 @@ void SplashScreen::tryFinish()
     m_finishQueued = true;
     QTimer::singleShot(static_cast<int>(remaining), this, [this] {
         m_finishQueued = false;
-        finish();
+        tryFinish();
     });
 }
 
