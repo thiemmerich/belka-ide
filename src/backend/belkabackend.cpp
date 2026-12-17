@@ -200,6 +200,7 @@ herdr::Snapshot toHerdr(const protocol::Snapshot& state)
         agent.mcpConnected = terminal.mcpConnected;
         agent.canWriteGeneral = terminal.canWriteGeneral;
         agent.manager = terminal.manager;
+        agent.agentCommand = terminal.agentCommand;
         snapshot.agents.append(agent);
     }
     return snapshot;
@@ -390,6 +391,22 @@ void BelkaBackend::setTerminalPermissions(const QString& paneId, bool canWriteGe
 bool BelkaBackend::supportsAgentManager() const
 {
     return true;
+}
+
+void BelkaBackend::forgetAgentCommand(const QString& paneId, Done done)
+{
+    request(QStringLiteral("agent.forgetCommand"), {{QStringLiteral("terminalId"), paneId}},
+            [this, done, paneId](const QJsonObject& response) {
+                finish(response, done, paneId);
+                if (response.contains(QStringLiteral("error"))) {
+                    return;
+                }
+                if (const auto terminal = protocol::terminalFromJson(response.value(QStringLiteral("result")).toObject())) {
+                    upsert(m_state.terminals, *terminal);
+                    rebuildSnapshot();
+                    emit snapshotChanged();
+                }
+            });
 }
 
 void BelkaBackend::setTerminalManager(const QString& paneId, bool manager, Done done)

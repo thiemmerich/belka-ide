@@ -474,6 +474,21 @@ private slots:
                  QStringLiteral("só o manager do space pode fazer isso"));
     }
 
+    void startAgentForwardsCommandToServer()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("start_agent"), {{QStringLiteral("name"), QStringLiteral("agent-belka-worker2")},
+                                                       {QStringLiteral("command"), QStringLiteral("claude --model haiku")}}),
+            toolCall(2, QStringLiteral("start_agent"), {{QStringLiteral("name"), QStringLiteral("agent-belka-worker1")}}),
+        }, kToken);
+        QCOMPARE(resultText(run.replyFor(1).value(QStringLiteral("result")).toObject()),
+                 QStringLiteral("Agent started: agent-belka-worker2."));
+        const QJsonObject withCommand = findRequest(QStringLiteral("agent.start")).value(QStringLiteral("params")).toObject();
+        QCOMPARE(withCommand.value(QStringLiteral("command")).toString(), QStringLiteral("claude --model haiku"));
+        QCOMPARE(resultText(run.replyFor(2).value(QStringLiteral("result")).toObject()),
+                 QStringLiteral("só o manager do space pode fazer isso"));
+    }
+
     void agentOfAnotherSpaceIsNotFoundAndNotContacted()
     {
         const Run run = runMcp(BELKA_MCP_PATH, {}, {

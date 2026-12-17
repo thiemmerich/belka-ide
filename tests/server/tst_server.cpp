@@ -2,6 +2,7 @@
 #include "server/controlserver.h"
 #include "server/serverstate.h"
 #include "server/store.h"
+#include "server/terminalsession.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -340,6 +341,9 @@ private slots:
     void agentStartTypesCommandOnLiveTerminal();
     void agentStartResumesStoppedTerminalAfterRestart();
     void agentRefusesWhenOtherProgramIsInFront();
+    void agentStartOnShellSavesKnownCommand();
+    void agentStartRefusesUnsafeOrUnknownCommand();
+    void agentForgetsSavedCommandAndBecomesShell();
     void stateSurvivesRestartWithTerminalsDead();
     void identifyRequiresValidToken();
     void mcpConnectedFollowsMcpClients();
@@ -386,6 +390,9 @@ private slots:
     void identifiedAgentWorksOnlyItsOwnActivities();
     void activitiesSurviveRestart();
     void activitiesDieWithTheirTerminalAndSpace();
+    void titleBurstIsThrottledWithTrailingEdge();
+    void statusIsNotThrottledDuringTitleBurst();
+    void unchangedTitleEmitsNothing();
 };
 
 void TstServer::initTestCase()
@@ -554,6 +561,9 @@ void TstServer::attachedClientReachesProcess()
 
 void TstServer::promptSendsEnterAsSeparateWrite()
 {
+#if !defined(Q_OS_LINUX)
+    QSKIP("process name lookup through /proc is Linux only");
+#endif
     Harness harness;
     TestClient client(harness.socketPath);
     QVERIFY(client.request(QStringLiteral("events.subscribe")).contains(QStringLiteral("result")));
@@ -1863,6 +1873,32 @@ QStringList fakeClaudeCommand(const Harness& harness)
     return {fakeAgent, QStringLiteral("30")};
 }
 
+class ScopedEnvironment {
+public:
+    ScopedEnvironment(const QByteArray& name, const QString& value)
+        : m_name(name), m_wasSet(qEnvironmentVariableIsSet(name)), m_previous(qgetenv(name))
+    {
+        qputenv(name, value.toLocal8Bit());
+    }
+
+    ~ScopedEnvironment()
+    {
+        if (m_wasSet) {
+            qputenv(m_name, m_previous);
+        } else {
+            qunsetenv(m_name);
+        }
+    }
+
+    ScopedEnvironment(const ScopedEnvironment&) = delete;
+    ScopedEnvironment& operator=(const ScopedEnvironment&) = delete;
+
+private:
+    QByteArray m_name;
+    bool m_wasSet;
+    QByteArray m_previous;
+};
+
 bool isManagerInSnapshot(TestClient& client, const QString& terminalId)
 {
     const QJsonArray terminals = resultOf(client.request(QStringLiteral("state.snapshot")))
@@ -2065,6 +2101,59 @@ void TstServer::agentRefusesWhenOtherProgramIsInFront()
     QCOMPARE(cleared.value(QStringLiteral("error")).toObject().value(QStringLiteral("message")).toString(), busy);
 }
 
+void TstServer::agentStartOnShellSavesKnownCommand()
+{
+    Harness harness;
+    fakeClaudeCommand(harness);
+    const ScopedEnvironment home(QByteArrayLiteral("HOME"), harness.workDir);
+    const ScopedEnvironment path(QByteArrayLiteral("PATH"), harness.workDir + QLatin1Char(':') + qEnvironmentVariable("PATH"));
+    TestClient control(harness.socketPath);
+    const QString spaceId = createSpace(control, harness);
+    const QString terminalId = createTerminal(control, spaceId, {});
+    QVERIFY(waitUntil([&] { return !readText(control, terminalId).isEmpty(); }));
+    QTest::qWait(200);
+
+    const QJsonObject started = resultOf(control.request(QStringLiteral("agent.start"),
+                                                         {{QStringLiteral("terminalId"), terminalId},
+                                                          {QStringLiteral("command"), QStringLiteral("claude --model haiku")}}));
+    QCOMPARE(started.value(QStringLiteral("agentCommand")).toString(), QStringLiteral("claude --model haiku"));
+    QVERIFY(waitUntil([&] { return readText(control, terminalId).contains(QStringLiteral("claude --model haiku")); }));
+}
+
+void TstServer::agentStartRefusesUnsafeOrUnknownCommand()
+{
+    Harness harness;
+    TestClient control(harness.socketPath);
+    const QString spaceId = createSpace(control, harness);
+    const QString terminalId = createTerminal(control, spaceId, {});
+
+    const QStringList refused {QStringLiteral("rm -rf x"), QStringLiteral("claude; ls"), QStringLiteral("   ")};
+    for (const QString& command : refused) {
+        const QJsonObject response = control.request(QStringLiteral("agent.start"),
+                                                     {{QStringLiteral("terminalId"), terminalId},
+                                                      {QStringLiteral("command"), command}});
+        QCOMPARE(errorCodeOf(response), QStringLiteral("bad_request"));
+    }
+    const QJsonObject plain = control.request(QStringLiteral("agent.start"), {{QStringLiteral("terminalId"), terminalId}});
+    QCOMPARE(errorCodeOf(plain), QStringLiteral("bad_request"));
+}
+
+void TstServer::agentForgetsSavedCommandAndBecomesShell()
+{
+    Harness harness;
+    TestClient control(harness.socketPath);
+    const QString spaceId = createSpace(control, harness);
+    const QString terminalId = createTerminal(control, spaceId,
+                                              {QStringLiteral("/bin/sh"), QStringLiteral("-c"), QStringLiteral("sleep 5")});
+
+    const QJsonObject forgotten = resultOf(control.request(QStringLiteral("agent.forgetCommand"),
+                                                           {{QStringLiteral("terminalId"), terminalId}}));
+    QVERIFY(forgotten.value(QStringLiteral("agentCommand")).isNull());
+    const QJsonObject started = control.request(QStringLiteral("agent.start"), {{QStringLiteral("terminalId"), terminalId}});
+    QCOMPARE(started.value(QStringLiteral("error")).toObject().value(QStringLiteral("message")).toString(),
+             QStringLiteral("o terminal não tem comando de agente"));
+}
+
 void TstServer::agentStartResumesStoppedTerminalAfterRestart()
 {
     Harness harness;
@@ -2089,6 +2178,100 @@ void TstServer::agentStartResumesStoppedTerminalAfterRestart()
                                                          {{QStringLiteral("terminalId"), terminalId}}));
     QVERIFY(started.value(QStringLiteral("alive")).toBool());
     QVERIFY(waitUntil([&] { return readText(control, terminalId).contains(QStringLiteral("--resume sessao-181")); }));
+}
+
+namespace {
+
+int terminalUpdatesFor(const TestClient& client, const QString& terminalId)
+{
+    int count = 0;
+    for (const QJsonObject& event : client.events()) {
+        if (event.value(QStringLiteral("event")).toString() == QLatin1String("terminal.updated")
+            && event.value(QStringLiteral("data")).toObject().value(QStringLiteral("id")).toString() == terminalId) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+QString lastTitleFor(const TestClient& client, const QString& terminalId)
+{
+    QString title;
+    for (const QJsonObject& event : client.events()) {
+        const QJsonObject data = event.value(QStringLiteral("data")).toObject();
+        if (event.value(QStringLiteral("event")).toString() == QLatin1String("terminal.updated")
+            && data.value(QStringLiteral("id")).toString() == terminalId) {
+            title = data.value(QStringLiteral("title")).toString();
+        }
+    }
+    return title;
+}
+
+}
+
+void TstServer::titleBurstIsThrottledWithTrailingEdge()
+{
+    Harness harness;
+    TestClient client(harness.socketPath);
+    QVERIFY(client.request(QStringLiteral("events.subscribe")).contains(QStringLiteral("result")));
+    const QString spaceId = createSpace(client, harness);
+    const QString terminalId = createTerminal(client, spaceId,
+                                              {QStringLiteral("/bin/sh"), QStringLiteral("-c"), QStringLiteral("sleep 5")});
+    server::TerminalSession* session = harness.state->liveSession(terminalId);
+    QVERIFY(session);
+    QTest::qWait(1200);
+    const int before = terminalUpdatesFor(client, terminalId);
+
+    for (int i = 0; i < 20; ++i) {
+        emit session->titleChanged(QStringLiteral("t%1").arg(i));
+        QTest::qWait(10);
+    }
+    QTest::qWait(1500);
+
+    const int burst = terminalUpdatesFor(client, terminalId) - before;
+    QVERIFY(burst >= 1 && burst <= 2);
+    QCOMPARE(lastTitleFor(client, terminalId), QStringLiteral("t19"));
+}
+
+void TstServer::statusIsNotThrottledDuringTitleBurst()
+{
+    Harness harness;
+    TestClient client(harness.socketPath);
+    QVERIFY(client.request(QStringLiteral("events.subscribe")).contains(QStringLiteral("result")));
+    const QString spaceId = createSpace(client, harness);
+    const QString terminalId = createTerminal(client, spaceId,
+                                              {QStringLiteral("/bin/sh"), QStringLiteral("-c"), QStringLiteral("sleep 5")});
+    server::TerminalSession* session = harness.state->liveSession(terminalId);
+    QVERIFY(session);
+    QTest::qWait(1200);
+
+    for (int i = 0; i < 5; ++i) {
+        emit session->titleChanged(QStringLiteral("rajada %1").arg(i));
+    }
+    emit session->statusChanged(QStringLiteral("claude"), protocol::Status::Working);
+    QVERIFY(waitUntil([&] {
+        return sawEvent(client, QStringLiteral("terminal.status_changed"), QStringLiteral("terminalId"), terminalId);
+    }, 300));
+}
+
+void TstServer::unchangedTitleEmitsNothing()
+{
+    Harness harness;
+    TestClient client(harness.socketPath);
+    QVERIFY(client.request(QStringLiteral("events.subscribe")).contains(QStringLiteral("result")));
+    const QString spaceId = createSpace(client, harness);
+    const QString terminalId = createTerminal(client, spaceId,
+                                              {QStringLiteral("/bin/sh"), QStringLiteral("-c"), QStringLiteral("sleep 5")});
+    server::TerminalSession* session = harness.state->liveSession(terminalId);
+    QVERIFY(session);
+    QTest::qWait(1200);
+
+    emit session->titleChanged(QStringLiteral("fixo"));
+    QTest::qWait(1200);
+    const int before = terminalUpdatesFor(client, terminalId);
+    emit session->titleChanged(QStringLiteral("fixo"));
+    QTest::qWait(1500);
+    QCOMPARE(terminalUpdatesFor(client, terminalId), before);
 }
 
 QTEST_GUILESS_MAIN(TstServer)
