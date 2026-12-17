@@ -40,12 +40,12 @@ bool createDetached(const QString& executable, DWORD flags)
 
 bool startServerDetached(const QString& executable)
 {
-    const DWORD flags = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB;
+    const DWORD flags = DETACHED_PROCESS | CREATE_BREAKAWAY_FROM_JOB;
     if (createDetached(executable, flags)) {
         return true;
     }
     return GetLastError() == ERROR_ACCESS_DENIED
-           && createDetached(executable, DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
+           && createDetached(executable, DETACHED_PROCESS);
 }
 #endif
 

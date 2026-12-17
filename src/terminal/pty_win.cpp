@@ -407,4 +407,9 @@ qint64 Pty::pid() const { return d->pid == 0 ? -1 : static_cast<qint64>(d->pid);
 
 int Pty::masterFd() const { return -1; }
 
+void clearInheritedCtrlCIgnore()
+{
+    SetConsoleCtrlHandler(nullptr, FALSE);
+}
+
 }

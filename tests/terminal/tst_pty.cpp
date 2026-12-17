@@ -10,6 +10,12 @@
 #include <sys/types.h>
 #endif
 
+#ifdef Q_OS_WIN
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 using belka::terminal::Pty;
 
 class TstPty : public QObject {
@@ -26,6 +32,8 @@ private slots:
     void destroyAfterExitDoesNotBlock();
     void finishedWithChildStillAliveReportsUnknownExit();
     void childEnvironmentDropsAppImageVariables();
+    void ctrlCStopsChild();
+    void ctrlCStopsChildWhenParentIgnoresCtrlC();
 };
 
 namespace {
@@ -261,6 +269,60 @@ void TstPty::childEnvironmentDropsAppImageVariables()
     QVERIFY(!hasVariable(output, "ARGV0"));
     QVERIFY(!hasVariable(output, "OWD"));
 }
+
+#ifdef Q_OS_WIN
+namespace {
+
+void expectCtrlCStopsRunningPing(QSignalSpy& finished, QByteArray& output, Pty& pty)
+{
+    QVERIFY(pty.isRunning());
+    QTRY_VERIFY(output.contains("READY"));
+    QTest::qWait(1000);
+    pty.write(QByteArray(1, '\x03'));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 5000);
+}
+
+}
+
+void TstPty::ctrlCStopsChild()
+{
+    Pty pty;
+    QByteArray output;
+    QObject::connect(&pty, &Pty::dataReceived, [&output](const QByteArray& chunk) { output += chunk; });
+    QSignalSpy finished(&pty, &Pty::finished);
+    belka::terminal::clearInheritedCtrlCIgnore();
+    const Command command = shell(QStringLiteral("echo READY && ping -n 30 127.0.0.1 >nul"));
+    QVERIFY(pty.start(command.program, command.arguments, QString(), QSize(80, 24)));
+    expectCtrlCStopsRunningPing(finished, output, pty);
+}
+
+void TstPty::ctrlCStopsChildWhenParentIgnoresCtrlC()
+{
+    struct InheritedIgnore {
+        InheritedIgnore() { SetConsoleCtrlHandler(nullptr, TRUE); }
+        ~InheritedIgnore() { SetConsoleCtrlHandler(nullptr, FALSE); }
+    } ignore;
+    belka::terminal::clearInheritedCtrlCIgnore();
+
+    Pty pty;
+    QByteArray output;
+    QObject::connect(&pty, &Pty::dataReceived, [&output](const QByteArray& chunk) { output += chunk; });
+    QSignalSpy finished(&pty, &Pty::finished);
+    const Command command = shell(QStringLiteral("echo READY && ping -n 30 127.0.0.1 >nul"));
+    QVERIFY(pty.start(command.program, command.arguments, QString(), QSize(80, 24)));
+    expectCtrlCStopsRunningPing(finished, output, pty);
+}
+#else
+void TstPty::ctrlCStopsChild()
+{
+    QSKIP("Ctrl+C through the pseudo console is checked on Windows only");
+}
+
+void TstPty::ctrlCStopsChildWhenParentIgnoresCtrlC()
+{
+    QSKIP("the inherited Ctrl+C ignore flag is Windows only");
+}
+#endif
 
 QTEST_GUILESS_MAIN(TstPty)
 #include "tst_pty.moc"

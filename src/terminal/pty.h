@@ -9,6 +9,9 @@
 
 namespace belka::terminal {
 
+// Windows: um pai que ignora Ctrl+C passa o atributo para os filhos; zera-o antes de criar terminais.
+void clearInheritedCtrlCIgnore();
+
 class Pty : public QObject {
     Q_OBJECT
 
