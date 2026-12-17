@@ -18,6 +18,7 @@
 #include <QTest>
 
 #include <memory>
+#include <utility>
 
 #define BELKA_STRINGIFY_(value) #value
 #define BELKA_STRINGIFY(value) BELKA_STRINGIFY_(value)
@@ -66,15 +67,27 @@ void createSpaceThrough(backend::BelkaBackend& agentBackend, const QString& cwd,
 
 class FakeServer {
 public:
-    FakeServer(const QString& path, const QJsonObject& info) : m_info(info)
+    FakeServer(const QString& path, const QJsonObject& info, const QJsonObject& state = {}) : m_info(info), m_state(state)
     {
         m_server.listen(path);
         QObject::connect(&m_server, &QLocalServer::newConnection, &m_server, [this] {
             while (QLocalSocket* socket = m_server.nextPendingConnection()) {
                 socket->setParent(&m_server);
+                m_sockets.append(socket);
                 QObject::connect(socket, &QLocalSocket::readyRead, socket, [this, socket] { answer(socket); });
             }
         });
+    }
+
+    void push(const QString& event, const QJsonObject& data)
+    {
+        const QByteArray line =
+            QJsonDocument(QJsonObject {{QStringLiteral("event"), event}, {QStringLiteral("data"), data}})
+                .toJson(QJsonDocument::Compact)
+            + '\n';
+        for (QLocalSocket* socket : std::as_const(m_sockets)) {
+            socket->write(line);
+        }
     }
 
 private:
@@ -95,8 +108,9 @@ private:
                 reply.insert(QStringLiteral("result"), m_info);
             } else if (method == QLatin1String("state.snapshot")) {
                 reply.insert(QStringLiteral("result"),
-                             QJsonObject {{QStringLiteral("spaces"), QJsonArray()},
-                                          {QStringLiteral("terminals"), QJsonArray()}});
+                             m_state.isEmpty() ? QJsonObject {{QStringLiteral("spaces"), QJsonArray()},
+                                                              {QStringLiteral("terminals"), QJsonArray()}}
+                                               : m_state);
             } else if (method == QLatin1String("note.list")) {
                 reply.insert(QStringLiteral("error"),
                              QJsonObject {{QStringLiteral("code"), QStringLiteral("bad_request")},
@@ -111,8 +125,29 @@ private:
 
     QLocalServer m_server;
     QJsonObject m_info;
+    QJsonObject m_state;
+    QList<QLocalSocket*> m_sockets;
     QHash<QLocalSocket*, QByteArray> m_buffers;
 };
+
+QJsonObject terminalJson(const QString& id, const QString& spaceId, const QString& title)
+{
+    return QJsonObject {{QStringLiteral("id"), id},
+                        {QStringLiteral("spaceId"), spaceId},
+                        {QStringLiteral("name"), QStringLiteral("sh")},
+                        {QStringLiteral("cwd"), QStringLiteral("/tmp")},
+                        {QStringLiteral("title"), title},
+                        {QStringLiteral("order"), 0}};
+}
+
+QJsonObject spaceStateWithTerminal()
+{
+    const QJsonArray spaces {QJsonObject {{QStringLiteral("id"), QStringLiteral("s1")},
+                                          {QStringLiteral("name"), QStringLiteral("demo")},
+                                          {QStringLiteral("cwd"), QStringLiteral("/tmp")}}};
+    const QJsonArray terminals {terminalJson(QStringLiteral("t1"), QStringLiteral("s1"), QStringLiteral("antigo"))};
+    return QJsonObject {{QStringLiteral("spaces"), spaces}, {QStringLiteral("terminals"), terminals}};
+}
 
 void createShellThrough(backend::BelkaBackend& agentBackend, const QString& spaceId, QString& paneId)
 {
@@ -148,6 +183,9 @@ private slots:
     void outdatedServerIsReportedOnceAndHintsUnknownMethods();
     void restartServerReconnectsAfterShutdown();
     void restartSurvivesShutdownWithoutReply();
+    void titleOnlyUpdateEmitsTerminalChanged();
+    void layoutUpdateEmitsSnapshotChanged();
+    void statusChangeEmitsTerminalChanged();
 };
 
 void TstBelkaBackend::connectsWithEmptySnapshot()
@@ -579,6 +617,75 @@ void TstBelkaBackend::restartSurvivesShutdownWithoutReply()
 
     QTRY_VERIFY(agentBackend.isConnected());
     QVERIFY(!agentBackend.isRestarting());
+}
+
+void TstBelkaBackend::titleOnlyUpdateEmitsTerminalChanged()
+{
+    QTemporaryDir dir;
+    const QString socketPath = dir.path() + QStringLiteral("/fake.sock");
+    qputenv("BELKA_SOCKET_PATH", socketPath.toLocal8Bit());
+    FakeServer fake(socketPath, QJsonObject {{QStringLiteral("version"), QStringLiteral("0.1.0")}},
+                    spaceStateWithTerminal());
+
+    backend::BelkaBackend agentBackend;
+    agentBackend.start();
+    QTRY_VERIFY(agentBackend.isConnected());
+    QTRY_COMPARE(agentBackend.snapshot().agents.size(), 1);
+    QSignalSpy snapshots(&agentBackend, &backend::AgentBackend::snapshotChanged);
+    QSignalSpy changes(&agentBackend, &backend::AgentBackend::terminalChanged);
+
+    fake.push(QStringLiteral("terminal.updated"),
+              terminalJson(QStringLiteral("t1"), QStringLiteral("s1"), QStringLiteral("titulo novo")));
+    QTRY_COMPARE(changes.count(), 1);
+    QCOMPARE(changes.first().first().toString(), QStringLiteral("t1"));
+    QCOMPARE(snapshots.count(), 0);
+}
+
+void TstBelkaBackend::layoutUpdateEmitsSnapshotChanged()
+{
+    QTemporaryDir dir;
+    const QString socketPath = dir.path() + QStringLiteral("/fake.sock");
+    qputenv("BELKA_SOCKET_PATH", socketPath.toLocal8Bit());
+    FakeServer fake(socketPath, QJsonObject {{QStringLiteral("version"), QStringLiteral("0.1.0")}},
+                    spaceStateWithTerminal());
+
+    backend::BelkaBackend agentBackend;
+    agentBackend.start();
+    QTRY_VERIFY(agentBackend.isConnected());
+    QTRY_COMPARE(agentBackend.snapshot().agents.size(), 1);
+    QSignalSpy snapshots(&agentBackend, &backend::AgentBackend::snapshotChanged);
+    QSignalSpy changes(&agentBackend, &backend::AgentBackend::terminalChanged);
+
+    QJsonObject renamed = terminalJson(QStringLiteral("t1"), QStringLiteral("s1"), QStringLiteral("titulo"));
+    renamed.insert(QStringLiteral("name"), QStringLiteral("renomeado"));
+    fake.push(QStringLiteral("terminal.updated"), renamed);
+    QTRY_COMPARE(snapshots.count(), 1);
+    QCOMPARE(changes.count(), 0);
+    QCOMPARE(agentBackend.snapshot().agents.first().title, QStringLiteral("renomeado"));
+}
+
+void TstBelkaBackend::statusChangeEmitsTerminalChanged()
+{
+    QTemporaryDir dir;
+    const QString socketPath = dir.path() + QStringLiteral("/fake.sock");
+    qputenv("BELKA_SOCKET_PATH", socketPath.toLocal8Bit());
+    FakeServer fake(socketPath, QJsonObject {{QStringLiteral("version"), QStringLiteral("0.1.0")}},
+                    spaceStateWithTerminal());
+
+    backend::BelkaBackend agentBackend;
+    agentBackend.start();
+    QTRY_VERIFY(agentBackend.isConnected());
+    QTRY_COMPARE(agentBackend.snapshot().agents.size(), 1);
+    QSignalSpy statuses(&agentBackend, &backend::AgentBackend::agentStatusChanged);
+    QSignalSpy changes(&agentBackend, &backend::AgentBackend::terminalChanged);
+
+    fake.push(QStringLiteral("terminal.status_changed"),
+              QJsonObject {{QStringLiteral("terminalId"), QStringLiteral("t1")},
+                           {QStringLiteral("status"), QStringLiteral("working")},
+                           {QStringLiteral("agent"), QStringLiteral("claude")}});
+    QTRY_COMPARE(changes.count(), 1);
+    QCOMPARE(statuses.count(), 1);
+    QCOMPARE(agentBackend.snapshot().agents.first().status, herdr::AgentStatus::Working);
 }
 
 QTEST_MAIN(TstBelkaBackend)

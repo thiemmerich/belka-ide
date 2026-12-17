@@ -54,6 +54,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 
 namespace belka::app {
 
@@ -63,6 +64,7 @@ constexpr int kScanIntervalMs = 15000;
 constexpr int kBackgroundScanMs = 60000;
 constexpr int kStatusMessageMs = 8000;
 constexpr int kBulletSize = 10;
+constexpr int kTerminalBatchMs = 50;
 
 QString hex(const QColor& color)
 {
@@ -278,6 +280,11 @@ void MainWindow::connectBackend()
             askRestartServer(this, belka);
     });
     connect(m_backend, &backend::AgentBackend::snapshotChanged, this, &MainWindow::onSnapshotChanged);
+    m_terminalTimer = new QTimer(this);
+    m_terminalTimer->setSingleShot(true);
+    m_terminalTimer->setInterval(kTerminalBatchMs);
+    connect(m_terminalTimer, &QTimer::timeout, this, &MainWindow::flushTerminalChanges);
+    connect(m_backend, &backend::AgentBackend::terminalChanged, this, &MainWindow::queueTerminalChange);
     connect(m_backend, &backend::AgentBackend::agentStatusChanged, this,
             [this](const QString& paneId, herdr::AgentStatus status) {
                 m_console->setAgentStatus(paneId, status);
@@ -414,6 +421,24 @@ void MainWindow::onSnapshotChanged()
         m_console->selectAgent(m_pendingAgentPane);
         m_pendingAgentPane.clear();
     }
+}
+
+void MainWindow::queueTerminalChange(const QString& terminalId)
+{
+    m_pendingTerminals.insert(terminalId);
+    if (!m_terminalTimer->isActive())
+        m_terminalTimer->start();
+}
+
+void MainWindow::flushTerminalChanges()
+{
+    const QSet<QString> panes = std::exchange(m_pendingTerminals, {});
+    const herdr::Snapshot& snapshot = m_backend->snapshot();
+    m_console->setAgentsChanged(snapshot, panes);
+    m_board->setAgentsChanged(snapshot, panes);
+    m_activity->setAgentsChanged(snapshot, panes);
+    updateTopBar();
+    updateSpaceControls();
 }
 
 void MainWindow::syncAgentWorktrees()
