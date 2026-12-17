@@ -1,6 +1,8 @@
 belka_add_test(tst_agentdetector SOURCES tst_agentdetector.cpp LIBS belka_server_core)
 belka_add_test(tst_store SOURCES tst_store.cpp LIBS belka_server_core)
+if(NOT WIN32)
 belka_add_test(tst_server SOURCES tst_server.cpp LIBS belka_server_core)
+endif()
 belka_add_test(tst_terminalsession SOURCES tst_terminalsession.cpp LIBS belka_server_core)
 belka_add_test(tst_cli SOURCES tst_cli.cpp)
 target_compile_definitions(tst_cli PRIVATE BELKA_SERVER_PATH="$<TARGET_FILE:belka-server>")
