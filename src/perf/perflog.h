@@ -8,7 +8,14 @@
 #include <QMutex>
 #include <QString>
 #include <algorithm>
-#include <time.h>
+#ifdef Q_OS_WIN
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  include <windows.h>
+#else
+#  include <time.h>
+#endif
 #include <utility>
 
 namespace belka::perf {
@@ -46,9 +53,18 @@ inline void write(const QString& line)
 
 inline double threadCpuMs()
 {
+#ifdef Q_OS_WIN
+    FILETIME creation {}, exited {}, kernel {}, user {};
+    GetThreadTimes(GetCurrentThread(), &creation, &exited, &kernel, &user);
+    const auto ticks = [](const FILETIME& t) {
+        return static_cast<double>((static_cast<quint64>(t.dwHighDateTime) << 32) | t.dwLowDateTime);
+    };
+    return (ticks(kernel) + ticks(user)) / 1e4;
+#else
     timespec ts {};
     clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
     return static_cast<double>(ts.tv_sec) * 1000.0 + static_cast<double>(ts.tv_nsec) / 1e6;
+#endif
 }
 
 inline void logElapsed(const QString& label, const QElapsedTimer& timer, const QString& detail = {})
