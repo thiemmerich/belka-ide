@@ -286,6 +286,245 @@
     </message>
 </context>
 <context>
+    <name>belka::app::MainWindow</name>
+    <message>
+        <source>Reconnecting to belka-server…</source>
+        <translation>reconectando ao belka-server…</translation>
+    </message>
+    <message>
+        <source>Belka server · starting…</source>
+        <translation>servidor Belka · iniciando…</translation>
+    </message>
+    <message>
+        <source>Belka server · disconnected</source>
+        <translation>servidor Belka · desconectado</translation>
+    </message>
+    <message>
+        <source>Belka server · connected</source>
+        <translation>servidor Belka · conectado</translation>
+    </message>
+    <message>
+        <source>belka-server connected</source>
+        <translation>belka-server conectado</translation>
+    </message>
+    <message>
+        <source>belka-server %1 connected</source>
+        <translation>belka-server %1 conectado</translation>
+    </message>
+    <message>
+        <source>older</source>
+        <translation>anterior</translation>
+    </message>
+    <message>
+        <source> &lt;span style=&apos;color:#E5A23B&apos;&gt;· server %1 · window %2&lt;/span&gt;</source>
+        <translation> &lt;span style='color:#E5A23B'&gt;· servidor %1 · janela %2&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Failed to send to the agent: %1</source>
+        <translation>Falha ao enviar ao agente: %1</translation>
+    </message>
+    <message>
+        <source>Review of %1 approved</source>
+        <translation>Revisão de %1 aprovada</translation>
+    </message>
+    <message>
+        <source>Failed to read the worktrees: %1</source>
+        <translation>Falha ao ler as worktrees: %1</translation>
+    </message>
+    <message>
+        <source>This space has no agents</source>
+        <translation>Este space não tem agentes</translation>
+    </message>
+    <message>
+        <source>Add worktree</source>
+        <translation>Adicionar worktree</translation>
+    </message>
+    <message>
+        <source>Worktree folder</source>
+        <translation>Pasta da worktree</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Escolher…</translation>
+    </message>
+    <message>
+        <source>Agent</source>
+        <translation>Agente</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Pasta</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Adicionar</translation>
+    </message>
+    <message>
+        <source>Worktree added</source>
+        <translation>Worktree adicionada</translation>
+    </message>
+    <message>
+        <source>Failed to add the worktree: %1</source>
+        <translation>Falha ao adicionar a worktree: %1</translation>
+    </message>
+    <message>
+        <source>Worktree removed</source>
+        <translation>Worktree tirada</translation>
+    </message>
+    <message>
+        <source>Failed to remove the worktree: %1</source>
+        <translation>Falha ao tirar a worktree: %1</translation>
+    </message>
+    <message>
+        <source>%1 working · %2 blocked · %3 done · %4 idle</source>
+        <translation>%1 trabalhando · %2 bloqueados · %3 concluídos · %4 ociosos</translation>
+    </message>
+    <message>
+        <source>no space</source>
+        <translation>sem space</translation>
+    </message>
+    <message>
+        <source>no worktree</source>
+        <translation>nenhuma worktree</translation>
+    </message>
+    <message>
+        <source>No agent</source>
+        <translation>Nenhum agente</translation>
+    </message>
+    <message>
+        <source>Rename space</source>
+        <translation>Renomear space</translation>
+    </message>
+    <message>
+        <source>Space renamed</source>
+        <translation>Space renomeado</translation>
+    </message>
+    <message>
+        <source>Failed to rename: %1</source>
+        <translation>Falha ao renomear: %1</translation>
+    </message>
+    <message>
+        <source>Space %1 closed</source>
+        <translation>Space %1 fechado</translation>
+    </message>
+    <message>
+        <source>Failed to close the space: %1</source>
+        <translation>Falha ao fechar o space: %1</translation>
+    </message>
+    <message>
+        <source>Rename agent</source>
+        <translation>Renomear agente</translation>
+    </message>
+    <message>
+        <source>Agent renamed</source>
+        <translation>Agente renomeado</translation>
+    </message>
+    <message>
+        <source>Space created</source>
+        <translation>Space criado</translation>
+    </message>
+    <message>
+        <source>Failed to create the space: %1</source>
+        <translation>Falha ao criar o space: %1</translation>
+    </message>
+    <message>
+        <source>terminal</source>
+        <translation>terminal</translation>
+    </message>
+    <message>
+        <source>Creating %1…</source>
+        <translation>Criando %1…</translation>
+    </message>
+    <message>
+        <source>%1 created</source>
+        <translation>%1 criado</translation>
+    </message>
+    <message>
+        <source>Failed to create %1: %2</source>
+        <translation>Falha ao criar %1: %2</translation>
+    </message>
+    <message>
+        <source>Space patterns saved</source>
+        <translation>Padrões do space salvos</translation>
+    </message>
+    <message>
+        <source>Failed to save the patterns: %1</source>
+        <translation>Falha ao salvar os padrões: %1</translation>
+    </message>
+    <message>
+        <source>No space</source>
+        <translation>Nenhum space</translation>
+    </message>
+    <message>
+        <source>Install Belka with install.sh to connect the MCP</source>
+        <translation>Instale a Belka com o install.sh para ligar o MCP</translation>
+    </message>
+    <message>
+        <source>About Belka IDE</source>
+        <translation>Sobre a Belka IDE</translation>
+    </message>
+    <message>
+        <source>&lt;b style=&apos;font-size:16px&apos;&gt;Belka IDE&lt;/b&gt;&lt;br&gt;&lt;span style=&apos;color:#7F8691&apos;&gt;Version %1&lt;/span&gt;</source>
+        <translation>&lt;b style='font-size:16px'&gt;Belka IDE&lt;/b&gt;&lt;br&gt;&lt;span style='color:#7F8691'&gt;Versão %1&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>An environment to follow, coordinate and review coding agents.
+MIT license.</source>
+        <translation>Ambiente para acompanhar, coordenar e revisar agentes de código.
+Licença MIT.</translation>
+    </message>
+</context>
+<context>
+    <name>belka::app::NameDialog</name>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Salvar</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+</context>
+<context>
+    <name>belka::app::NewSpaceDialog</name>
+    <message>
+        <source>New space</source>
+        <translation>Novo space</translation>
+    </message>
+    <message>
+        <source>Space name</source>
+        <translation>Nome do space</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Escolher…</translation>
+    </message>
+    <message>
+        <source>Space folder</source>
+        <translation>Pasta do space</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Pasta</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Criar</translation>
+    </message>
+</context>
+<context>
     <name>belka::app::SettingsView</name>
     <message>
         <source>Settings</source>
