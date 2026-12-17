@@ -3,8 +3,10 @@
 #include "backend/agentbackend.h"
 #include "herdr/herdrtypes.h"
 #include "island.h"
+#include "terminal/terminalwidget.h"
 #include "theme/theme.h"
 
+#include <QApplication>
 #include <QCoreApplication>
 #include <QImage>
 #include <QMouseEvent>
@@ -25,6 +27,7 @@
 #include <QTreeWidgetItemIterator>
 
 namespace herdr = belka::herdr;
+namespace terminal = belka::terminal;
 using belka::app::ConsoleView;
 
 namespace {
@@ -235,6 +238,7 @@ void closedTerminalSelectsNextOrEmpty();
     void agentRightTextFollowsStatus();
     void spaceDotShowsMostUrgentStatus();
     void clickAgentEmitsCurrentAgentChanged();
+    void clickAgentFocusesItsTerminal();
     void clickChevronCollapsesSpace();
     void selectedSpaceCollapsesAndStaysCollapsed();
     void f2AndMenuRequestRename();
@@ -914,6 +918,32 @@ void TestConsoleView::clickAgentEmitsCurrentAgentChanged()
     QCOMPARE(agentSpy.first().first().toString(), QStringLiteral("w1:p2"));
     QCOMPARE(view.currentPaneId(), QStringLiteral("w1:p2"));
     QCOMPARE(tree->currentItem(), beta);
+}
+
+void TestConsoleView::clickAgentFocusesItsTerminal()
+{
+    ConsoleView view;
+    view.setAttachEnabled(true);
+    view.setAttachCommand([](const QString&) { return QStringList {QStringLiteral("/bin/cat")}; });
+    view.setSnapshot(makeSnapshot());
+    view.resize(1200, 700);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    QVERIFY(QTest::qWaitForWindowActive(&view));
+
+    QTreeWidget* tree = consoleTree(view);
+    QTreeWidgetItem* beta = itemWithId(tree, QStringLiteral("w1:p2"));
+    QVERIFY(beta);
+    QTest::mouseClick(tree->viewport(), Qt::LeftButton, {}, tree->visualItemRect(beta).center());
+    QCOMPARE(view.currentPaneId(), QStringLiteral("w1:p2"));
+
+    terminal::TerminalWidget* shown = nullptr;
+    for (terminal::TerminalWidget* term : view.findChildren<terminal::TerminalWidget*>()) {
+        if (term->isVisibleTo(&view))
+            shown = term;
+    }
+    QVERIFY(shown);
+    QTRY_COMPARE(QApplication::focusWidget(), static_cast<QWidget*>(shown));
 }
 
 void TestConsoleView::clickChevronCollapsesSpace()
