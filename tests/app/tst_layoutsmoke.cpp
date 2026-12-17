@@ -1,5 +1,6 @@
 #include "app/dialogframe.h"
 #include "app/messagedialog.h"
+#include "app/namedialog.h"
 #include "app/spaceconfigdialog.h"
 
 #include <QCoreApplication>
@@ -64,6 +65,7 @@ private slots:
     void pseudoLanguageIsLonger();
     void confirmDialogButtonsFit();
     void spaceConfigButtonsFit();
+    void nameDialogButtonsFit();
 
 private:
     LongerTranslator m_translator;
@@ -92,6 +94,12 @@ void TstLayoutSmoke::confirmDialogButtonsFit()
 void TstLayoutSmoke::spaceConfigButtonsFit()
 {
     SpaceConfigDialog dialog(QDir::homePath(), {});
+    verifyButtonsFit(&dialog);
+}
+
+void TstLayoutSmoke::nameDialogButtonsFit()
+{
+    NameDialog dialog(QStringLiteral("Rename space"), QStringLiteral("Space"), nullptr);
     verifyButtonsFit(&dialog);
 }
 
