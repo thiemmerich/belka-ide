@@ -966,6 +966,10 @@ void MainWindow::showSpaceMenu(const QPoint& globalPos)
 
 void MainWindow::sendMcpPrompt(const QString& paneId)
 {
+    if (mcp::installNeeded()) {
+        showStatus(QStringLiteral("Instale a Belka com o install.sh para ligar o MCP"), kStatusMessageMs);
+        return;
+    }
     const herdr::Agent* agent = m_backend->snapshot().findAgent(paneId);
     const QString prompt = mcp::agentSetupPromptText(mcp::launcher(), agent ? agent->agent : QString());
     m_backend->prompt(paneId, prompt, [this](bool ok, const QString&, const QString& error) {

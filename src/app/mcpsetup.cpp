@@ -15,6 +15,7 @@ namespace {
 
 constexpr auto kServerName = "belka";
 constexpr auto kClaudeAgent = "claude";
+constexpr auto kInstallCommand = "curl -fsSL https://github.com/thiemmerich/belka-ide/releases/latest/download/install.sh | bash";
 
 QString tomlString(const QString& value)
 {
@@ -59,6 +60,22 @@ Launcher launcher()
 bool isInstalled(const Launcher& launcher)
 {
     return QFileInfo::exists(launcher.program);
+}
+
+bool installNeeded()
+{
+    return !qEnvironmentVariable("APPIMAGE").isEmpty()
+           && backend::installed::executable(QStringLiteral("belka-mcp")).isEmpty();
+}
+
+QString installCommandText()
+{
+    return QLatin1String(kInstallCommand);
+}
+
+QString installNoticeText()
+{
+    return QStringLiteral("Instale a Belka com o install.sh para ligar o MCP:");
 }
 
 QString shellQuoted(const QString& text)

@@ -12,6 +12,9 @@ struct Launcher {
 
 Launcher launcher();
 bool isInstalled(const Launcher& launcher);
+bool installNeeded();
+QString installCommandText();
+QString installNoticeText();
 QString shellQuoted(const QString& text);
 QString commandText(const Launcher& launcher);
 QString claudeAddCommandText(const Launcher& launcher);
