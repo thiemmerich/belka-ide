@@ -100,6 +100,8 @@ private:
     void handleEvent(const QString& name, const QJsonObject& data);
     void applySnapshot(const QJsonObject& state);
     void rebuildSnapshot();
+    bool updateTerminalOnly(const protocol::Terminal& terminal);
+    bool patchAgent(const protocol::Terminal& terminal);
     void request(const QString& method, const QJsonObject& params, Reply reply);
     void failPending();
 

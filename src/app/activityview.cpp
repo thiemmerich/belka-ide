@@ -673,6 +673,20 @@ void ActivityView::setSnapshot(const herdr::Snapshot& snapshot)
     rebuild();
 }
 
+void ActivityView::setAgentsChanged(const herdr::Snapshot& snapshot, const QSet<QString>& paneIds)
+{
+    bool drawn = false;
+    for (const QString& paneId : paneIds) {
+        const herdr::Agent* before = d->snapshot.findAgent(paneId);
+        const herdr::Agent* after = snapshot.findAgent(paneId);
+        if (!before || !after || before->status != after->status || before->alive != after->alive)
+            drawn = true;
+    }
+    d->snapshot = snapshot;
+    if (drawn)
+        rebuild();
+}
+
 void ActivityView::setWorktrees(const QHash<QString, WorktreeState>& worktrees)
 {
     d->worktrees = worktrees;

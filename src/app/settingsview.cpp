@@ -711,7 +711,12 @@ QWidget* SettingsView::buildAgentsPage()
     agentRowsLayout->setSpacing(6);
     statusCard->addWidget(m_agentRows);
     if (m_backend) {
-        connect(m_backend, &backend::AgentBackend::snapshotChanged, this, [this] { refreshAgents(); });
+        const auto refreshWhenVisible = [this] {
+            if (isVisible())
+                refreshAgents();
+        };
+        connect(m_backend, &backend::AgentBackend::snapshotChanged, this, refreshWhenVisible);
+        connect(m_backend, &backend::AgentBackend::terminalChanged, this, refreshWhenVisible);
     }
     refreshAgents();
 

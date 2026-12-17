@@ -67,6 +67,8 @@ private:
     void configureSpace(const QString& workspaceId);
 
     void onSnapshotChanged();
+    void queueTerminalChange(const QString& terminalId);
+    void flushTerminalChanges();
     void onScanFinished(const QList<git::WorktreeInfo>& results);
     void scanWorktrees();
     bool isScanDue(const QString& key, bool visible) const;
@@ -98,6 +100,8 @@ private:
     QHash<QString, QElapsedTimer> m_scannedAt;
     QSet<QString> m_scanKeys;
     QString m_pendingAgentPane;
+    QSet<QString> m_pendingTerminals;
+    QTimer* m_terminalTimer = nullptr;
 
     review::ReviewSession* m_review = nullptr;
     review::CommentPopover* m_popover = nullptr;

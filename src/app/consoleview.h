@@ -3,6 +3,7 @@
 #include "herdr/herdrtypes.h"
 
 #include <QHash>
+#include <QSet>
 #include <QStringList>
 #include <QWidget>
 
@@ -26,6 +27,7 @@ public:
     void setAttachCommand(std::function<QStringList(const QString& paneId)> command);
     void setBackend(backend::AgentBackend* agentBackend);
     void setSnapshot(const herdr::Snapshot& snapshot);
+    void setAgentsChanged(const herdr::Snapshot& snapshot, const QSet<QString>& paneIds);
     void setAgentStatus(const QString& paneId, herdr::AgentStatus status);
     void setChangeCounts(const QHash<QString, int>& changedFilesByPane);
     void setBranches(const QHash<QString, QString>& branchByPane);
