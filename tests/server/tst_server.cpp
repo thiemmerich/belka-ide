@@ -557,6 +557,9 @@ void TstServer::attachedClientReachesProcess()
 
 void TstServer::promptSendsEnterAsSeparateWrite()
 {
+#if !defined(Q_OS_LINUX)
+    QSKIP("process name lookup through /proc is Linux only");
+#endif
     Harness harness;
     TestClient client(harness.socketPath);
     QVERIFY(client.request(QStringLiteral("events.subscribe")).contains(QStringLiteral("result")));
