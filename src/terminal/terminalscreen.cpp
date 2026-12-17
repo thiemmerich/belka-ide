@@ -162,6 +162,7 @@ struct TerminalScreen::Private {
     bool appCursor = false;
     bool bracketedPaste = false;
     bool sgrMouse = false;
+    bool focusReport = false;
     QByteArray output;
 
     Scan scan = Scan::Ground;
@@ -182,6 +183,8 @@ struct TerminalScreen::Private {
     {
         if (mode == 1) {
             appCursor = on;
+        } else if (mode == 1004) {
+            focusReport = on;
         } else if (mode == 1006) {
             sgrMouse = on;
         } else if (mode == 2004) {
@@ -430,6 +433,9 @@ QByteArray TerminalScreen::redraw(int scrollbackMax) const
     }
     if (d->sgrMouse) {
         out.append("\x1b[?1006h");
+    }
+    if (d->focusReport) {
+        out.append("\x1b[?1004h");
     }
     return out;
 }

@@ -254,7 +254,7 @@ void TstWorktreeView::unsupportedBackendSaysServerIsNeeded()
     QVERIFY(page != nullptr);
     bool serverShown = false;
     for (const QLabel* label : page->findChildren<QLabel*>())
-        serverShown = serverShown || label->text() == QStringLiteral("A revisão precisa do servidor da Belka.");
+        serverShown = serverShown || label->text() == QStringLiteral("Review needs the Belka server.");
     QVERIFY(serverShown);
     QCOMPARE(backend->listCalls, 0);
 }

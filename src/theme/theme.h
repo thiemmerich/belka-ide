@@ -45,6 +45,7 @@ QColor accentHover();
 QColor accentText();
 QColor accentSoft();
 QString css(const QColor& color);
+QString comboStyleSheet();
 
 QFont monoFont(int pointSize = 10);
 QFont uiFont(int pointSize = 10);

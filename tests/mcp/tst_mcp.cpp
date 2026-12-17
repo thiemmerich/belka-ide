@@ -330,7 +330,7 @@ private slots:
         QVERIFY(instructions.contains(QStringLiteral("clear_worktree")));
         QVERIFY(instructions.size() < 2500);
         for (const char* keyword : {"SendMessage", "FIM", "/clear", "list_agents", "read_agent", "prompt_agent", "open_agent",
-                                    "stop_agent", "clear_agent", "diálogo"}) {
+                                    "stop_agent", "clear_agent", "dialog"}) {
             QVERIFY2(instructions.contains(QString::fromUtf8(keyword)), keyword);
         }
 
@@ -362,10 +362,10 @@ private slots:
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
         QCOMPARE(resultText(result).split(QLatin1Char('\n')), (QStringList {
-            QStringLiteral("[t3] agent-belka-worker1 (você) · ocioso · claude · vivo"),
-            QStringLiteral("[t7] agent-belka-worker2 · trabalhando · — · vivo"),
-            QStringLiteral("[t12] agent-belka-bloqueado · bloqueado · claude · parado"),
-            QStringLiteral("[t30] agent-belka-manager (manager) · ocioso · claude · vivo"),
+            QStringLiteral("[t3] agent-belka-worker1 (you) · ocioso · claude · alive"),
+            QStringLiteral("[t7] agent-belka-worker2 · trabalhando · — · alive"),
+            QStringLiteral("[t12] agent-belka-bloqueado · bloqueado · claude · stopped"),
+            QStringLiteral("[t30] agent-belka-manager (manager) · ocioso · claude · alive"),
         }));
     }
 
@@ -394,7 +394,7 @@ private slots:
         QCOMPARE(params.value(QStringLiteral("text")).toString(), QStringLiteral("Continue"));
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("Texto enviado a agent-belka-worker2."));
+        QCOMPARE(resultText(result), QStringLiteral("Text sent to agent-belka-worker2."));
     }
 
     void promptAgentBlockedExplainsPermissionDialog()
@@ -405,7 +405,7 @@ private slots:
         }, kToken);
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(result.value(QStringLiteral("isError")).toBool());
-        QVERIFY(resultText(result).contains(QStringLiteral("diálogo de permissão")));
+        QVERIFY(resultText(result).contains(QStringLiteral("permission dialog")));
     }
 
     void openAgentCreatesTerminalInOwnSpace()
@@ -419,7 +419,7 @@ private slots:
         QVERIFY(!params.contains(QStringLiteral("command")));
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("Agente aberto: agent-belka-worker3."));
+        QCOMPARE(resultText(result), QStringLiteral("Agent opened: agent-belka-worker3."));
     }
 
     void openAgentResolvesRelativeCwdAgainstAgentFolder()
@@ -449,7 +449,7 @@ private slots:
         }, kToken);
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("Já existe um terminal com o nome agent-belka-worker2 neste space."));
+        QCOMPARE(resultText(result), QStringLiteral("A terminal named agent-belka-worker2 already exists in this space."));
         QVERIFY(findRequest(QStringLiteral("terminal.create")).isEmpty());
     }
 
@@ -463,13 +463,13 @@ private slots:
         }, kToken);
         const QJsonObject started = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!started.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(started), QStringLiteral("Agente ligado: agent-belka-worker2."));
+        QCOMPARE(resultText(started), QStringLiteral("Agent started: agent-belka-worker2."));
         const QJsonObject params = findRequest(QStringLiteral("agent.start")).value(QStringLiteral("params")).toObject();
         QCOMPARE(params.value(QStringLiteral("terminalId")).toString(), QStringLiteral("t7"));
 
         QCOMPARE(resultText(run.replyFor(2).value(QStringLiteral("result")).toObject()),
-                 QStringLiteral("O agente está trabalhando: espere ele terminar."));
-        QVERIFY(resultText(run.replyFor(3).value(QStringLiteral("result")).toObject()).contains(QStringLiteral("diálogo de permissão")));
+                 QStringLiteral("The agent is working: wait for it to finish."));
+        QVERIFY(resultText(run.replyFor(3).value(QStringLiteral("result")).toObject()).contains(QStringLiteral("permission dialog")));
         QCOMPARE(resultText(run.replyFor(4).value(QStringLiteral("result")).toObject()),
                  QStringLiteral("só o manager do space pode fazer isso"));
     }
@@ -482,7 +482,7 @@ private slots:
             toolCall(2, QStringLiteral("start_agent"), {{QStringLiteral("name"), QStringLiteral("agent-belka-worker1")}}),
         }, kToken);
         QCOMPARE(resultText(run.replyFor(1).value(QStringLiteral("result")).toObject()),
-                 QStringLiteral("Agente ligado: agent-belka-worker2."));
+                 QStringLiteral("Agent started: agent-belka-worker2."));
         const QJsonObject withCommand = findRequest(QStringLiteral("agent.start")).value(QStringLiteral("params")).toObject();
         QCOMPARE(withCommand.value(QStringLiteral("command")).toString(), QStringLiteral("claude --model haiku"));
         QCOMPARE(resultText(run.replyFor(2).value(QStringLiteral("result")).toObject()),
@@ -499,7 +499,7 @@ private slots:
         for (qint64 id : {1, 2}) {
             const QJsonObject result = run.replyFor(id).value(QStringLiteral("result")).toObject();
             QVERIFY(result.value(QStringLiteral("isError")).toBool());
-            QCOMPARE(resultText(result), QStringLiteral("Agente não encontrado neste space: agent-outro"));
+            QCOMPARE(resultText(result), QStringLiteral("Agent not found in this space: agent-outro"));
         }
         QVERIFY(findRequest(QStringLiteral("terminal.read")).isEmpty());
         QVERIFY(findRequest(QStringLiteral("agent.prompt")).isEmpty());
@@ -515,8 +515,8 @@ private slots:
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
         QCOMPARE(resultText(result).split(QLatin1Char('\n')), (QStringList {
-            QStringLiteral("[a1] Revisar diff · há 5 min"),
-            QStringLiteral("[a2] Testar MCP · atual · há 5 min"),
+            QStringLiteral("[a1] Revisar diff · 5 min ago"),
+            QStringLiteral("[a2] Testar MCP · current · 5 min ago"),
         }));
     }
 
@@ -532,7 +532,7 @@ private slots:
         QVERIFY(params.value(QStringLiteral("current")).toBool());
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("Atividade criada: [a5] Escrever testes · atual · há 5 min"));
+        QCOMPARE(resultText(result), QStringLiteral("Activity created: [a5] Escrever testes · current · 5 min ago"));
     }
 
     void addActivityRequiresText()
@@ -543,7 +543,7 @@ private slots:
         QVERIFY(findRequest(QStringLiteral("activity.create")).isEmpty());
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("text é obrigatório"));
+        QCOMPARE(resultText(result), QStringLiteral("text is required"));
     }
 
     void startActivitySendsStartAndShowsCurrent()
@@ -555,7 +555,7 @@ private slots:
                      .value(QStringLiteral("activityId")).toString(), QStringLiteral("a1"));
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("Atividade em andamento: [a1] Testar MCP · atual · há 5 min"));
+        QCOMPARE(resultText(result), QStringLiteral("Activity in progress: [a1] Testar MCP · current · 5 min ago"));
     }
 
     void doneActivitySendsDone()
@@ -567,7 +567,7 @@ private slots:
                      .value(QStringLiteral("activityId")).toString(), QStringLiteral("a1"));
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("Atividade a1 concluída e removida da lista."));
+        QCOMPARE(resultText(result), QStringLiteral("Activity a1 done and removed from the list."));
     }
 
     void activityOfAnotherTerminalIsForbiddenInReadableWords()
@@ -579,7 +579,7 @@ private slots:
         for (qint64 id : {1, 2}) {
             const QJsonObject result = run.replyFor(id).value(QStringLiteral("result")).toObject();
             QVERIFY(result.value(QStringLiteral("isError")).toBool());
-            QVERIFY(resultText(result).startsWith(QStringLiteral("Essa atividade não é da sua lista")));
+            QVERIFY(resultText(result).startsWith(QStringLiteral("This activity is not in your list")));
         }
     }
 
@@ -595,7 +595,7 @@ private slots:
 
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("Post-it criado: [n5] Revisar X · bug · responsável: ninguém · autor: agent-belka-worker1 (você)"));
+        QCOMPARE(resultText(result), QStringLiteral("Note created: [n5] Revisar X · bug · assignee: nobody · author: agent-belka-worker1 (you)"));
     }
 
     void addNoteToGeneralBoard()
@@ -614,7 +614,7 @@ private slots:
             toolCall(1, QStringLiteral("list_notes"), {{QStringLiteral("tag"), QStringLiteral("bug")}}),
         }, kToken);
         const QString text = resultText(run.replyFor(1).value(QStringLiteral("result")).toObject());
-        QCOMPARE(text, QStringLiteral("[n1] Primeiro · bug · responsável: ninguém · autor: pessoa"));
+        QCOMPARE(text, QStringLiteral("[n1] Primeiro · bug · assignee: nobody · author: user"));
     }
 
     void listNotesShowsTerminalNamesAndYou()
@@ -624,11 +624,11 @@ private slots:
         }, kToken);
         const QStringList lines = resultText(run.replyFor(1).value(QStringLiteral("result")).toObject()).split(QLatin1Char('\n'));
         QCOMPARE(lines, (QStringList {
-            QStringLiteral("[q1] Próximo · fila: 1 · sem tags · responsável: ninguém · autor: pessoa"),
-            QStringLiteral("[q2] Depois · fila: 2 · feature · responsável: ninguém · autor: pessoa"),
-            QStringLiteral("[n1] Primeiro · bug · responsável: ninguém · autor: pessoa"),
-            QStringLiteral("[n2] Segundo · sem tags · responsável: agent-belka-worker1 (você) · autor: agent-belka-worker2"),
-            QStringLiteral("[n3] Orfão · sem tags · responsável: t9 · autor: pessoa"),
+            QStringLiteral("[q1] Próximo · queue: 1 · no tags · assignee: nobody · author: user"),
+            QStringLiteral("[q2] Depois · queue: 2 · feature · assignee: nobody · author: user"),
+            QStringLiteral("[n1] Primeiro · bug · assignee: nobody · author: user"),
+            QStringLiteral("[n2] Segundo · no tags · assignee: agent-belka-worker1 (you) · author: agent-belka-worker2"),
+            QStringLiteral("[n3] Orfão · no tags · assignee: t9 · author: user"),
         }));
     }
 
@@ -638,7 +638,7 @@ private slots:
             toolCall(1, QStringLiteral("list_notes"), {{QStringLiteral("tag"), QStringLiteral("bug")}}),
         }, kToken);
         const QString text = resultText(run.replyFor(1).value(QStringLiteral("result")).toObject());
-        QVERIFY(!text.contains(QStringLiteral("fila")));
+        QVERIFY(!text.contains(QStringLiteral("queue")));
     }
 
     void instructionsExplainQueueIsSetByPerson()
@@ -648,9 +648,9 @@ private slots:
         }, kToken);
         const QString instructions = run.replyFor(1).value(QStringLiteral("result")).toObject()
                                          .value(QStringLiteral("instructions")).toString();
-        QVERIFY(instructions.contains(QStringLiteral("fila: N")));
-        QVERIFY(instructions.contains(QStringLiteral("fila: 1")));
-        QVERIFY(instructions.contains(QStringLiteral("só a pessoa mexe na fila")));
+        QVERIFY(instructions.contains(QStringLiteral("queue: N")));
+        QVERIFY(instructions.contains(QStringLiteral("queue: 1")));
+        QVERIFY(instructions.contains(QStringLiteral("only the person changes the queue")));
     }
 
     void doneNoteSendsNoteDone()
@@ -662,7 +662,7 @@ private slots:
                  QStringLiteral("n1"));
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
-        QVERIFY(resultText(result).contains(QStringLiteral("removido do quadro")));
+        QVERIFY(resultText(result).contains(QStringLiteral("removed from the board")));
     }
 
     void serverErrorBecomesToolError()
@@ -685,7 +685,7 @@ private slots:
         QCOMPARE(params.value(QStringLiteral("assignee")).toString(), QStringLiteral("t3"));
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("Post-it n2 é seu agora (agent-belka-worker1)."));
+        QCOMPARE(resultText(result), QStringLiteral("Note n2 is yours now (agent-belka-worker1)."));
     }
 
     void withoutTokenToolCallsFailWithoutIdentifying()
@@ -698,7 +698,7 @@ private slots:
         QVERIFY(run.replyFor(1).contains(QStringLiteral("result")));
         const QJsonObject result = run.replyFor(2).value(QStringLiteral("result")).toObject();
         QVERIFY(result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("O MCP da Belka só funciona dentro de um terminal da Belka."));
+        QCOMPARE(resultText(result), QStringLiteral("The Belka MCP only works inside a Belka terminal."));
     }
 
     void refusedTokenFailsToolCalls()
@@ -708,7 +708,14 @@ private slots:
         }, QStringLiteral("errado"));
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("O MCP da Belka só funciona dentro de um terminal da Belka."));
+        QCOMPARE(resultText(result), QStringLiteral("The Belka MCP only works inside a Belka terminal."));
+    }
+
+    void missingTokenWarnsInEnglish()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {}, {});
+        QCOMPARE(QString::fromUtf8(run.stderrText).trimmed(),
+                 QStringLiteral("BELKA_TERMINAL_TOKEN missing: the Belka MCP only works inside a Belka terminal."));
     }
 
     void unknownMethodReturnsMethodNotFound()
@@ -753,7 +760,7 @@ private slots:
         QCOMPARE(params.value(QStringLiteral("base")).toString(), QStringLiteral("main"));
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("Worktree informada: /wt/nova · base: main"));
+        QCOMPARE(resultText(result), QStringLiteral("Worktree set: /wt/nova · base: main"));
     }
 
     void setWorktreeResolvesRelativePathAgainstAgentFolder()
@@ -766,7 +773,7 @@ private slots:
         QCOMPARE(params.value(QStringLiteral("path")).toString(), folder + QStringLiteral("/wt/relativa"));
         QCOMPARE(params.value(QStringLiteral("base")).toString(), QString());
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
-        QCOMPARE(resultText(result), QStringLiteral("Worktree informada: %1/wt/relativa · base: automática").arg(folder));
+        QCOMPARE(resultText(result), QStringLiteral("Worktree set: %1/wt/relativa · base: automatic").arg(folder));
     }
 
     void setWorktreeNotGitBecomesReadableError()
@@ -776,7 +783,7 @@ private slots:
         }, kToken);
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("Essa pasta não é um repositório git: /nao-git"));
+        QCOMPARE(resultText(result), QStringLiteral("This folder is not a git repository: /nao-git"));
     }
 
     void setWorktreeRequiresPath()
@@ -787,7 +794,7 @@ private slots:
         QVERIFY(findRequest(QStringLiteral("worktree.set")).isEmpty());
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("path é obrigatório"));
+        QCOMPARE(resultText(result), QStringLiteral("path is required"));
     }
 
     void clearWorktreeSendsOwnTerminalAndPath()
@@ -800,7 +807,7 @@ private slots:
         QCOMPARE(params.value(QStringLiteral("path")).toString(), QStringLiteral("/wt/a"));
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("Worktree tirada da revisão: /wt/a."));
+        QCOMPARE(resultText(result), QStringLiteral("Worktree removed from review: /wt/a."));
     }
 
     void listWorktreesShowsOnlyOwnTerminal()
@@ -812,7 +819,7 @@ private slots:
                      .value(QStringLiteral("spaceId")).toString(), QStringLiteral("s1"));
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("/wt/a · base: automática"));
+        QCOMPARE(resultText(result), QStringLiteral("/wt/a · base: automatic"));
     }
 
 private:

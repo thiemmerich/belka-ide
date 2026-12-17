@@ -66,25 +66,30 @@ SendReviewDialog::SendReviewDialog(const ReviewSession& session, const QString& 
     d->agents = agents;
     d->worktree = worktree;
 
-    setWindowTitle(tr("Enviar revisão"));
-    setStyleSheet(QStringLiteral(
-        "QDialog { background: #2B2D30; }"
-        "QLabel, QRadioButton { color: #C8CCD4; background: transparent; }"
-        "QSpinBox, QComboBox { background: #1E1F22; color: #C8CCD4; border: 1px solid #3C3E42; padding: 2px 4px; }"
-        "QPlainTextEdit { background: #1E1F22; color: #BCBEC4; border: 1px solid #3C3E42; }"
-        "QPushButton { color: #C8CCD4; background: #3C3F41; border: none; padding: 5px 14px; }"
-        "QPushButton#send { background: %1; color: %2; }"
-        "QPushButton#send:disabled { background: #3C3E42; color: #7F8691; }")
-                             .arg(theme::accent().name(), theme::accentText().name()));
+    setWindowTitle(tr("Send review"));
+    const auto applyStyle = [this] {
+        setStyleSheet(QStringLiteral(
+                          "QDialog { background: #2B2D30; }"
+                          "QLabel, QRadioButton { color: #C8CCD4; background: transparent; }"
+                          "QSpinBox { background: #1E1F22; color: #C8CCD4; border: 1px solid #3C3E42; padding: 2px 4px; }"
+                          "QPlainTextEdit { background: #1E1F22; color: #BCBEC4; border: 1px solid #3C3E42; }"
+                          "QPushButton { color: #C8CCD4; background: #3C3F41; border: none; padding: 5px 14px; }"
+                          "QPushButton#send { background: %1; color: %2; }"
+                          "QPushButton#send:disabled { background: #3C3E42; color: #7F8691; }")
+                          .arg(theme::accent().name(), theme::accentText().name())
+                      + theme::comboStyleSheet());
+    };
+    applyStyle();
+    connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::accentChanged, this, applyStyle);
 
-    d->agentRadio = new QRadioButton(tr("Prompt para o agente"), this);
+    d->agentRadio = new QRadioButton(tr("Prompt to the agent"), this);
     d->agentCombo = new QComboBox(this);
     for (const AgentChoice& agent : std::as_const(d->agents))
-        d->agentCombo->addItem(agent.blocked ? tr("%1 (aguardando permissão)").arg(agent.name) : agent.name);
+        d->agentCombo->addItem(agent.blocked ? tr("%1 (waiting for permission)").arg(agent.name) : agent.name);
     d->agentCombo->setCurrentIndex(preselectedAgentIndex(d->agents, d->worktree));
     d->agentCombo->setEnabled(!d->agents.isEmpty());
 
-    d->noAgentHint = new QLabel(tr("nenhum agente neste space"), this);
+    d->noAgentHint = new QLabel(tr("no agent in this space"), this);
     d->noAgentHint->setStyleSheet(QStringLiteral("color: #7F8691;"));
     d->noAgentHint->setVisible(d->agents.isEmpty());
 
@@ -95,15 +100,15 @@ SendReviewDialog::SendReviewDialog(const ReviewSession& session, const QString& 
     d->agentRadio->setEnabled(!d->agents.isEmpty());
 
     d->blockedHint = new QLabel(
-        tr("O agente está aguardando permissão. Responda no terminal antes de enviar."), this);
+        tr("The agent is waiting for permission. Answer in the terminal before sending."), this);
     d->blockedHint->setStyleSheet(QStringLiteral("color: #E5A23B;"));
 
-    d->pullRequestRadio = new QRadioButton(tr("Comentários no PR"), this);
+    d->pullRequestRadio = new QRadioButton(tr("Comments on the PR"), this);
 
-    auto* prLabel = new QLabel(tr("Número do PR"), this);
+    auto* prLabel = new QLabel(tr("PR number"), this);
     d->pullRequestSpin = new QSpinBox(this);
     d->pullRequestSpin->setRange(0, 999999);
-    d->pullRequestSpin->setSpecialValueText(tr("não informado"));
+    d->pullRequestSpin->setSpecialValueText(tr("not set"));
 
     auto* prRow = new QHBoxLayout;
     prRow->addWidget(prLabel);
@@ -116,9 +121,9 @@ SendReviewDialog::SendReviewDialog(const ReviewSession& session, const QString& 
     mono.setStyleHint(QFont::Monospace);
     d->preview->setFont(mono);
 
-    d->sendButton = new QPushButton(tr("Enviar (%1)").arg(session.count(reviewKey)), this);
+    d->sendButton = new QPushButton(tr("Send (%1)").arg(session.count(reviewKey)), this);
     d->sendButton->setObjectName(QStringLiteral("send"));
-    auto* cancelButton = new QPushButton(tr("Cancelar"), this);
+    auto* cancelButton = new QPushButton(tr("Cancel"), this);
 
     auto* buttons = new QHBoxLayout;
     buttons->addStretch();
@@ -190,7 +195,7 @@ QString SendReviewDialog::agentPromptText() const
     const AgentChoice* agent = d->selectedAgent();
     if (prompt.isEmpty() || !agent || d->worktree.isEmpty() || isInside(agent->cwd, d->worktree))
         return prompt;
-    return QStringLiteral("Revisão da worktree %1:\n\n%2").arg(d->worktree, prompt);
+    return QStringLiteral("Review of the worktree %1:\n\n%2").arg(d->worktree, prompt);
 }
 
 QString SendReviewDialog::previewText() const

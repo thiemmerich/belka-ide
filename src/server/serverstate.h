@@ -6,16 +6,21 @@
 #include <QByteArray>
 #include <QHash>
 #include <QJsonObject>
+#include <QList>
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QStringList>
 
 #include <QDeadlineTimer>
+#include <QElapsedTimer>
 
 #include <memory>
 #include <optional>
 #include <optional>
 #include <utility>
+
+class QTimer;
 
 namespace belka::server {
 
@@ -32,18 +37,26 @@ struct NotePatch {
     std::optional<QStringList> links;
 };
 
+struct Problem {
+    QString key;
+    QString message;
+
+    explicit operator bool() const { return !key.isEmpty(); }
+};
+
 template <typename T>
 struct Result {
     T value {};
     QString code;
+    QString key;
     QString message;
 
     bool ok() const { return code.isEmpty(); }
 
-    static Result success(T result) { return Result {std::move(result), {}, {}}; }
-    static Result failure(QString errorCode, QString errorMessage)
+    static Result success(T result) { return Result {std::move(result), {}, {}, {}}; }
+    static Result failure(QString errorCode, QString errorKey, QString errorMessage)
     {
-        return Result {T {}, std::move(errorCode), std::move(errorMessage)};
+        return Result {T {}, std::move(errorCode), std::move(errorKey), std::move(errorMessage)};
     }
 };
 
@@ -142,6 +155,8 @@ private:
         QStringList command;
         TerminalSession* session = nullptr;
         QByteArray token;
+        QList<QByteArray> queuedPrompts;
+        bool submitPending = false;
     };
 
     struct PendingUndo {
@@ -152,6 +167,14 @@ private:
     struct PendingActivityUndo {
         protocol::Activity activity;
         QDeadlineTimer deadline;
+    };
+
+    struct MetaThrottle {
+        QElapsedTimer sinceEmit;
+        QTimer* trailing = nullptr;
+        bool emitted = false;
+        QString title;
+        QString cwd;
     };
 
     bool boardExists(const QString& boardId) const;
@@ -170,6 +193,10 @@ private:
     void onTitleChanged(const QString& terminalId, TerminalSession* session, const QString& title);
     void onForegroundCwdChanged(const QString& terminalId, TerminalSession* session, const QString& cwd);
     void onExited(const QString& terminalId, TerminalSession* session, int exitCode);
+    void publishMeta(const QString& terminalId);
+    void writePrompt(const QString& terminalId, const QByteArray& text);
+    bool promptSessionIsCurrent(const QString& terminalId, const QPointer<TerminalSession>& session);
+    void emitMeta(const QString& terminalId);
     void log(const QString& message) const;
 
     QString m_dataDir;
@@ -179,6 +206,7 @@ private:
     QHash<QString, Entry> m_terminals;
     QHash<QString, PendingUndo> m_undos;
     QHash<QString, PendingActivityUndo> m_activityUndos;
+    QHash<QString, MetaThrottle> m_metaThrottle;
     int m_undoWindowMs = 10000;
     bool m_ready = false;
     QString m_error;

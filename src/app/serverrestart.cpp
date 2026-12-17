@@ -12,10 +12,10 @@ namespace {
 QString statusLabel(herdr::AgentStatus status)
 {
     switch (status) {
-    case herdr::AgentStatus::Working: return QStringLiteral("trabalhando");
-    case herdr::AgentStatus::Blocked: return QStringLiteral("bloqueado");
-    case herdr::AgentStatus::Done: return QStringLiteral("concluído");
-    default: return QStringLiteral("ocioso");
+    case herdr::AgentStatus::Working: return QCoreApplication::translate("ServerRestart", "working");
+    case herdr::AgentStatus::Blocked: return QCoreApplication::translate("ServerRestart", "blocked");
+    case herdr::AgentStatus::Done: return QCoreApplication::translate("ServerRestart", "done");
+    default: return QCoreApplication::translate("ServerRestart", "idle");
     }
 }
 
@@ -44,10 +44,14 @@ ServerNotice serverNotice(bool connected, bool restarting, bool outdated, const 
                           const QString& windowVersion)
 {
     if (restarting)
-        return {QStringLiteral("Reiniciando servidor…"), true};
+        return {QCoreApplication::translate("ServerRestart", "Restarting server…"), true};
     if (connected && outdated) {
-        const QString running = serverVersion.isEmpty() ? QStringLiteral("anterior") : serverVersion;
-        return {QStringLiteral("Servidor %1 · reiniciar para %2").arg(running, windowVersion), false};
+        const QString running = serverVersion.isEmpty()
+            ? QCoreApplication::translate("ServerRestart", "previous")
+            : serverVersion;
+        return {QCoreApplication::translate("ServerRestart", "Server %1 · restart to use %2")
+                    .arg(running, windowVersion),
+                false};
     }
     return {};
 }
@@ -68,27 +72,34 @@ LiveTerminals liveTerminals(const herdr::Snapshot& snapshot)
 QString restartButtonText(int working)
 {
     if (working > 0)
-        return QStringLiteral("Reiniciar mesmo assim (%1 trabalhando)").arg(working);
-    return QStringLiteral("Reiniciar servidor");
+        return QCoreApplication::translate("ServerRestart", "Restart anyway (%1 working)").arg(working);
+    return QCoreApplication::translate("ServerRestart", "Restart server");
 }
 
 ConfirmRequest restartRequest(const herdr::Snapshot& snapshot, bool outdated, const QString& serverVersion,
                               const QString& windowVersion)
 {
     ConfirmRequest request;
-    request.title = QStringLiteral("Reiniciar o servidor");
+    request.title = QCoreApplication::translate("ServerRestart", "Restart the server");
     request.text = outdated
-        ? QStringLiteral("O servidor em execução é de uma versão anterior. Reinicie para usar as novidades.")
-        : QStringLiteral("Reinicia o belka-server. Use para destravar um servidor com problema.");
-    request.informative = QStringLiteral("Em execução: %1 · Esta janela: %2")
-                              .arg(serverVersion.isEmpty() ? QStringLiteral("desconhecida") : serverVersion,
-                                   windowVersion.isEmpty() ? QStringLiteral("desconhecida") : windowVersion);
+        ? QCoreApplication::translate("ServerRestart",
+                                      "The running server is from an earlier version. Restart to use the new features.")
+        : QCoreApplication::translate("ServerRestart",
+                                      "Restarts belka-server. Use it to unstick a server with a problem.");
+    request.informative = QCoreApplication::translate("ServerRestart", "Running: %1 · This window: %2")
+                              .arg(serverVersion.isEmpty()
+                                       ? QCoreApplication::translate("ServerRestart", "unknown")
+                                       : serverVersion,
+                                   windowVersion.isEmpty()
+                                       ? QCoreApplication::translate("ServerRestart", "unknown")
+                                       : windowVersion);
     request.tone = DialogTone::Warning;
-    request.cancelText = QStringLiteral("Agora não");
+    request.cancelText = QCoreApplication::translate("ServerRestart", "Not now");
 
     const LiveTerminals live = liveTerminals(snapshot);
-    request.listHeading = live.alive == 0 ? QStringLiteral("Nenhum terminal aberto será encerrado.")
-                                          : QStringLiteral("Estes terminais vão ser encerrados:");
+    request.listHeading = live.alive == 0
+        ? QCoreApplication::translate("ServerRestart", "No open terminal will be closed.")
+        : QCoreApplication::translate("ServerRestart", "These terminals will be closed:");
     for (const herdr::Agent& agent : snapshot.agents) {
         if (!agent.alive)
             continue;
@@ -101,8 +112,9 @@ ConfirmRequest restartRequest(const herdr::Snapshot& snapshot, bool outdated, co
         request.rows.append(row);
     }
 
-    request.footnote = QStringLiteral("Arquivos, worktrees, quadro e atividades ficam. A conversa dos agentes pode "
-                                      "ser retomada (no Claude Code, claude --resume).");
+    request.footnote = QCoreApplication::translate("ServerRestart",
+        "Files, worktrees, board and activities stay. The agents' conversations can be resumed "
+        "(in Claude Code, claude --resume).");
     request.confirmText = restartButtonText(live.working);
     return request;
 }

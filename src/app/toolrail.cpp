@@ -4,6 +4,7 @@
 #include "theme/theme.h"
 
 #include <QButtonGroup>
+#include <QCoreApplication>
 #include <QFontMetrics>
 #include <QPainter>
 #include <QToolButton>
@@ -46,11 +47,11 @@ icons::Icon iconFor(ToolRail::Tool tool)
 QString labelFor(ToolRail::Tool tool)
 {
     switch (tool) {
-    case ToolRail::Tool::Console: return QStringLiteral("Spaces e terminais");
-    case ToolRail::Tool::Git: return QStringLiteral("Git");
-    case ToolRail::Tool::Activity: return QStringLiteral("Atividade");
-    case ToolRail::Tool::Board: return QStringLiteral("Quadro");
-    case ToolRail::Tool::Settings: return QStringLiteral("Configurações");
+    case ToolRail::Tool::Console: return QCoreApplication::translate("belka::app::ToolRail", "Spaces and terminals");
+    case ToolRail::Tool::Git: return QCoreApplication::translate("belka::app::ToolRail", "Git");
+    case ToolRail::Tool::Activity: return QCoreApplication::translate("belka::app::ToolRail", "Activity");
+    case ToolRail::Tool::Board: return QCoreApplication::translate("belka::app::ToolRail", "Board");
+    case ToolRail::Tool::Settings: return QCoreApplication::translate("belka::app::ToolRail", "Settings");
     }
     return {};
 }

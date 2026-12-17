@@ -17,6 +17,9 @@ namespace belka::backend {
 
 bool isServerOutdated(const QJsonObject& serverInfo, const QString& localExecutable);
 
+// Texto de um erro do servidor: traduzido pelo key quando é conhecido; senão, o message como veio.
+QString serverErrorText(const QJsonObject& error);
+
 class BelkaBackend : public AgentBackend {
     Q_OBJECT
 
@@ -100,6 +103,8 @@ private:
     void handleEvent(const QString& name, const QJsonObject& data);
     void applySnapshot(const QJsonObject& state);
     void rebuildSnapshot();
+    bool updateTerminalOnly(const protocol::Terminal& terminal);
+    bool patchAgent(const protocol::Terminal& terminal);
     void request(const QString& method, const QJsonObject& params, Reply reply);
     void failPending();
 

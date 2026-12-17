@@ -5,6 +5,7 @@
 
 #include <QHash>
 #include <QList>
+#include <QSet>
 #include <QString>
 #include <QWidget>
 
@@ -31,6 +32,7 @@ public:
 
     void setBackend(backend::AgentBackend* agentBackend);
     void setSnapshot(const herdr::Snapshot& snapshot);
+    void setAgentsChanged(const herdr::Snapshot& snapshot, const QSet<QString>& paneIds);
     void setWorktrees(const QHash<QString, WorktreeState>& worktrees);
     void selectSpace(const QString& workspaceId);
     void setActive(bool active);

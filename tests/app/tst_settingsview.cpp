@@ -4,7 +4,10 @@
 #include "app/mcpsetup.h"
 #include "app/settingsview.h"
 #include "backend/agentbackend.h"
+#include "theme/theme.h"
+#include "../app/comboprobe.h"
 
+#include <QAbstractItemView>
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -25,6 +28,7 @@
 
 namespace app = belka::app;
 namespace backend = belka::backend;
+namespace theme = belka::theme;
 
 namespace {
 
@@ -90,8 +94,8 @@ QCheckBox* checkBoxWithText(QWidget* parent, const QString& text)
     return nullptr;
 }
 
-const QString kImportText = QStringLiteral("Importar do herdr…");
-const QString kSplashText = QStringLiteral("Mostrar tela de abertura");
+const QString kImportText = QStringLiteral("Import from herdr…");
+const QString kSplashText = QStringLiteral("Show splash screen");
 
 }
 
@@ -112,6 +116,8 @@ private slots:
     void instructionsInstallAndRemoveKeepRestOfFile();
     void instructionsOutdatedBlockIsReplaced();
     void instructionsSpaceTargetFollowsSpaceFolder();
+    void instructionsSpaceTargetIsStoredByKind();
+    void instructionsTargetComboIsDark();
     void usesTwoIslands();
     void rightTitleFollowsSection();
     void narrowWindowUsesOneColumn();
@@ -199,9 +205,9 @@ void TstSettingsView::sectionsListShowsThreeSections()
     QListWidget* sections = dialog.findChild<QListWidget*>();
     QVERIFY(sections);
     QCOMPARE(sections->count(), 3);
-    QCOMPARE(sections->item(0)->text(), QStringLiteral("Aparência"));
-    QCOMPARE(sections->item(1)->text(), QStringLiteral("Servidor de terminais"));
-    QCOMPARE(sections->item(2)->text(), QStringLiteral("Agentes e MCP"));
+    QCOMPARE(sections->item(0)->text(), QStringLiteral("Appearance"));
+    QCOMPARE(sections->item(1)->text(), QStringLiteral("Terminal server"));
+    QCOMPARE(sections->item(2)->text(), QStringLiteral("Agents and MCP"));
 }
 
 void TstSettingsView::lastSectionIsRemembered()
@@ -230,12 +236,12 @@ void TstSettingsView::showReloadsServerStatus()
 {
     FakeBelkaBackend belka;
     app::SettingsView view(&belka, nullptr);
-    QLabel* status = labelWithText(&view, QStringLiteral("Servidor da Belka: desconectado"));
+    QLabel* status = labelWithText(&view, QStringLiteral("Belka server: disconnected"));
     QVERIFY(status);
 
     belka.setConnectedSilently(true);
     view.show();
-    QCOMPARE(status->text(), QStringLiteral("Servidor da Belka: conectado"));
+    QCOMPARE(status->text(), QStringLiteral("Belka server: connected"));
 }
 
 void TstSettingsView::showSectionSelectsRow()
@@ -258,17 +264,17 @@ void TstSettingsView::rightTitleFollowsSection()
     app::SettingsView view(nullptr);
     const auto rightTitle = [&view] {
         for (QLabel* label : view.findChildren<QLabel*>(QStringLiteral("islandTitle"))) {
-            if (label->text() != QStringLiteral("Configurações"))
+            if (label->text() != QStringLiteral("Settings"))
                 return label->text();
         }
         return QString();
     };
     view.showSection(0);
-    QCOMPARE(rightTitle(), QStringLiteral("Aparência"));
+    QCOMPARE(rightTitle(), QStringLiteral("Appearance"));
     view.showSection(1);
-    QCOMPARE(rightTitle(), QStringLiteral("Servidor de terminais"));
+    QCOMPARE(rightTitle(), QStringLiteral("Terminal server"));
     view.showSection(2);
-    QCOMPARE(rightTitle(), QStringLiteral("Agentes e MCP"));
+    QCOMPARE(rightTitle(), QStringLiteral("Agents and MCP"));
 }
 
 void TstSettingsView::narrowWindowUsesOneColumn()
@@ -279,15 +285,15 @@ void TstSettingsView::narrowWindowUsesOneColumn()
     QVERIFY(QTest::qWaitForWindowExposed(&view));
     view.showSection(0);
     QTest::qWait(20);
-    QWidget* fontCard = labelWithText(&view, QStringLiteral("Tamanho da fonte"))->parentWidget();
+    QWidget* fontCard = labelWithText(&view, QStringLiteral("Font size"))->parentWidget();
     QWidget* splashCard = checkBoxWithText(&view, kSplashText)->parentWidget();
     QCOMPARE(splashCard->x(), fontCard->x());
     QVERIFY(splashCard->y() > fontCard->y());
 
     view.showSection(2);
     QTest::qWait(20);
-    QWidget* statusCard = labelWithText(&view, QStringLiteral("Servidor da Belka: desconectado"))->parentWidget();
-    QWidget* hooksCard = labelWithText(&view, QStringLiteral("Hooks do Claude Code (opcional)"))->parentWidget();
+    QWidget* statusCard = labelWithText(&view, QStringLiteral("Belka server: disconnected"))->parentWidget();
+    QWidget* hooksCard = labelWithText(&view, QStringLiteral("Claude Code hooks (optional)"))->parentWidget();
     QCOMPARE(hooksCard->width(), statusCard->width());
 }
 
@@ -299,15 +305,15 @@ void TstSettingsView::wideWindowUsesTwoColumns()
     QVERIFY(QTest::qWaitForWindowExposed(&view));
     view.showSection(0);
     QTest::qWait(20);
-    QWidget* fontCard = labelWithText(&view, QStringLiteral("Tamanho da fonte"))->parentWidget();
+    QWidget* fontCard = labelWithText(&view, QStringLiteral("Font size"))->parentWidget();
     QWidget* splashCard = checkBoxWithText(&view, kSplashText)->parentWidget();
     QCOMPARE(splashCard->y(), fontCard->y());
     QVERIFY(splashCard->x() > fontCard->x());
 
     view.showSection(2);
     QTest::qWait(20);
-    QWidget* statusCard = labelWithText(&view, QStringLiteral("Servidor da Belka: desconectado"))->parentWidget();
-    QWidget* hooksCard = labelWithText(&view, QStringLiteral("Hooks do Claude Code (opcional)"))->parentWidget();
+    QWidget* statusCard = labelWithText(&view, QStringLiteral("Belka server: disconnected"))->parentWidget();
+    QWidget* hooksCard = labelWithText(&view, QStringLiteral("Claude Code hooks (optional)"))->parentWidget();
     QCOMPARE(hooksCard->width(), statusCard->width());
     QVERIFY(statusCard->width() > view.width() / 2);
 }
@@ -376,15 +382,15 @@ void TstSettingsView::instructionsInstallAndRemoveKeepRestOfFile()
     auto* remove = view.findChild<QPushButton*>(QStringLiteral("instructionsRemove"));
     QVERIFY(target && state && install && remove);
 
-    QCOMPARE(state->text(), QStringLiteral("escolha o destino"));
+    QCOMPARE(state->text(), QStringLiteral("choose a target"));
     QVERIFY(!install->isEnabled());
     target->setEditText(path);
-    QCOMPARE(state->text(), QStringLiteral("não instalado"));
+    QCOMPARE(state->text(), QStringLiteral("not installed"));
     QVERIFY(!remove->isEnabled());
 
     confirmNextDialog();
     install->click();
-    QCOMPARE(state->text(), QStringLiteral("instalado"));
+    QCOMPARE(state->text(), QStringLiteral("installed"));
     QCOMPARE(app::agentinstructions::blockState(app::agentinstructions::readFile(path)),
              app::agentinstructions::BlockState::Installed);
     QVERIFY(remove->isEnabled());
@@ -395,7 +401,7 @@ void TstSettingsView::instructionsInstallAndRemoveKeepRestOfFile()
 
     confirmNextDialog();
     remove->click();
-    QCOMPARE(state->text(), QStringLiteral("não instalado"));
+    QCOMPARE(state->text(), QStringLiteral("not installed"));
     QVERIFY(!app::agentinstructions::readFile(path).contains(QStringLiteral("belka:begin")));
 }
 
@@ -415,10 +421,10 @@ void TstSettingsView::instructionsOutdatedBlockIsReplaced()
     QVERIFY(target && state && install);
 
     target->setEditText(path);
-    QCOMPARE(state->text(), QStringLiteral("desatualizado"));
+    QCOMPARE(state->text(), QStringLiteral("outdated"));
     confirmNextDialog();
     install->click();
-    QCOMPARE(state->text(), QStringLiteral("instalado"));
+    QCOMPARE(state->text(), QStringLiteral("installed"));
     const QString content = app::agentinstructions::readFile(path);
     QVERIFY(content.startsWith(QStringLiteral("# Regras\n\n")));
     QVERIFY(!content.contains(QStringLiteral("texto antigo")));
@@ -433,14 +439,64 @@ void TstSettingsView::instructionsSpaceTargetFollowsSpaceFolder()
     auto* state = view.findChild<QLabel*>(QStringLiteral("instructionsState"));
     QVERIFY(target && state);
 
-    target->setCurrentIndex(target->findText(QStringLiteral("AGENTS.md na pasta do space atual")));
-    QCOMPARE(state->text(), QStringLiteral("escolha um space na Console"));
+    target->setCurrentIndex(target->findText(QStringLiteral("AGENTS.md in the current space folder")));
+    QCOMPARE(state->text(), QStringLiteral("choose a space in the Console"));
     view.setSpaceFolder(dir.path());
-    QCOMPARE(state->text(), QStringLiteral("não instalado"));
+    QCOMPARE(state->text(), QStringLiteral("not installed"));
     confirmNextDialog();
     view.findChild<QPushButton*>(QStringLiteral("instructionsInstall"))->click();
     QVERIFY(QFile::exists(dir.filePath(QStringLiteral("AGENTS.md"))));
-    QCOMPARE(state->text(), QStringLiteral("instalado"));
+    QCOMPARE(state->text(), QStringLiteral("installed"));
+}
+
+void TstSettingsView::instructionsTargetComboIsDark()
+{
+    theme::setAccent(theme::Accent::Yellow);
+    app::SettingsView view(nullptr);
+    view.resize(900, 700);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    auto* target = view.findChild<QComboBox*>(QStringLiteral("instructionsTarget"));
+    QVERIFY(target);
+    target->setCurrentIndex(0);
+
+    const QImage field = target->grab().toImage();
+    QVERIFY(QColor(field.pixel(3, field.height() / 2)).red() < 0x40);
+
+    QVERIFY(nearColor(comboFieldColor(target), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(target, target->count() - 1), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(target, 0), theme::accent()));
+
+    theme::setAccent(theme::Accent::Blue);
+    QVERIFY(nearColor(comboPopupColor(target, 0), QColor(0x35, 0x74, 0xF0)));
+    theme::setAccent(theme::Accent::Yellow);
+}
+
+void TstSettingsView::instructionsSpaceTargetIsStoredByKind()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    {
+        app::SettingsView view(nullptr);
+        auto* target = view.findChild<QComboBox*>(QStringLiteral("instructionsTarget"));
+        QVERIFY(target);
+        target->setCurrentIndex(target->findData(QStringLiteral("space")));
+        view.setSpaceFolder(dir.path());
+        confirmNextDialog();
+        view.findChild<QPushButton*>(QStringLiteral("instructionsInstall"))->click();
+    }
+    QSettings stored(QStringLiteral("belka"), QStringLiteral("belka-ide"));
+    QCOMPARE(stored.value(QStringLiteral("agents/instructionsTarget")).toString(), QStringLiteral("space"));
+
+    stored.setValue(QStringLiteral("agents/instructionsTarget"), QStringLiteral("AGENTS.md na pasta do space atual"));
+    stored.sync();
+    app::SettingsView view(nullptr);
+    auto* target = view.findChild<QComboBox*>(QStringLiteral("instructionsTarget"));
+    auto* state = view.findChild<QLabel*>(QStringLiteral("instructionsState"));
+    QVERIFY(target && state);
+    QCOMPARE(target->currentData().toString(), QStringLiteral("space"));
+    view.setSpaceFolder(dir.path());
+    QCOMPARE(state->text(), QStringLiteral("installed"));
 }
 
 QTEST_MAIN(TstSettingsView)

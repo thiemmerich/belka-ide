@@ -3,12 +3,17 @@
 #include "app/newagentdialog.h"
 #include "app/spaceconfigdialog.h"
 
+#include "theme/theme.h"
+#include "../app/comboprobe.h"
+
+#include <QComboBox>
 #include <QDir>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTest>
 
 using namespace belka::app;
+namespace theme = belka::theme;
 
 class TstDialogFrame : public QObject {
     Q_OBJECT
@@ -21,6 +26,7 @@ private slots:
     void nameDialogReturnsTrimmedName();
     void resizableDialogStartsAtStandardSize();
     void resizableDialogRemembersSize();
+    void dialogComboIsDark();
 
 private:
     QTemporaryDir m_dir;
@@ -76,6 +82,23 @@ void TstDialogFrame::resizableDialogRemembersSize()
     SpaceConfigDialog reopened(QDir::homePath(), {});
     QCOMPARE(reopened.width(), 720);
     QCOMPARE(reopened.height(), 520);
+}
+
+void TstDialogFrame::dialogComboIsDark()
+{
+    theme::setAccent(theme::Accent::Yellow);
+    NewAgentDialog dialog(QDir::homePath());
+    dialog.resize(640, 480);
+    dialog.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+    auto* box = dialog.findChild<QComboBox*>();
+    QVERIFY(box);
+    QVERIFY(box->count() >= 2);
+    QVERIFY(box->isVisible());
+    box->setCurrentIndex(0);
+    QVERIFY(nearColor(comboFieldColor(box), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(box, 1), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(box, 0), theme::accent()));
 }
 
 QTEST_MAIN(TstDialogFrame)

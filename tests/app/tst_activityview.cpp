@@ -270,7 +270,7 @@ void TstActivityView::rendersCardsInAgeOrder()
     QVERIFY(idle);
     auto* empty = idle->findChild<QLabel*>(QStringLiteral("activityEmpty"));
     QVERIFY(empty);
-    QCOMPARE(empty->text(), QStringLiteral("Nenhuma atividade em andamento."));
+    QCOMPARE(empty->text(), QStringLiteral("No activity in progress."));
 }
 
 void TstActivityView::itemsOldestFirst()
@@ -362,7 +362,7 @@ void TstActivityView::doneShowsUndoAndRestores()
     QVERIFY(undo);
     QVERIFY(!undo->isHidden());
     QCOMPARE(view.findChild<QLabel*>(QStringLiteral("activityToastText"))->text(),
-             QStringLiteral("Atividade concluída: Validar login"));
+             QStringLiteral("Activity completed: Validar login"));
 
     undo->click();
     flush();
@@ -416,14 +416,14 @@ void TstActivityView::agentDoneShowsToast()
                                  QStringLiteral("p2"));
 
     QCOMPARE(done.count(), 1);
-    QCOMPARE(done.first().first().toString(), QStringLiteral("worker2 concluiu: Validar login"));
+    QCOMPARE(done.first().first().toString(), QStringLiteral("worker2 completed: Validar login"));
     QCOMPARE(attention.count(), 1);
     QCOMPARE(attention.first().first().toBool(), true);
 
     view.setActive(true);
     QCOMPARE(attention.last().first().toBool(), false);
     QCOMPARE(view.findChild<QLabel*>(QStringLiteral("activityToastText"))->text(),
-             QStringLiteral("worker2 concluiu: Validar login"));
+             QStringLiteral("worker2 completed: Validar login"));
 }
 
 void TstActivityView::unsupportedShowsMessage()
@@ -438,7 +438,7 @@ void TstActivityView::unsupportedShowsMessage()
     auto* message = view.findChild<QLabel*>(QStringLiteral("activityUnsupported"));
     QVERIFY(message);
     QVERIFY(!message->isHidden());
-    QCOMPARE(message->text(), QStringLiteral("A Atividade precisa do servidor da Belka."));
+    QCOMPARE(message->text(), QStringLiteral("Activity needs the Belka server."));
     QCOMPARE(counts.last().first().toInt(), 0);
 }
 
@@ -520,7 +520,7 @@ void TstActivityView::blockedAgentKeepsPromptDisabled()
     auto* hint = card->findChild<QLabel*>(QStringLiteral("activityPromptHint"));
     QVERIFY(!send->isEnabled());
     QVERIFY(hint->isVisibleTo(card));
-    QVERIFY(hint->text().contains(QStringLiteral("responda no terminal dele")));
+    QVERIFY(hint->text().contains(QStringLiteral("answer in its terminal")));
 
     QSignalSpy spy(&view, &ActivityView::activityPromptRequested);
     send->click();
@@ -594,6 +594,7 @@ void TstActivityView::promptNamesNoAgentTool()
     QVERIFY(text.contains(QStringLiteral("add_activity")));
     QVERIFY(text.contains(QStringLiteral("start_activity")));
     QVERIFY(text.contains(QStringLiteral("done_activity")));
+    QVERIFY(text.startsWith(QStringLiteral("Belka shows what each agent is doing")));
 }
 
 void TstActivityView::screenshotWhenRequested()

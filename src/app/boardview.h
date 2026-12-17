@@ -3,6 +3,7 @@
 #include "herdr/herdrtypes.h"
 #include "protocol/protocol.h"
 
+#include <QSet>
 #include <QWidget>
 
 #include <memory>
@@ -26,6 +27,7 @@ public:
 
     void setBackend(backend::AgentBackend* agentBackend);
     void setSnapshot(const herdr::Snapshot& snapshot);
+    void setAgentsChanged(const herdr::Snapshot& snapshot, const QSet<QString>& paneIds);
     void selectSpace(const QString& workspaceId);
     void setActive(bool active);
     bool hasAttention() const;

@@ -7,6 +7,7 @@
 
 #include <QDateTime>
 #include <QFileInfo>
+#include <QPointer>
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QTimer>
@@ -20,6 +21,7 @@ namespace {
 constexpr int kMaxTerminalSize = 1000;
 constexpr int kCloseGraceMs = 2000;
 constexpr int kSubmitDelayMs = 150;
+constexpr int kMetaIntervalMs = 1000;
 
 bool validSize(int cols, int rows)
 {
@@ -69,21 +71,23 @@ bool isPlainShell(const QStringList& command)
     return command.size() == 1 && (command.first() == defaultShell() || isShellName(QFileInfo(command.first()).fileName()));
 }
 
-QString agentCommandError(const QStringList& command)
+Problem agentCommandError(const QStringList& command)
 {
     if (command.isEmpty() || command.first().isEmpty()) {
-        return QStringLiteral("comando vazio");
+        return {QStringLiteral("command_empty"), QStringLiteral("command is empty")};
     }
     if (agentForProcess(command.first()).isEmpty()) {
-        return QStringLiteral("o comando precisa começar por um agente conhecido, como claude ou codex");
+        return {QStringLiteral("command_not_known_agent"),
+                QStringLiteral("command must start with a known agent, such as claude or codex")};
     }
-    static const QString metacharacters = QStringLiteral(";&|`<>\r\n");
+    static const QString metacharacters = QStringLiteral(";&|`<>\r\n\"'\\");
     for (const QString& argument : command) {
         const bool unsafe = argument.contains(QStringLiteral("$(")) ||
                             std::any_of(argument.cbegin(), argument.cend(),
                                         [](QChar c) { return metacharacters.contains(c); });
         if (unsafe) {
-            return QStringLiteral("o comando tem caracteres de shell não permitidos");
+            return {QStringLiteral("command_shell_characters"),
+                    QStringLiteral("command contains disallowed shell characters")};
         }
     }
     return {};
@@ -148,13 +152,13 @@ QJsonObject worktreeChange(const QString& spaceId)
     return {{QStringLiteral("spaceId"), spaceId}};
 }
 
-QString noteProblem(const protocol::Note& note)
+Problem noteProblem(const protocol::Note& note)
 {
     if (note.title.trimmed().isEmpty()) {
-        return QStringLiteral("título do post-it vazio");
+        return {QStringLiteral("note_title_empty"), QStringLiteral("post-it title is empty")};
     }
     if (!noteColors().contains(note.color)) {
-        return QStringLiteral("cor de post-it desconhecida: %1").arg(note.color);
+        return {QStringLiteral("note_color_unknown"), QStringLiteral("unknown post-it color: %1").arg(note.color)};
     }
     return {};
 }
@@ -212,7 +216,7 @@ ServerState::ServerState(const QString& dataDir, const QString& socketPath, QObj
     for (const StoredTerminal& stored : m_store->loadTerminals()) {
         protocol::Terminal terminal = stored.terminal;
         terminal.agentCommand = isPlainShell(stored.command) ? QString() : stored.command.join(QLatin1Char(' '));
-        m_terminals.insert(terminal.id, Entry {terminal, stored.command, nullptr, {}});
+        m_terminals.insert(terminal.id, Entry {terminal, stored.command, nullptr, {}, {}, false});
     }
     m_ready = true;
     log(QStringLiteral("estado carregado: %1 spaces, %2 terminais").arg(m_spaces.size()).arg(m_terminals.size()));
@@ -248,15 +252,15 @@ Result<protocol::Space> ServerState::createSpace(const QString& name, const QStr
 {
     using R = Result<protocol::Space>;
     if (name.trimmed().isEmpty()) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("nome do space vazio"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("space_name_empty"), QStringLiteral("space name is empty"));
     }
     if (!QFileInfo(cwd).isDir()) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("pasta do space não existe"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("space_folder_missing"), QStringLiteral("space folder does not exist"));
     }
     protocol::Space space;
     space.id = m_store->nextId(QStringLiteral("s"));
     if (space.id.isEmpty()) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gerar id"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("id_generation_failed"), QStringLiteral("could not generate an id"));
     }
     space.name = name.trimmed();
     space.cwd = cwd;
@@ -266,7 +270,7 @@ Result<protocol::Space> ServerState::createSpace(const QString& name, const QStr
     }
     space.order = order;
     if (!m_store->saveSpace(space)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     m_spaces.insert(space.id, space);
     emit spaceCreated(protocol::toJson(space));
@@ -277,15 +281,15 @@ Result<protocol::Space> ServerState::renameSpace(const QString& spaceId, const Q
 {
     using R = Result<protocol::Space>;
     if (!m_spaces.contains(spaceId)) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("space não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("space_not_found"), QStringLiteral("space not found"));
     }
     if (name.trimmed().isEmpty()) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("nome do space vazio"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("space_name_empty"), QStringLiteral("space name is empty"));
     }
     protocol::Space space = m_spaces.value(spaceId);
     space.name = name.trimmed();
     if (!m_store->saveSpace(space)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     m_spaces.insert(spaceId, space);
     emit spaceUpdated(protocol::toJson(space));
@@ -296,7 +300,7 @@ Result<protocol::Space> ServerState::configureSpace(const QString& spaceId, cons
 {
     using R = Result<protocol::Space>;
     if (!m_spaces.contains(spaceId)) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("space não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("space_not_found"), QStringLiteral("space not found"));
     }
     protocol::Space space = m_spaces.value(spaceId);
     space.worktreePatterns.clear();
@@ -307,7 +311,7 @@ Result<protocol::Space> ServerState::configureSpace(const QString& spaceId, cons
         }
     }
     if (!m_store->saveSpace(space)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     m_spaces.insert(spaceId, space);
     emit spaceUpdated(protocol::toJson(space));
@@ -318,7 +322,7 @@ Result<Empty> ServerState::closeSpace(const QString& spaceId)
 {
     using R = Result<Empty>;
     if (!m_spaces.contains(spaceId)) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("space não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("space_not_found"), QStringLiteral("space not found"));
     }
     QStringList owned;
     for (const Entry& entry : std::as_const(m_terminals)) {
@@ -332,7 +336,7 @@ Result<Empty> ServerState::closeSpace(const QString& spaceId)
     const bool hadWorktrees = !m_store->loadAgentWorktreesOfSpace(spaceId).isEmpty();
     if (!m_store->deleteNotesOfBoard(spaceId) || !m_store->deleteActivitiesOfSpace(spaceId)
         || !m_store->deleteAgentWorktreesOfSpace(spaceId) || !m_store->deleteSpace(spaceId)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     if (hadWorktrees) {
         emit agentWorktreesChanged(worktreeChange(spaceId));
@@ -362,24 +366,24 @@ Result<protocol::Terminal> ServerState::createTerminal(const QString& spaceId, c
     using R = Result<protocol::Terminal>;
     const perf::Span span(QStringLiteral("terminal.open.create"), name);
     if (!m_spaces.contains(spaceId)) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("space não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("space_not_found"), QStringLiteral("space not found"));
     }
     if (!validSize(cols, rows)) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("tamanho do terminal inválido"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("invalid_terminal_size"), QStringLiteral("invalid terminal size"));
     }
     const QString workDir = cwd.isEmpty() ? m_spaces.value(spaceId).cwd : cwd;
     if (!QFileInfo(workDir).isDir()) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("pasta do terminal não existe"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal_folder_missing"), QStringLiteral("terminal folder does not exist"));
     }
     const QStringList argv = command.isEmpty() ? QStringList {defaultShell()} : command;
     if (argv.first().trimmed().isEmpty()) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("comando vazio"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("command_empty"), QStringLiteral("command is empty"));
     }
 
     Entry entry;
     entry.terminal.id = m_store->nextId(QStringLiteral("t"));
     if (entry.terminal.id.isEmpty()) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gerar id"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("id_generation_failed"), QStringLiteral("could not generate an id"));
     }
     entry.terminal.spaceId = spaceId;
     entry.terminal.name = name.trimmed().isEmpty() ? QFileInfo(argv.first()).fileName() : name.trimmed();
@@ -398,13 +402,13 @@ Result<protocol::Terminal> ServerState::createTerminal(const QString& spaceId, c
     entry.terminal.agentCommand = isPlainShell(argv) ? QString() : argv.join(QLatin1Char(' '));
 
     if (!m_store->saveTerminal({entry.terminal, entry.command})) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     entry.token = newToken();
     entry.session = launch(entry.terminal, argv, entry.token);
     if (!entry.session) {
         m_store->deleteTerminal(entry.terminal.id);
-        return R::failure(QStringLiteral("spawn_failed"), QStringLiteral("não foi possível abrir o terminal"));
+        return R::failure(QStringLiteral("spawn_failed"), QStringLiteral("terminal_spawn_failed"), QStringLiteral("could not open the terminal"));
     }
     m_terminals.insert(entry.terminal.id, entry);
     emit terminalCreated(protocol::toJson(entry.terminal));
@@ -416,14 +420,14 @@ Result<protocol::Terminal> ServerState::renameTerminal(const QString& terminalId
     using R = Result<protocol::Terminal>;
     auto it = m_terminals.find(terminalId);
     if (it == m_terminals.end()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     if (name.trimmed().isEmpty()) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("nome do terminal vazio"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal_name_empty"), QStringLiteral("terminal name is empty"));
     }
     it->terminal.name = name.trimmed();
     if (!persist(*it)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     emit terminalUpdated(protocol::toJson(it->terminal));
     return R::success(it->terminal);
@@ -434,12 +438,12 @@ Result<Empty> ServerState::closeTerminal(const QString& terminalId)
     using R = Result<Empty>;
     const auto it = m_terminals.constFind(terminalId);
     if (it == m_terminals.constEnd()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     const bool hadWorktrees = !m_store->loadAgentWorktrees(terminalId).isEmpty();
     if (!m_store->deleteTerminal(terminalId) || !m_store->deleteActivitiesOfTerminal(terminalId)
         || !m_store->deleteAgentWorktreesOfTerminal(terminalId)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     for (auto undo = m_activityUndos.begin(); undo != m_activityUndos.end();) {
         if (undo->activity.terminalId == terminalId) {
@@ -466,10 +470,10 @@ Result<Empty> ServerState::resizeTerminal(const QString& terminalId, int cols, i
     using R = Result<Empty>;
     auto it = m_terminals.find(terminalId);
     if (it == m_terminals.end()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     if (!validSize(cols, rows)) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("tamanho do terminal inválido"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("invalid_terminal_size"), QStringLiteral("invalid terminal size"));
     }
     it->terminal.cols = cols;
     it->terminal.rows = rows;
@@ -484,18 +488,18 @@ Result<protocol::Terminal> ServerState::restartTerminal(const QString& terminalI
     using R = Result<protocol::Terminal>;
     auto it = m_terminals.find(terminalId);
     if (it == m_terminals.end()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     if (it->terminal.alive) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal ainda está ativo"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal_still_running"), QStringLiteral("terminal is still running"));
     }
     if (!validSize(cols, rows)) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("tamanho do terminal inválido"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("invalid_terminal_size"), QStringLiteral("invalid terminal size"));
     }
     QStringList command = it->command;
     if (resume) {
         if (it->terminal.agentSession.isEmpty()) {
-            return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal sem sessão de agente"));
+            return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal_without_agent_session"), QStringLiteral("terminal has no agent session"));
         }
         command = {QStringLiteral("claude"), QStringLiteral("--resume"), it->terminal.agentSession};
     }
@@ -505,7 +509,7 @@ Result<protocol::Terminal> ServerState::restartTerminal(const QString& terminalI
     const QByteArray token = newToken();
     TerminalSession* session = launch(next, command, token);
     if (!session) {
-        return R::failure(QStringLiteral("spawn_failed"), QStringLiteral("não foi possível abrir o terminal"));
+        return R::failure(QStringLiteral("spawn_failed"), QStringLiteral("terminal_spawn_failed"), QStringLiteral("could not open the terminal"));
     }
     it->session = session;
     it->token = token;
@@ -522,10 +526,10 @@ Result<QString> ServerState::readTerminal(const QString& terminalId, int lines) 
     using R = Result<QString>;
     const auto it = m_terminals.constFind(terminalId);
     if (it == m_terminals.constEnd()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     if (!it->session) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal não está ativo"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal_not_running"), QStringLiteral("terminal is not running"));
     }
     return R::success(it->session->readText(qBound(1, lines, 5000)));
 }
@@ -533,26 +537,65 @@ Result<QString> ServerState::readTerminal(const QString& terminalId, int lines) 
 Result<Empty> ServerState::prompt(const QString& terminalId, const QString& text)
 {
     using R = Result<Empty>;
-    const auto it = m_terminals.constFind(terminalId);
-    if (it == m_terminals.constEnd()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+    const auto it = m_terminals.find(terminalId);
+    if (it == m_terminals.end()) {
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     if (it->terminal.agent.isEmpty()) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal não é um agente"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal_not_agent"), QStringLiteral("terminal is not an agent"));
     }
     if (it->terminal.status == protocol::Status::Blocked) {
-        return R::failure(QStringLiteral("agent_blocked"), QStringLiteral("agente aguardando confirmação"));
+        return R::failure(QStringLiteral("agent_blocked"), QStringLiteral("agent_waiting_confirmation"), QStringLiteral("agent is waiting for confirmation"));
     }
     if (!it->session) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal não está ativo"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal_not_running"), QStringLiteral("terminal is not running"));
     }
-    it->session->write(text.toUtf8());
-    QTimer::singleShot(kSubmitDelayMs, this, [this, terminalId] {
-        const auto submitted = m_terminals.constFind(terminalId);
-        if (submitted != m_terminals.constEnd() && submitted->session)
-            submitted->session->write(QByteArrayLiteral("\r"));
-    });
+    if (it->submitPending) {
+        it->queuedPrompts.append(text.toUtf8());
+    } else {
+        writePrompt(terminalId, text.toUtf8());
+    }
     return R::success(Empty {});
+}
+
+void ServerState::writePrompt(const QString& terminalId, const QByteArray& text)
+{
+    Entry& entry = m_terminals[terminalId];
+    entry.session->write(text);
+    entry.submitPending = true;
+    const QPointer<TerminalSession> session = entry.session;
+    QTimer::singleShot(kSubmitDelayMs, this, [this, terminalId, session] {
+        if (!promptSessionIsCurrent(terminalId, session)) {
+            return;
+        }
+        session->write(QByteArrayLiteral("\r"));
+        QTimer::singleShot(kSubmitDelayMs, this, [this, terminalId, session] {
+            if (!promptSessionIsCurrent(terminalId, session)) {
+                return;
+            }
+            Entry& submitted = m_terminals[terminalId];
+            submitted.submitPending = false;
+            if (submitted.terminal.status == protocol::Status::Blocked) {
+                submitted.queuedPrompts.clear();
+            } else if (!submitted.queuedPrompts.isEmpty()) {
+                writePrompt(terminalId, submitted.queuedPrompts.takeFirst());
+            }
+        });
+    });
+}
+
+bool ServerState::promptSessionIsCurrent(const QString& terminalId, const QPointer<TerminalSession>& session)
+{
+    const auto it = m_terminals.find(terminalId);
+    if (it == m_terminals.end()) {
+        return false;
+    }
+    if (session && it->session == session.data()) {
+        return true;
+    }
+    it->submitPending = false;
+    it->queuedPrompts.clear();
+    return false;
 }
 
 Result<Empty> ServerState::report(const QString& terminalId, const QString& status, const QString& agentSession)
@@ -560,19 +603,19 @@ Result<Empty> ServerState::report(const QString& terminalId, const QString& stat
     using R = Result<Empty>;
     auto it = m_terminals.find(terminalId);
     if (it == m_terminals.end()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     const protocol::Status parsed = protocol::statusFromString(status);
     if (parsed == protocol::Status::Unknown) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("status inválido"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("invalid_status"), QStringLiteral("invalid status"));
     }
     if (!it->session) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal não está ativo"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal_not_running"), QStringLiteral("terminal is not running"));
     }
     if (!agentSession.isEmpty() && agentSession != it->terminal.agentSession) {
         it->terminal.agentSession = agentSession;
         if (!persist(*it)) {
-            return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+            return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
         }
     }
     it->session->report(parsed, QDateTime::currentDateTime());
@@ -593,7 +636,7 @@ Result<QList<protocol::Note>> ServerState::listNotes(const QString& boardId) con
 {
     using R = Result<QList<protocol::Note>>;
     if (!boardExists(boardId)) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("quadro não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("board_not_found"), QStringLiteral("board not found"));
     }
     return R::success(m_store->loadNotes(boardId));
 }
@@ -602,22 +645,22 @@ Result<protocol::Note> ServerState::createNote(protocol::Note draft)
 {
     using R = Result<protocol::Note>;
     if (!boardExists(draft.boardId)) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("quadro não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("board_not_found"), QStringLiteral("board not found"));
     }
     draft.title = draft.title.trimmed();
     draft.tags = cleanList(draft.tags);
     draft.links = cleanList(draft.links);
-    if (const QString problem = noteProblem(draft); !problem.isEmpty()) {
-        return R::failure(QStringLiteral("bad_request"), problem);
+    if (const Problem problem = noteProblem(draft)) {
+        return R::failure(QStringLiteral("bad_request"), problem.key, problem.message);
     }
     draft.id = m_store->nextId(QStringLiteral("n"));
     if (draft.id.isEmpty()) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gerar id"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("id_generation_failed"), QStringLiteral("could not generate an id"));
     }
     draft.createdAt = nowIso();
     draft.updatedAt = draft.createdAt;
     if (!m_store->saveNote(draft)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     emit noteCreated(protocol::toJson(draft));
     return R::success(draft);
@@ -628,7 +671,7 @@ Result<protocol::Note> ServerState::updateNote(const QString& noteId, const Note
     using R = Result<protocol::Note>;
     std::optional<protocol::Note> current = m_store->loadNote(noteId);
     if (!current || !current->doneAt.isEmpty()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("post-it não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("note_not_found"), QStringLiteral("post-it not found"));
     }
     protocol::Note note = *current;
     if (patch.title) {
@@ -649,12 +692,12 @@ Result<protocol::Note> ServerState::updateNote(const QString& noteId, const Note
     if (patch.links) {
         note.links = cleanList(*patch.links);
     }
-    if (const QString problem = noteProblem(note); !problem.isEmpty()) {
-        return R::failure(QStringLiteral("bad_request"), problem);
+    if (const Problem problem = noteProblem(note)) {
+        return R::failure(QStringLiteral("bad_request"), problem.key, problem.message);
     }
     note.updatedAt = nowIso();
     if (!m_store->saveNote(note)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     emit noteUpdated(protocol::toJson(note));
     return R::success(note);
@@ -665,14 +708,14 @@ Result<protocol::Note> ServerState::moveNote(const QString& noteId, int x, int y
     using R = Result<protocol::Note>;
     std::optional<protocol::Note> current = m_store->loadNote(noteId);
     if (!current || !current->doneAt.isEmpty()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("post-it não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("note_not_found"), QStringLiteral("post-it not found"));
     }
     protocol::Note note = *current;
     note.x = x;
     note.y = y;
     note.updatedAt = nowIso();
     if (!m_store->saveNote(note)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     emit noteUpdated(protocol::toJson(note));
     return R::success(note);
@@ -683,7 +726,7 @@ Result<QList<protocol::Note>> ServerState::enqueueNote(const QString& noteId)
     using R = Result<QList<protocol::Note>>;
     const std::optional<protocol::Note> note = m_store->loadNote(noteId);
     if (!note) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("post-it não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("note_not_found"), QStringLiteral("post-it not found"));
     }
     const QList<protocol::Note> before = m_store->loadNotes(note->boardId);
     QStringList order = queueOrder(before);
@@ -700,12 +743,12 @@ Result<QList<protocol::Note>> ServerState::reorderNote(const QString& noteId, in
     using R = Result<QList<protocol::Note>>;
     const std::optional<protocol::Note> note = m_store->loadNote(noteId);
     if (!note) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("post-it não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("note_not_found"), QStringLiteral("post-it not found"));
     }
     const QList<protocol::Note> before = m_store->loadNotes(note->boardId);
     QStringList order = queueOrder(before);
     if (!order.contains(noteId)) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("post-it não está na fila"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("note_not_queued"), QStringLiteral("post-it is not in the queue"));
     }
     order.removeAll(noteId);
     const int index = std::clamp(position - 1, 0, static_cast<int>(order.size()));
@@ -720,7 +763,7 @@ Result<QList<protocol::Note>> ServerState::dequeueNote(const QString& noteId, in
     using R = Result<QList<protocol::Note>>;
     const std::optional<protocol::Note> note = m_store->loadNote(noteId);
     if (!note) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("post-it não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("note_not_found"), QStringLiteral("post-it not found"));
     }
     const QList<protocol::Note> before = m_store->loadNotes(note->boardId);
     QStringList order = queueOrder(before);
@@ -759,7 +802,7 @@ Result<QList<protocol::Note>> ServerState::commitQueue(const QList<protocol::Not
         return R::success({});
     }
     if (!m_store->beginTransaction()) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     bool saved = doneNoteId.isEmpty() || m_store->markNoteDone(doneNoteId, now, doneBy);
     for (qsizetype i = 0; saved && i < changed.size(); ++i) {
@@ -767,7 +810,7 @@ Result<QList<protocol::Note>> ServerState::commitQueue(const QList<protocol::Not
     }
     if (!saved || !m_store->commitTransaction()) {
         m_store->rollbackTransaction();
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     for (const protocol::Note& note : std::as_const(changed)) {
         emit noteChanged(protocol::toJson(note));
@@ -780,7 +823,7 @@ Result<QString> ServerState::doneNote(const QString& noteId, const QString& acto
     using R = Result<QString>;
     std::optional<protocol::Note> current = m_store->loadNote(noteId);
     if (!current || !current->doneAt.isEmpty()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("post-it não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("note_not_found"), QStringLiteral("post-it not found"));
     }
     const QList<protocol::Note> before = m_store->loadNotes(current->boardId);
     QStringList order = queueOrder(before);
@@ -790,7 +833,7 @@ Result<QString> ServerState::doneNote(const QString& noteId, const QString& acto
     const QString doneBy = actorTerminalId.isEmpty() ? QStringLiteral("user") : actorTerminalId;
     const Result<QList<protocol::Note>> compacted = commitQueue(before, after, noteId, doneBy);
     if (!compacted.ok()) {
-        return R::failure(compacted.code, compacted.message);
+        return R::failure(compacted.code, compacted.key, compacted.message);
     }
     forgetExpiredUndos();
     const QString token = QString::fromLatin1(newToken());
@@ -806,7 +849,7 @@ Result<QList<protocol::Note>> ServerState::listDoneNotes(const QString& boardId)
 {
     using R = Result<QList<protocol::Note>>;
     if (!boardExists(boardId)) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("quadro não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("board_not_found"), QStringLiteral("board not found"));
     }
     return R::success(m_store->loadDoneNotes(boardId));
 }
@@ -816,14 +859,14 @@ Result<protocol::Note> ServerState::reopenNote(const QString& noteId)
     using R = Result<protocol::Note>;
     std::optional<protocol::Note> current = m_store->loadNote(noteId);
     if (!current || current->doneAt.isEmpty()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("post-it concluído não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("done_note_not_found"), QStringLiteral("done post-it not found"));
     }
     protocol::Note note = *current;
     note.doneAt.clear();
     note.queuePosition = 0;
     note.updatedAt = nowIso();
     if (!m_store->saveNote(note)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     emit noteCreated(protocol::toJson(note));
     return R::success(note);
@@ -835,17 +878,17 @@ Result<protocol::Note> ServerState::undoNote(const QString& undoToken)
     forgetExpiredUndos();
     const auto it = m_undos.constFind(undoToken);
     if (it == m_undos.constEnd()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("desfazer vencido ou inexistente"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("undo_expired"), QStringLiteral("undo expired or does not exist"));
     }
     protocol::Note note = it->note;
     note.queuePosition = 0;
     m_undos.remove(undoToken);
     const std::optional<protocol::Note> stored = m_store->loadNote(note.id);
     if (stored && stored->doneAt.isEmpty()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("desfazer vencido ou inexistente"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("undo_expired"), QStringLiteral("undo expired or does not exist"));
     }
     if (!m_store->saveNote(note)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     emit noteCreated(protocol::toJson(note));
     return R::success(note);
@@ -881,7 +924,7 @@ Result<QList<protocol::Activity>> ServerState::listActivities(const QString& spa
 {
     using R = Result<QList<protocol::Activity>>;
     if (!m_spaces.contains(spaceId)) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("space não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("space_not_found"), QStringLiteral("space not found"));
     }
     return R::success(m_store->loadActivities(spaceId));
 }
@@ -892,16 +935,16 @@ Result<protocol::Activity> ServerState::createActivity(const QString& terminalId
     using R = Result<protocol::Activity>;
     const auto it = m_terminals.constFind(terminalId);
     if (it == m_terminals.constEnd()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     const QString trimmed = text.trimmed();
     if (trimmed.isEmpty()) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("texto da atividade vazio"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("activity_text_empty"), QStringLiteral("activity text is empty"));
     }
     protocol::Activity activity;
     activity.id = m_store->nextId(QStringLiteral("a"));
     if (activity.id.isEmpty()) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gerar id"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("id_generation_failed"), QStringLiteral("could not generate an id"));
     }
     activity.terminalId = terminalId;
     activity.spaceId = it->terminal.spaceId;
@@ -914,7 +957,7 @@ Result<protocol::Activity> ServerState::createActivity(const QString& terminalId
         unmarkCurrentActivities(activity.spaceId, terminalId, QString());
     }
     if (!m_store->saveActivity(activity)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     emit activityChanged(protocol::toJson(activity));
     return R::success(activity);
@@ -925,14 +968,14 @@ Result<protocol::Activity> ServerState::startActivity(const QString& activityId)
     using R = Result<protocol::Activity>;
     const std::optional<protocol::Activity> current = m_store->loadActivity(activityId);
     if (!current) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("atividade não encontrada"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("activity_not_found"), QStringLiteral("activity not found"));
     }
     protocol::Activity activity = *current;
     unmarkCurrentActivities(activity.spaceId, activity.terminalId, activity.id);
     activity.current = true;
     activity.updatedAt = nowIso();
     if (!m_store->saveActivity(activity)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     emit activityChanged(protocol::toJson(activity));
     return R::success(activity);
@@ -943,10 +986,10 @@ Result<QString> ServerState::doneActivity(const QString& activityId, const QStri
     using R = Result<QString>;
     const std::optional<protocol::Activity> current = m_store->loadActivity(activityId);
     if (!current) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("atividade não encontrada"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("activity_not_found"), QStringLiteral("activity not found"));
     }
     if (!m_store->deleteActivity(activityId)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     forgetExpiredActivityUndos();
     const QString token = QString::fromLatin1(newToken());
@@ -964,7 +1007,7 @@ Result<protocol::Activity> ServerState::undoActivity(const QString& undoToken)
     forgetExpiredActivityUndos();
     const auto it = m_activityUndos.constFind(undoToken);
     if (it == m_activityUndos.constEnd() || !m_terminals.contains(it->activity.terminalId)) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("desfazer vencido ou inexistente"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("undo_expired"), QStringLiteral("undo expired or does not exist"));
     }
     const protocol::Activity activity = it->activity;
     m_activityUndos.remove(undoToken);
@@ -972,7 +1015,7 @@ Result<protocol::Activity> ServerState::undoActivity(const QString& undoToken)
         unmarkCurrentActivities(activity.spaceId, activity.terminalId, activity.id);
     }
     if (!m_store->saveActivity(activity)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     emit activityChanged(protocol::toJson(activity));
     return R::success(activity);
@@ -983,10 +1026,10 @@ Result<Empty> ServerState::deleteActivity(const QString& activityId, const QStri
     using R = Result<Empty>;
     const std::optional<protocol::Activity> current = m_store->loadActivity(activityId);
     if (!current) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("atividade não encontrada"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("activity_not_found"), QStringLiteral("activity not found"));
     }
     if (!m_store->deleteActivity(activityId)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     emit activityRemoved(QJsonObject {{QStringLiteral("activityId"), current->id},
                                       {QStringLiteral("terminalId"), current->terminalId},
@@ -1014,7 +1057,7 @@ Result<QList<protocol::AgentWorktree>> ServerState::listAgentWorktrees(const QSt
 {
     using R = Result<QList<protocol::AgentWorktree>>;
     if (!m_spaces.contains(spaceId)) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("space não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("space_not_found"), QStringLiteral("space not found"));
     }
     return R::success(m_store->loadAgentWorktreesOfSpace(spaceId));
 }
@@ -1025,14 +1068,14 @@ Result<QList<protocol::AgentWorktree>> ServerState::setAgentWorktree(const QStri
     using R = Result<QList<protocol::AgentWorktree>>;
     const auto it = m_terminals.constFind(terminalId);
     if (it == m_terminals.constEnd()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     if (!QFileInfo(path).isAbsolute()) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("caminho da worktree precisa ser absoluto"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("worktree_path_not_absolute"), QStringLiteral("worktree path must be absolute"));
     }
     const QString canonical = QFileInfo(path).canonicalFilePath();
     if (canonical.isEmpty() || !isGitWorktree(canonical)) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("caminho não é uma worktree git"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("worktree_not_git"), QStringLiteral("path is not a git worktree"));
     }
     protocol::AgentWorktree worktree;
     worktree.terminalId = terminalId;
@@ -1046,7 +1089,7 @@ Result<QList<protocol::AgentWorktree>> ServerState::setAgentWorktree(const QStri
         }
     }
     if (!m_store->saveAgentWorktree(worktree)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     emit agentWorktreesChanged(worktreeChange(worktree.spaceId));
     return R::success(m_store->loadAgentWorktrees(terminalId));
@@ -1057,17 +1100,17 @@ Result<QList<protocol::AgentWorktree>> ServerState::clearAgentWorktree(const QSt
     using R = Result<QList<protocol::AgentWorktree>>;
     const auto it = m_terminals.constFind(terminalId);
     if (it == m_terminals.constEnd()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     const QString key = worktreeKey(path);
     const QList<protocol::AgentWorktree> current = m_store->loadAgentWorktrees(terminalId);
     const bool registered = std::any_of(current.cbegin(), current.cend(),
                                         [&key](const protocol::AgentWorktree& worktree) { return worktree.path == key; });
     if (!registered) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("worktree não informada por este terminal"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("worktree_not_set"), QStringLiteral("worktree was not set by this terminal"));
     }
     if (!m_store->deleteAgentWorktree(terminalId, key)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     emit agentWorktreesChanged(worktreeChange(it->terminal.spaceId));
     return R::success(m_store->loadAgentWorktrees(terminalId));
@@ -1103,11 +1146,11 @@ Result<protocol::Terminal> ServerState::setTerminalPermissions(const QString& te
     using R = Result<protocol::Terminal>;
     const auto it = m_terminals.find(terminalId);
     if (it == m_terminals.end()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     it->terminal.canWriteGeneral = canWriteGeneral;
     if (!persist(*it)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     emit terminalUpdated(protocol::toJson(it->terminal));
     return R::success(it->terminal);
@@ -1118,7 +1161,7 @@ Result<protocol::Terminal> ServerState::setTerminalManager(const QString& termin
     using R = Result<protocol::Terminal>;
     auto it = m_terminals.find(terminalId);
     if (it == m_terminals.end()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     if (it->terminal.manager == manager) {
         return R::success(it->terminal);
@@ -1130,14 +1173,14 @@ Result<protocol::Terminal> ServerState::setTerminalManager(const QString& termin
             }
             other->terminal.manager = false;
             if (!persist(*other)) {
-                return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+                return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
             }
             emit terminalUpdated(protocol::toJson(other->terminal));
         }
     }
     it->terminal.manager = manager;
     if (!persist(*it)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     emit terminalUpdated(protocol::toJson(it->terminal));
     return R::success(it->terminal);
@@ -1149,36 +1192,36 @@ Result<protocol::Terminal> ServerState::startAgent(const QString& terminalId,
     using R = Result<protocol::Terminal>;
     const auto it = m_terminals.find(terminalId);
     if (it == m_terminals.end()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     if (agentCommand) {
-        const QString error = agentCommandError(*agentCommand);
-        if (!error.isEmpty()) {
-            return R::failure(QStringLiteral("bad_request"), error);
+        const Problem error = agentCommandError(*agentCommand);
+        if (error) {
+            return R::failure(QStringLiteral("bad_request"), error.key, error.message);
         }
     } else if (isPlainShell(it->command)) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("o terminal não tem comando de agente"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal_without_agent_command"), QStringLiteral("terminal has no agent command"));
     }
     if (it->session) {
         if (!it->terminal.agent.isEmpty()) {
-            return R::failure(QStringLiteral("bad_request"), QStringLiteral("o agente já está rodando"));
+            return R::failure(QStringLiteral("bad_request"), QStringLiteral("agent_already_running"), QStringLiteral("agent is already running"));
         }
         if (it->session->hasPendingInput()) {
-            return R::failure(QStringLiteral("bad_request"), QStringLiteral("o agente já está sendo ligado"));
+            return R::failure(QStringLiteral("bad_request"), QStringLiteral("agent_already_starting"), QStringLiteral("agent is already starting"));
         }
         if (!it->session->shellInForeground()) {
-            return R::failure(QStringLiteral("bad_request"), QStringLiteral("há outro programa rodando nesse terminal"));
+            return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal_busy"), QStringLiteral("another program is running in this terminal"));
         }
         if (agentCommand && !useAgentCommand(*it, *agentCommand)) {
-            return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+            return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
         }
         it->session->write(shellLine(it->command));
         return R::success(it->terminal);
     }
     if (agentCommand && !useAgentCommand(*it, *agentCommand)) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
-    const bool resume = !it->terminal.agentSession.isEmpty();
+    const bool resume = !agentCommand && !it->terminal.agentSession.isEmpty();
     return restartTerminal(terminalId, resume, it->terminal.cols, it->terminal.rows);
 }
 
@@ -1187,13 +1230,13 @@ Result<protocol::Terminal> ServerState::forgetAgentCommand(const QString& termin
     using R = Result<protocol::Terminal>;
     const auto it = m_terminals.find(terminalId);
     if (it == m_terminals.end()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     if (!it->terminal.agent.isEmpty()) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("desligue o agente antes de esquecer o comando"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("agent_stop_before_forget"), QStringLiteral("stop the agent before forgetting its command"));
     }
     if (!useAgentCommand(*it, {defaultShell()})) {
-        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     return R::success(it->terminal);
 }
@@ -1224,22 +1267,22 @@ Result<Empty> ServerState::typeIntoIdleAgent(const QString& terminalId, const QS
     using R = Result<Empty>;
     const auto it = m_terminals.constFind(terminalId);
     if (it == m_terminals.constEnd()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     if (!it->session) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("o terminal não tem agente rodando"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("agent_not_running"), QStringLiteral("no agent is running in this terminal"));
     }
     if (it->session->shellInForeground()) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("o terminal não tem agente rodando"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("agent_not_running"), QStringLiteral("no agent is running in this terminal"));
     }
     if (it->terminal.agent.isEmpty() || it->session->foregroundProcess() != it->terminal.agent) {
-        return R::failure(QStringLiteral("bad_request"), QStringLiteral("há outro programa rodando nesse terminal"));
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal_busy"), QStringLiteral("another program is running in this terminal"));
     }
     if (it->terminal.status == protocol::Status::Working) {
-        return R::failure(QStringLiteral("agent_busy"), QStringLiteral("o agente está trabalhando"));
+        return R::failure(QStringLiteral("agent_busy"), QStringLiteral("agent_working"), QStringLiteral("agent is working"));
     }
     if (it->terminal.status == protocol::Status::Blocked) {
-        return R::failure(QStringLiteral("agent_blocked"), QStringLiteral("agente aguardando confirmação"));
+        return R::failure(QStringLiteral("agent_blocked"), QStringLiteral("agent_waiting_confirmation"), QStringLiteral("agent is waiting for confirmation"));
     }
     it->session->write(text.toUtf8());
     it->session->write(QByteArrayLiteral("\r"));
@@ -1251,7 +1294,7 @@ Result<protocol::Terminal> ServerState::findTerminal(const QString& terminalId) 
     using R = Result<protocol::Terminal>;
     const auto it = m_terminals.constFind(terminalId);
     if (it == m_terminals.constEnd()) {
-        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal_not_found"), QStringLiteral("terminal not found"));
     }
     return R::success(it->terminal);
 }
@@ -1269,7 +1312,7 @@ Result<protocol::Terminal> ServerState::terminalByToken(const QString& token) co
         }
     }
     if (!match) {
-        return R::failure(QStringLiteral("forbidden"), QStringLiteral("token inválido"));
+        return R::failure(QStringLiteral("forbidden"), QStringLiteral("invalid_token"), QStringLiteral("invalid token"));
     }
     return R::success(*match);
 }
@@ -1377,7 +1420,7 @@ void ServerState::onTitleChanged(const QString& terminalId, TerminalSession* ses
         return;
     }
     it->terminal.title = title;
-    emit terminalUpdated(protocol::toJson(it->terminal));
+    publishMeta(terminalId);
 }
 
 void ServerState::onForegroundCwdChanged(const QString& terminalId, TerminalSession* session, const QString& cwd)
@@ -1387,6 +1430,40 @@ void ServerState::onForegroundCwdChanged(const QString& terminalId, TerminalSess
         return;
     }
     it->terminal.foregroundCwd = cwd;
+    publishMeta(terminalId);
+}
+
+void ServerState::publishMeta(const QString& terminalId)
+{
+    MetaThrottle& throttle = m_metaThrottle[terminalId];
+    if (!throttle.emitted || throttle.sinceEmit.elapsed() >= kMetaIntervalMs) {
+        emitMeta(terminalId);
+        return;
+    }
+    if (!throttle.trailing) {
+        throttle.trailing = new QTimer(this);
+        throttle.trailing->setSingleShot(true);
+        connect(throttle.trailing, &QTimer::timeout, this, [this, terminalId] { emitMeta(terminalId); });
+    }
+    if (!throttle.trailing->isActive()) {
+        throttle.trailing->start(kMetaIntervalMs - static_cast<int>(throttle.sinceEmit.elapsed()));
+    }
+}
+
+void ServerState::emitMeta(const QString& terminalId)
+{
+    auto it = m_terminals.find(terminalId);
+    if (it == m_terminals.end()) {
+        return;
+    }
+    MetaThrottle& throttle = m_metaThrottle[terminalId];
+    if (throttle.emitted && throttle.title == it->terminal.title && throttle.cwd == it->terminal.foregroundCwd) {
+        return;
+    }
+    throttle.emitted = true;
+    throttle.title = it->terminal.title;
+    throttle.cwd = it->terminal.foregroundCwd;
+    throttle.sinceEmit.restart();
     emit terminalUpdated(protocol::toJson(it->terminal));
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APT_PACKAGES="cmake ninja-build qt6-base-dev qt6-svg-dev libqt6sql6-sqlite libgit2-dev libvterm-dev libgl-dev"
+APT_PACKAGES="cmake ninja-build qt6-base-dev qt6-svg-dev qt6-l10n-tools qt6-tools-dev qt6-translations-l10n libqt6sql6-sqlite libgit2-dev libvterm-dev libgl-dev"
 FEDORA_PACKAGES="cmake ninja-build qt6-qtbase-devel qt6-qtsvg-devel libgit2-devel libvterm-devel"
 ARCH_PACKAGES="cmake ninja qt6-base qt6-svg libgit2 libvterm"
 BREW_PACKAGES="cmake ninja pkg-config qt libgit2 libvterm"

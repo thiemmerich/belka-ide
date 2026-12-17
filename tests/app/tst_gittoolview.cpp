@@ -3,6 +3,7 @@
 #include "theme/theme.h"
 #include "diff/sidebysidediffview.h"
 #include "diff/unifieddiffview.h"
+#include "comboprobe.h"
 
 #include <QAbstractItemModel>
 #include <QClipboard>
@@ -28,6 +29,8 @@ using belka::app::GitToolView;
 using belka::app::ReviewTarget;
 using belka::diff::SideBySideDiffView;
 using belka::diff::UnifiedDiffView;
+
+namespace theme = belka::theme;
 
 namespace {
 
@@ -122,6 +125,7 @@ private slots:
     void showsFirstFileOfTarget();
     void promptAgentSendsOnlyToIdleAgent();
     void copyPromptPutsTextInClipboard();
+void promptAgentComboIsDark();
     void showsSideBySideDiff();
     void onlyVisibleDiffViewIsMounted();
     void navigatesFilesWithoutWrapping();
@@ -214,6 +218,24 @@ void TstGitToolView::promptAgentSendsOnlyToIdleAgent()
     QVERIFY(!send->isEnabled());
     send->click();
     QCOMPARE(spy.count(), 1);
+}
+
+void TstGitToolView::promptAgentComboIsDark()
+{
+    theme::setAccent(theme::Accent::Yellow);
+    GitToolView view;
+    view.resize(900, 700);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    view.setPromptAgents({{QStringLiteral("w1:p1"), QStringLiteral("alpha"), false},
+                          {QStringLiteral("w1:p2"), QStringLiteral("beta"), false}});
+    auto* box = view.findChild<QComboBox*>(QStringLiteral("gitPromptAgent"));
+    QVERIFY(box);
+    QVERIFY(box->isVisible());
+    box->setCurrentIndex(0);
+    QVERIFY(nearColor(comboFieldColor(box), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(box, 1), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(box, 0), theme::accent()));
 }
 
 void TstGitToolView::copyPromptPutsTextInClipboard()
@@ -350,8 +372,8 @@ void TstGitToolView::emptyTargetsAskForWorktree()
     bool titleShown = false;
     bool commandShown = false;
     for (const QLabel* label : page->findChildren<QLabel*>()) {
-        titleShown = titleShown || label->text() == QStringLiteral("Nenhum agente informou a worktree em que está trabalhando.");
-        commandShown = commandShown || label->text() == QStringLiteral("Peça ao agente: set_worktree(\"<caminho da worktree>\")");
+        titleShown = titleShown || label->text() == QStringLiteral("No agent has reported the worktree it is working in.");
+        commandShown = commandShown || label->text() == QStringLiteral("Ask the agent: set_worktree(\"<worktree path>\")");
     }
     QVERIFY(titleShown);
     QVERIFY(commandShown);
@@ -368,7 +390,7 @@ void TstGitToolView::unsupportedSaysServerIsNeeded()
     QVERIFY(page != nullptr);
     bool serverShown = false;
     for (const QLabel* label : page->findChildren<QLabel*>())
-        serverShown = serverShown || label->text() == QStringLiteral("A revisão precisa do servidor da Belka.");
+        serverShown = serverShown || label->text() == QStringLiteral("Review needs the Belka server.");
     QVERIFY(serverShown);
     QVERIFY(view.findChild<QPushButton*>(QStringLiteral("addWorktree"))->isHidden());
     QVERIFY(view.findChild<QToolButton*>(QStringLiteral("agentSelector")) != nullptr);
@@ -448,7 +470,7 @@ void TstGitToolView::agentSelectorListsEveryTarget()
 
     bool countShown = false;
     for (const QLabel* label : view.findChildren<QLabel*>())
-        countShown = countShown || label->text() == QStringLiteral("2 agentes");
+        countShown = countShown || label->text() == QStringLiteral("2 agent(s)");
     QVERIFY(countShown);
 }
 
@@ -512,7 +534,7 @@ void TstGitToolView::groupsChangesByFolderInTreeMode()
     auto* tree = view.findChild<QTreeWidget*>(QStringLiteral("gitTree"));
     QVERIFY(tree != nullptr);
     QTRY_COMPARE(tree->topLevelItemCount(), 1);
-    QCOMPARE(tree->topLevelItem(0)->text(0), QStringLiteral("Alterações"));
+    QCOMPARE(tree->topLevelItem(0)->text(0), QStringLiteral("Changes"));
     QCOMPARE(tree->topLevelItem(0)->childCount(), 1);
 
     QTreeWidgetItem* a = tree->topLevelItem(0)->child(0);
@@ -639,7 +661,7 @@ void TstGitToolView::backButtonReturnsToConsole()
 
     auto* back = view.findChild<QToolButton*>(QStringLiteral("backToConsoleButton"));
     QVERIFY(back != nullptr);
-    QCOMPARE(back->toolTip(), QStringLiteral("Voltar ao terminal do agente (Esc)"));
+    QCOMPARE(back->toolTip(), QStringLiteral("Back to the agent's terminal (Esc)"));
     QSignalSpy spy(&view, &GitToolView::backToConsoleRequested);
     back->click();
     QCOMPARE(spy.count(), 1);
@@ -735,9 +757,9 @@ void TstGitToolView::closeButtonClosesOpenFile()
     QVERIFY(tree->currentItem() == nullptr);
     QVERIFY(tree->selectedItems().isEmpty());
     QVERIFY(close->isHidden());
-    QCOMPARE(view.findChild<QLabel*>(QStringLiteral("gitTab"))->text(), QStringLiteral("Revisão"));
+    QCOMPARE(view.findChild<QLabel*>(QStringLiteral("gitTab"))->text(), QStringLiteral("Review"));
     QCOMPARE(view.findChild<QLabel*>(QStringLiteral("gitMessage"))->text(),
-             QStringLiteral("Selecione um arquivo para ver o diff"));
+             QStringLiteral("Select a file to see the diff"));
 }
 
 void TstGitToolView::refreshKeepsClosedFileClosed()

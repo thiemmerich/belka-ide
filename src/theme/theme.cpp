@@ -151,6 +151,20 @@ QColor accentSoft()
     return soft;
 }
 
+QString comboStyleSheet()
+{
+    return QStringLiteral(R"(
+        QComboBox { background: #1E1F22; color: #C8CCD4; border: 1px solid #393B40; border-radius: 4px;
+                    padding: 4px 8px; selection-background-color: %1; selection-color: %2; }
+        QComboBox::drop-down { border: none; width: 18px; }
+        QComboBox::down-arrow { width: 0px; height: 0px; border-left: 4px solid transparent;
+                                border-right: 4px solid transparent; border-top: 5px solid #7F8691; }
+        QComboBox QAbstractItemView { background: #1E1F22; color: #C8CCD4; border: 1px solid #393B40;
+                                      outline: none; selection-background-color: %1; selection-color: %2; }
+    )")
+        .arg(accent().name(), accentText().name());
+}
+
 QString css(const QColor& color)
 {
     if (color.alpha() == 255)

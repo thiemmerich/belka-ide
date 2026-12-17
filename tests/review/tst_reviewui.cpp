@@ -1,6 +1,8 @@
 #include "review/commentpopover.h"
 #include "review/reviewsession.h"
 #include "review/sendreviewdialog.h"
+#include "../app/comboprobe.h"
+#include "theme/theme.h"
 
 #include <QComboBox>
 #include <QDir>
@@ -11,6 +13,8 @@
 #include <QTest>
 
 namespace belka::review {
+
+namespace theme = belka::theme;
 
 namespace {
 
@@ -48,6 +52,7 @@ private slots:
     void dialogHeaderNamesWorktreeWhenAgentIsOutside();
     void dialogOmitsHeaderWhenAgentIsInside();
     void dialogDisablesAgentWhenSpaceHasNoAgent();
+    void agentComboIsDark();
 };
 
 void TstReviewUi::popoverSubmitsComment()
@@ -57,7 +62,7 @@ void TstReviewUi::popoverSubmitsComment()
 
     QSignalSpy spy(&popover, &CommentPopover::submitted);
     popover.setText(QStringLiteral("ok"));
-    QPushButton* submit = findButton(&popover, QStringLiteral("Adicionar à revisão"));
+    QPushButton* submit = findButton(&popover, QStringLiteral("Add to review"));
     QVERIFY(submit);
     QVERIFY(submit->isEnabled());
     submit->click();
@@ -74,7 +79,7 @@ void TstReviewUi::popoverDisablesSubmitWhenEmpty()
     CommentPopover popover;
     popover.open(QStringLiteral("src/a.cpp"), 0, {}, QPoint(0, 0));
 
-    QPushButton* submit = findButton(&popover, QStringLiteral("Adicionar à revisão"));
+    QPushButton* submit = findButton(&popover, QStringLiteral("Add to review"));
     QVERIFY(submit);
     QVERIFY(!submit->isEnabled());
 
@@ -94,6 +99,27 @@ void TstReviewUi::dialogSendsToAgentWhenFree()
     QCOMPARE(dialog.destination(), SendReviewDialog::Destination::Agent);
     QCOMPARE(dialog.previewText(), session.agentPrompt(QStringLiteral("p1")));
     QVERIFY(dialog.canSend());
+}
+
+void TstReviewUi::agentComboIsDark()
+{
+    theme::setAccent(theme::Accent::Yellow);
+    ReviewSession session;
+    fillTwoComments(session);
+    SendReviewDialog dialog(session, QStringLiteral("p1"),
+                            {{QStringLiteral("p1"), QStringLiteral("alpha"), QString(), false},
+                             {QStringLiteral("p2"), QStringLiteral("beta"), QString(), false}},
+                            QString());
+    dialog.resize(640, 480);
+    dialog.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+    auto* box = dialog.findChild<QComboBox*>();
+    QVERIFY(box);
+    QVERIFY(box->isVisible());
+    box->setCurrentIndex(0);
+    QVERIFY(nearColor(comboFieldColor(box), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(box, 1), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(nearColor(comboPopupColor(box, 0), theme::accent()));
 }
 
 void TstReviewUi::dialogForcesPullRequestWhenAgentBlocked()
@@ -174,11 +200,11 @@ void TstReviewUi::dialogHeaderNamesWorktreeWhenAgentIsOutside()
     SendReviewDialog dialog(session, worktree, agents, worktree);
 
     QCOMPARE(dialog.selectedAgentPaneId(), QStringLiteral("wt"));
-    QVERIFY(!dialog.agentPromptText().startsWith(QStringLiteral("Revisão da worktree")));
+    QVERIFY(!dialog.agentPromptText().startsWith(QStringLiteral("Review of the worktree")));
 
     dialog.findChild<QComboBox*>()->setCurrentIndex(0);
     QCOMPARE(dialog.selectedAgentPaneId(), QStringLiteral("root"));
-    QVERIFY(dialog.agentPromptText().startsWith(QStringLiteral("Revisão da worktree %1:\n\n").arg(worktree)));
+    QVERIFY(dialog.agentPromptText().startsWith(QStringLiteral("Review of the worktree %1:\n\n").arg(worktree)));
     QVERIFY(dialog.agentPromptText().endsWith(session.agentPrompt(worktree)));
     QCOMPARE(dialog.previewText(), dialog.agentPromptText());
 }

@@ -69,7 +69,7 @@ void TstIcons::railClickEmitsSelection()
 
     QToolButton* activity = nullptr;
     for (QToolButton* button : rail.findChildren<QToolButton*>()) {
-        if (button->toolTip() == QStringLiteral("Atividade"))
+        if (button->toolTip() == QStringLiteral("Activity"))
             activity = button;
     }
     QVERIFY(activity != nullptr);

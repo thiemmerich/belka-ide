@@ -16,7 +16,7 @@ Toda conexão começa em **modo controle**. Uma conexão vira **modo terminal** 
 
 - Cada mensagem é um objeto JSON numa linha terminada em `\n` (UTF-8, sem `\n` dentro).
 - Requisição: `{"id": 7, "method": "space.create", "params": {...}}`. O `id` é inteiro escolhido pelo cliente.
-- Resposta: `{"id": 7, "result": {...}}` ou `{"id": 7, "error": {"code": "not_found", "message": "..."}}`.
+- Resposta: `{"id": 7, "result": {...}}` ou `{"id": 7, "error": {"code": "not_found", "key": "terminal_not_found", "message": "terminal not found"}}`.
 - Evento (só depois de `events.subscribe`): `{"event": "terminal.status_changed", "data": {...}}`, sem `id`.
 - A conexão fica aberta; várias requisições podem estar em andamento (respostas podem chegar fora de ordem).
 
@@ -29,7 +29,25 @@ Toda conexão começa em **modo controle**. Uma conexão vira **modo terminal** 
 
 ## Códigos de erro
 
-`bad_request`, `not_found`, `forbidden`, `agent_blocked` (prompt para agente bloqueado, decisão 4), `already_exists`, `spawn_failed`, `internal`.
+`bad_request`, `not_found`, `forbidden`, `agent_blocked` (prompt para agente bloqueado, decisão 4), `agent_busy`, `already_exists`, `spawn_failed`, `internal`. O `code` é grosso e não muda: clientes comparam com ele.
+
+O campo `key` (acrescentado em 17/12/2026, mudança compatível) identifica a falha de forma estável e específica. Quem traduz o erro usa o `key`; o `message` é texto técnico em inglês, fixo, sem tradução, e serve de alternativa quando o `key` não é conhecido. Um cliente antigo ignora o campo novo.
+
+Valores de `key` (cada um tem um `message` fixo em inglês; `%1` é o argumento):
+
+| Grupo | `key` |
+|---|---|
+| Space | `space_name_empty`, `space_folder_missing`, `space_not_found` |
+| Terminal | `terminal_not_found`, `terminal_name_empty`, `terminal_folder_missing`, `terminal_spawn_failed`, `terminal_still_running`, `terminal_not_running`, `terminal_not_agent`, `terminal_without_agent_session`, `terminal_without_agent_command`, `terminal_busy`, `invalid_terminal_size`, `invalid_status` |
+| Agente | `agent_waiting_confirmation` (`agent_blocked`), `agent_working` (`agent_busy`), `agent_already_running`, `agent_already_starting`, `agent_not_running`, `agent_stop_before_forget`, `command_empty`, `command_not_known_agent`, `command_shell_characters` |
+| Quadro e post-its | `board_not_found`, `note_not_found`, `note_not_queued`, `done_note_not_found`, `note_title_empty`, `note_color_unknown` (`%1`), `undo_expired` |
+| Atividades | `activity_not_found`, `activity_text_empty` |
+| Worktree | `worktree_path_not_absolute`, `worktree_not_git`, `worktree_not_set` |
+| Permissão | `manager_only`, `manager_not_own_terminal`, `outside_space`, `outside_board`, `outside_activities`, `not_own_terminal`, `window_only`, `connection_already_identified`, `invalid_token` |
+| Protocolo | `invalid_json`, `unknown_method` (`%1`, nome do método) |
+| Interno | `id_generation_failed`, `database_write_failed`, `server_already_running` |
+
+Os `key` de permissão (`outside_space`, `window_only` etc.) acompanham o `code` `forbidden`. O `unknown_method` acompanha o `code` `bad_request`: a janela o usa para avisar que o servidor está desatualizado.
 
 ## Tipos
 
@@ -68,10 +86,10 @@ Terminal { "id": "t3", "spaceId": "s1", "name": "claude", "cwd": "/home/user/src
 | `terminal.attach` | `{ "terminalId" }` | `{ "terminal": Terminal }`; a conexão vira modo terminal |
 | `terminal.restart` | `{ "terminalId", "resume"?: false, "cols", "rows" }` | `Terminal`; reabre um terminal com `alive: false` no mesmo id, com o mesmo comando digitado num shell interativo novo; com `resume` e `agentSession`, digita `claude --resume <sessão>` |
 | `terminal.read` | `{ "terminalId", "lines"?: 50 }` | `{ "text": "..." }`; texto da tela, sem cor |
-| `agent.prompt` | `{ "terminalId", "text" }` | `{}`; escreve o texto e Enter; `agent_blocked` se o status for `blocked`; `bad_request` se não for agente |
+| `agent.prompt` | `{ "terminalId", "text" }` | `{}`; escreve o texto e, 150 ms depois, o Enter numa escrita separada; prompts seguidos ao mesmo terminal entram em fila, um de cada vez, e a fila é descartada se o terminal fechar ou o agente ficar bloqueado; `agent_blocked` se o status for `blocked`; `bad_request` se não for agente |
 | `agent.report` | `{ "terminalId", "status", "agentSession"? }` | `{}`; usado pelos hooks (ver *Hooks*) |
 | `agent.forgetCommand` | `{ "terminalId" }` | `Terminal`; só a janela (não vai ao MCP); esquece o comando de agente do terminal, que volta a shell comum; `bad_request` se há agente rodando |
-| `agent.start` | `{ "terminalId", "command"? }` | `Terminal`; só o manager do space (ver *Manager do space*); com `command` (texto, como `claude --model haiku`), o primeiro argumento tem de ser um agente conhecido (a mesma tabela do detector) e não pode ter metacaracteres de shell (`;`, `&`, `\|`, `` ` ``, `$(`, `>`, `<`, quebra de linha), senão `bad_request`; o comando é gravado no terminal e digitado no shell; terminal vivo sem agente: digita o `command` gravado; terminal parado: `terminal.restart`, com `resume` se houver `agentSession`; `bad_request` se já há agente rodando, se o terminal não tem comando de agente, ou se outro programa está em primeiro plano (`há outro programa rodando nesse terminal`; só o shell do terminal pode receber o comando) ou se o comando de abertura do terminal ainda não foi digitado (`o agente já está sendo ligado`) |
+| `agent.start` | `{ "terminalId", "command"? }` | `Terminal`; só o manager do space (ver *Manager do space*); com `command` (texto, como `claude --model haiku`), o primeiro argumento tem de ser um agente conhecido (a mesma tabela do detector) e não pode ter metacaracteres de shell (`;`, `&`, `\|`, `` ` ``, `$(`, `>`, `<`, quebra de linha, aspas, barra invertida), senão `bad_request`; o comando é gravado no terminal e digitado no shell; terminal vivo sem agente: digita o `command` gravado; terminal parado: `terminal.restart`, com `resume` se houver `agentSession` e nenhum `command` novo; `bad_request` se já há agente rodando, se o terminal não tem comando de agente, ou se outro programa está em primeiro plano (`há outro programa rodando nesse terminal`; só o shell do terminal pode receber o comando) ou se o comando de abertura do terminal ainda não foi digitado (`o agente já está sendo ligado`) |
 | `agent.stop` | `{ "terminalId" }` | `{}`; só o manager do space; digita `/exit` e Enter; `agent_busy` se `working`, `agent_blocked` se `blocked`; `bad_request` sem agente rodando, ou se o primeiro plano não é o agente detectado (`há outro programa rodando nesse terminal`) |
 | `agent.clear` | `{ "terminalId" }` | `{}`; só o manager do space; digita `/clear` e Enter; mesmas recusas do `agent.stop`, inclusive o primeiro plano |
 | `terminal.setPermissions` | `{ "terminalId", "canWriteGeneral" }` | `Terminal`; só a janela; grava a permissão do quadro Geral (ver *Post-its*) |
@@ -94,7 +112,7 @@ Terminal { "id": "t3", "spaceId": "s1", "name": "claude", "cwd": "/home/user/src
 |---|---|
 | `space.created`, `space.updated` | `Space` |
 | `space.closed` | `{ "spaceId" }` |
-| `terminal.created`, `terminal.updated` | `Terminal` (nome, título, agente, `alive`, `exitCode`) |
+| `terminal.created`, `terminal.updated` | `Terminal` (nome, título, agente, `alive`, `exitCode`). Mudança só de título ou cwd sai no máximo 1 vez por segundo por terminal, com a última mudança no fim da janela; mudança de estado do agente não tem esse limite. |
 | `terminal.closed` | `{ "terminalId", "spaceId" }` |
 | `terminal.status_changed` | `{ "terminalId", "status", "agent" }` |
 | `note.created`, `note.updated` | `Note` (também o `note.created` do desfazer) |
@@ -140,12 +158,14 @@ Decidido em 16/12/2026: um agente só fala com agentes do próprio space. É uma
 
 Decidido em 17/12/2026 (brief 177): o `belka-mcp` ensina a coordenação. As instructions do `initialize` trazem as regras (post-its, atividades, worktrees, reporte entre sessões, limites e workers sem memória), e a pessoa não precisa de nada no CLAUDE.md. O BELKA.md do autor deixa de ser necessário.
 
-- `list_agents`: `state.snapshot`, filtrado pelo space da conexão. Uma linha por terminal: `[id] nome · estado · agente · vivo ou parado`, com `(você)` no próprio. Sem a tela. As ferramentas que miram um agente aceitam o nome ou o id; nome repetido no space é recusado e pede o id. O `cwd` do `open_agent` é resolvido contra a pasta do agente, como no `set_worktree`.
+Os textos que o MCP devolve ao agente (instructions, descrições das ferramentas, respostas e recusas) são em inglês fixo, independentes do idioma da janela (`docs/plano-i18n.md`, seção 4). As linhas usam `queue: N`, `assignee`, `author`, `current`, `alive`, `stopped` e `N min ago`. Os valores de estado (`ocioso`, `trabalhando`, `bloqueado`, `concluído`, `desconhecido`) não mudam. Agentes já abertos só leem as instructions novas na próxima sessão.
+
+- `list_agents`: `state.snapshot`, filtrado pelo space da conexão. Uma linha por terminal: `[id] nome · estado · agente · alive ou stopped`, com `(you)` no próprio. Sem a tela. As ferramentas que miram um agente aceitam o nome ou o id; nome repetido no space é recusado e pede o id. O `cwd` do `open_agent` é resolvido contra a pasta do agente, como no `set_worktree`.
 - `read_agent {name, lines?: 30}`: `terminal.read` com `lines` limitado a 200. O nome é resolvido só entre os terminais do próprio space.
-- `prompt_agent {name, text}`: `agent.prompt`. `agent_blocked` vira a frase "o agente está num diálogo de permissão: quem responde é a pessoa".
-- Nome inexistente ou de outro space: "Agente não encontrado neste space: <nome>", sem revelar outros spaces e sem chamar o servidor para ler ou digitar.
+- `prompt_agent {name, text}`: `agent.prompt`. `agent_blocked` vira a frase "The agent is in a permission dialog: the person answers it.".
+- Nome inexistente ou de outro space: "Agent not found in this space: <nome>", sem revelar outros spaces e sem chamar o servidor para ler ou digitar.
 - `open_agent {name, cwd?, command?}`: `terminal.create` no próprio space, com `command` padrão `["claude"]`. Só o manager; nome repetido no space é recusado antes de chamar o servidor.
-- `start_agent {name, command?}`, `stop_agent {name}`, `clear_agent {name}`: `agent.start` (com `command` se informado), `agent.stop` e `agent.clear`. Só o manager. O `command` é um comando de agente conhecido para ligar um terminal de shell; comando arbitrário no shell continua fora do alcance do manager. `agent.start`, `agent.stop` e `agent.clear`. Só o manager. `agent_busy` vira "O agente está trabalhando: espere ele terminar."
+- `start_agent {name, command?}`, `stop_agent {name}`, `clear_agent {name}`: `agent.start` (com `command` se informado), `agent.stop` e `agent.clear`. Só o manager. O `command` é um comando de agente conhecido para ligar um terminal de shell; comando arbitrário no shell continua fora do alcance do manager. `agent_busy` vira "The agent is working: wait for it to finish."
 - `list_agents` marca `(manager)` no terminal manager do space.
 
 ## Manager do space

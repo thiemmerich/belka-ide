@@ -24,7 +24,7 @@ bool BoardClient::identify(QString* error)
 {
     m_socket.connectToServer(m_socketPath);
     if (!m_socket.waitForConnected(kConnectTimeoutMs)) {
-        *error = QStringLiteral("servidor não responde");
+        *error = QStringLiteral("server does not respond");
         return false;
     }
     const Reply reply = request(QStringLiteral("session.identify"),
@@ -37,7 +37,7 @@ bool BoardClient::identify(QString* error)
     m_spaceId = reply.result.value(QStringLiteral("spaceId")).toString();
     m_identified = !m_terminalId.isEmpty() && !m_spaceId.isEmpty();
     if (!m_identified) {
-        *error = QStringLiteral("resposta de identificação incompleta");
+        *error = QStringLiteral("incomplete identification reply");
     }
     return m_identified;
 }
@@ -62,7 +62,7 @@ BoardClient::Reply BoardClient::request(const QString& method, const QJsonObject
     Reply reply;
     if (m_socket.state() != QLocalSocket::ConnectedState) {
         reply.errorCode = QStringLiteral("internal");
-        reply.errorMessage = QStringLiteral("sem conexão com o servidor da Belka");
+        reply.errorMessage = QStringLiteral("no connection to the Belka server");
         return reply;
     }
     const qint64 id = m_nextId++;
@@ -75,7 +75,7 @@ BoardClient::Reply BoardClient::request(const QString& method, const QJsonObject
         QByteArray line;
         if (!readLine(&line)) {
             reply.errorCode = QStringLiteral("internal");
-            reply.errorMessage = QStringLiteral("servidor não respondeu");
+            reply.errorMessage = QStringLiteral("server did not respond");
             return reply;
         }
         const QJsonObject message = QJsonDocument::fromJson(line).object();

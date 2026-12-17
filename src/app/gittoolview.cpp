@@ -13,6 +13,7 @@
 #include <QButtonGroup>
 #include <QClipboard>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QCursor>
 #include <QDir>
 #include <QRectF>
@@ -162,7 +163,8 @@ QString gitToolStyleSheet()
     )")
         .arg(hex(theme::chrome), hex(theme::island), QString::number(theme::islandRadius), hex(theme::islandToolbar),
              hex(theme::separator), hex(theme::text), hex(theme::textDim), hex(kTitleColor), theme::css(theme::accentSoft()),
-             theme::accent().name(), hex(theme::hover), theme::accentText().name());
+             theme::accent().name(), hex(theme::hover), theme::accentText().name())
+        + theme::comboStyleSheet();
 }
 
 int rowHeight()
@@ -309,12 +311,12 @@ FileResult loadFileDiff(const QString& worktree, const QString& baseRef, const Q
     QString error;
     auto repo = git::Repository::open(worktree, &error);
     if (!repo) {
-        result.error = error.isEmpty() ? QStringLiteral("Repositório indisponível") : error;
+        result.error = error.isEmpty() ? QCoreApplication::translate("belka::app::GitToolView", "Repository unavailable") : error;
         return result;
     }
     const auto fileDiff = repo->fileDiff(baseRef, path, &error);
     if (!fileDiff) {
-        result.error = error.isEmpty() ? QStringLiteral("Arquivo indisponível") : error;
+        result.error = error.isEmpty() ? QCoreApplication::translate("belka::app::GitToolView", "File unavailable") : error;
         result.listStale = true;
         return result;
     }
@@ -367,7 +369,16 @@ QString fileNameOf(const QString& path)
 
 QString fileCountText(int count)
 {
-    return count == 1 ? QStringLiteral("1 arquivo") : QStringLiteral("%1 arquivos").arg(count);
+    if (count == 0)
+        return QCoreApplication::translate("belka::app::GitToolView", "0 files");
+    return QCoreApplication::translate("belka::app::GitToolView", "%n file(s)", nullptr, count);
+}
+
+QString agentCountText(int count)
+{
+    if (count == 0)
+        return QCoreApplication::translate("belka::app::GitToolView", "0 agents");
+    return QCoreApplication::translate("belka::app::GitToolView", "%n agent(s)", nullptr, count);
 }
 
 bool isFolder(const QTreeWidgetItem* item)
@@ -464,7 +475,7 @@ QTreeWidgetItem* addRootItem(QTreeWidgetItem* parent, int count)
 {
     auto* item = new QTreeWidgetItem(parent);
     item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
-    item->setText(kNameColumn, QStringLiteral("Alterações"));
+    item->setText(kNameColumn, QCoreApplication::translate("belka::app::GitToolView", "Changes"));
     item->setData(kNameColumn, kFolderRole, true);
     item->setData(kNameColumn, kRootRole, true);
     item->setData(kNameColumn, kCountRole, count);
@@ -631,7 +642,7 @@ public:
         remove = new QToolButton(this);
         remove->setObjectName(QStringLiteral("worktreeRemove"));
         remove->setText(QStringLiteral("×"));
-        remove->setToolTip(QStringLiteral("Tirar esta worktree"));
+        remove->setToolTip(QCoreApplication::translate("belka::app::GitToolView", "Remove this worktree"));
         remove->setAutoRaise(true);
         remove->setFixedSize(theme::px(20), theme::px(20));
         QSizePolicy policy = remove->sizePolicy();
@@ -1054,7 +1065,7 @@ struct GitToolView::Private {
             auto* row = new MenuRow(agentMenu);
             row->setObjectName(QStringLiteral("worktreeAdd"));
             row->setPlus();
-            row->setTitle(QStringLiteral("Adicionar worktree…"), QString());
+            row->setTitle(QCoreApplication::translate("belka::app::GitToolView", "Add worktree…"), QString());
             row->setActivated([this] {
                 agentMenu->close();
                 emit q->addWorktreeRequested();
@@ -1080,8 +1091,7 @@ struct GitToolView::Private {
         agentName->setFullText(target ? target->name : QString());
         agentSelector->setToolTip(target ? target->name : QString());
         agentSelector->setEnabled(!targets.isEmpty());
-        agentCountLabel->setText(targets.size() == 1 ? QStringLiteral("1 agente")
-                                                     : QStringLiteral("%1 agentes").arg(targets.size()));
+        agentCountLabel->setText(agentCountText(targets.size()));
         for (auto it = rowLabels.constBegin(); it != rowLabels.constEnd(); ++it)
             it.value()->setCurrent(it.key() == currentPane);
     }
@@ -1103,7 +1113,7 @@ struct GitToolView::Private {
         const QSignalBlocker blocker(tree);
         tree->clear();
         auto* item = new QTreeWidgetItem(tree);
-        item->setText(kNameColumn, QStringLiteral("Carregando…"));
+        item->setText(kNameColumn, QCoreApplication::translate("belka::app::GitToolView", "Loading…"));
         item->setFlags(Qt::NoItemFlags);
         item->setForeground(kNameColumn, theme::textDim);
     }
@@ -1155,9 +1165,9 @@ struct GitToolView::Private {
         populateTree();
         currentFile.clear();
         if (!result.opened || !result.error.isEmpty())
-            showMessage(result.error.isEmpty() ? QStringLiteral("Repositório indisponível") : result.error);
+            showMessage(result.error.isEmpty() ? QCoreApplication::translate("belka::app::GitToolView", "Repository unavailable") : result.error);
         else if (changes.isEmpty())
-            showMessage(QStringLiteral("Nenhuma alteração"));
+            showMessage(QCoreApplication::translate("belka::app::GitToolView", "No changes"));
         else
             selectPathOrFirst(previousFile);
         updateControls();
@@ -1165,7 +1175,7 @@ struct GitToolView::Private {
 
     void showNoFileSelected()
     {
-        showMessage(QStringLiteral("Selecione um arquivo para ver o diff"));
+        showMessage(QCoreApplication::translate("belka::app::GitToolView", "Select a file to see the diff"));
     }
 
     void closeFile()
@@ -1231,7 +1241,7 @@ struct GitToolView::Private {
         QTreeWidgetItem* item = fileItem(previousFile);
         if (changes.isEmpty()) {
             currentFile.clear();
-            showMessage(QStringLiteral("Nenhuma alteração"));
+            showMessage(QCoreApplication::translate("belka::app::GitToolView", "No changes"));
         } else if (fileClosedByUser) {
             currentFile.clear();
             showNoFileSelected();
@@ -1260,7 +1270,7 @@ struct GitToolView::Private {
         changes.clear();
         populateTree();
         updateBranch();
-        showMessage(QStringLiteral("Nenhuma alteração"));
+        showMessage(QCoreApplication::translate("belka::app::GitToolView", "No changes"));
         updateControls();
     }
 
@@ -1426,7 +1436,7 @@ struct GitToolView::Private {
         const int targetGen = targetGeneration;
         const ReviewTarget* target = currentTarget();
         if (!target || path.isEmpty()) {
-            showMessage(QStringLiteral("Nenhuma alteração"));
+            showMessage(QCoreApplication::translate("belka::app::GitToolView", "No changes"));
             updateControls();
             return;
         }
@@ -1451,9 +1461,9 @@ struct GitToolView::Private {
             if (result.listStale)
                 pollNow();
         } else if (result.binary) {
-            showMessage(QStringLiteral("Arquivo binário"));
+            showMessage(QCoreApplication::translate("belka::app::GitToolView", "Binary file"));
         } else if (result.lines > kMaxSideLines) {
-            showMessage(QStringLiteral("Arquivo grande demais para o diff lado a lado (%1 linhas)").arg(result.lines));
+            showMessage(QCoreApplication::translate("belka::app::GitToolView", "File too large for the side-by-side diff (%1 lines)").arg(result.lines));
         } else {
             shownDocument = result.document;
             sideStale = true;
@@ -1498,8 +1508,8 @@ struct GitToolView::Private {
     void showNoTargets()
     {
         clear();
-        emptyTitle->setText(unsupported ? QStringLiteral("A revisão precisa do servidor da Belka.")
-                                        : QStringLiteral("Nenhum agente informou a worktree em que está trabalhando."));
+        emptyTitle->setText(unsupported ? QCoreApplication::translate("belka::app::GitToolView", "Review needs the Belka server.")
+                                        : QCoreApplication::translate("belka::app::GitToolView", "No agent has reported the worktree it is working in."));
         emptyCommand->setVisible(!unsupported);
         promptRow->setVisible(!unsupported);
         emptyAddButton->setVisible(!unsupported);
@@ -1514,7 +1524,7 @@ struct GitToolView::Private {
         const QSignalBlocker blocker(promptAgentBox);
         promptAgentBox->clear();
         for (const PromptAgent& agent : agents) {
-            const QString label = agent.blocked ? QStringLiteral("%1 (bloqueado)").arg(agent.name) : agent.name;
+            const QString label = agent.blocked ? QCoreApplication::translate("belka::app::GitToolView", "%1 (blocked)").arg(agent.name) : agent.name;
             promptAgentBox->addItem(label, agent.paneId);
         }
         const int restored = promptAgentBox->findData(previous);
@@ -1538,9 +1548,9 @@ struct GitToolView::Private {
         copyPromptButton->setEnabled(!unsupported);
         QString hint;
         if (promptAgents.isEmpty())
-            hint = QStringLiteral("Nenhum agente neste space.");
+            hint = QCoreApplication::translate("belka::app::GitToolView", "No agent in this space.");
         else if (agent && agent->blocked)
-            hint = QStringLiteral("Este agente está num diálogo de permissão. Responda no terminal dele antes.");
+            hint = QCoreApplication::translate("belka::app::GitToolView", "This agent is at a permission dialog. Answer in its terminal first.");
         promptHint->setText(hint);
         promptHint->setVisible(!hint.isEmpty());
     }
@@ -1614,18 +1624,18 @@ struct GitToolView::Private {
         const int row = loading ? -1 : indexIn(items, currentFile);
 
         if (!target || currentFile.isEmpty())
-            tabLabel->setText(QStringLiteral("Revisão"));
+            tabLabel->setText(QCoreApplication::translate("belka::app::GitToolView", "Review"));
         else
-            tabLabel->setText(QStringLiteral("Revisão: %1").arg(fileNameOf(currentFile)));
+            tabLabel->setText(QCoreApplication::translate("belka::app::GitToolView", "Review: %1").arg(fileNameOf(currentFile)));
 
         if (currentFile.isEmpty())
             pathLabel->clear();
         else if (shortBase.isEmpty())
             pathLabel->setText(currentFile);
         else
-            pathLabel->setText(QStringLiteral("%1 · base %2").arg(currentFile, shortBase));
+            pathLabel->setText(QCoreApplication::translate("belka::app::GitToolView", "%1 · base %2").arg(currentFile, shortBase));
 
-        fileCountLabel->setText(QStringLiteral("<span style=\"color:%1\">%2/%3</span> arquivos")
+        fileCountLabel->setText(QCoreApplication::translate("belka::app::GitToolView", "<span style=\"color:%1\">%2/%3</span> files")
                                     .arg(theme::accent().name())
                                     .arg(row < 0 ? 0 : row + 1)
                                     .arg(count));
@@ -1639,11 +1649,9 @@ struct GitToolView::Private {
         if (!documentShown)
             chunkLabel->clear();
         else if (chunkCount() == 0)
-            chunkLabel->setText(QStringLiteral("Sem diferenças"));
-        else if (chunkCount() == 1)
-            chunkLabel->setText(QStringLiteral("1 diferença"));
+            chunkLabel->setText(QCoreApplication::translate("belka::app::GitToolView", "No differences"));
         else
-            chunkLabel->setText(QStringLiteral("%1 diferenças").arg(chunkCount()));
+            chunkLabel->setText(QCoreApplication::translate("belka::app::GitToolView", "%n difference(s)", nullptr, chunkCount()));
     }
 };
 
@@ -1675,7 +1683,7 @@ GitToolView::GitToolView(QWidget* parent) : QWidget(parent), d(std::make_unique<
 
     auto* titleRow = new QHBoxLayout;
     titleRow->setSpacing(8);
-    auto* title = makeLabel(QStringLiteral("Alterações"));
+    auto* title = makeLabel(tr("Changes"));
     title->setObjectName(QStringLiteral("gitPanelTitle"));
     title->setFont(panelTitleFont());
     titleRow->addWidget(title);
@@ -1686,18 +1694,18 @@ GitToolView::GitToolView(QWidget* parent) : QWidget(parent), d(std::make_unique<
 
     auto* viewRow = new QHBoxLayout;
     viewRow->setSpacing(4);
-    d->treeButton = makeSvgButton(QStringLiteral("treeViewButton"), kTreeSvg, QStringLiteral("Árvore de pastas"),
+    d->treeButton = makeSvgButton(QStringLiteral("treeViewButton"), kTreeSvg, tr("Folder tree"),
                                   QSize(kViewButtonSize, kViewButtonSize), true);
-    d->flatButton = makeSvgButton(QStringLiteral("flatViewButton"), kListSvg, QStringLiteral("Lista de arquivos"),
+    d->flatButton = makeSvgButton(QStringLiteral("flatViewButton"), kListSvg, tr("File list"),
                                   QSize(kViewButtonSize, kViewButtonSize), true);
     auto* viewGroup = new QButtonGroup(header);
     viewGroup->addButton(d->treeButton);
     viewGroup->addButton(d->flatButton);
     d->treeButton->setChecked(d->treeMode);
     d->flatButton->setChecked(!d->treeMode);
-    d->expandButton = makeSvgButton(QStringLiteral("expandAllButton"), kExpandSvg, QStringLiteral("Expandir tudo"),
+    d->expandButton = makeSvgButton(QStringLiteral("expandAllButton"), kExpandSvg, tr("Expand all"),
                                     QSize(kViewButtonSize, kViewButtonSize), false);
-    d->collapseButton = makeSvgButton(QStringLiteral("collapseAllButton"), kCollapseSvg, QStringLiteral("Recolher tudo"),
+    d->collapseButton = makeSvgButton(QStringLiteral("collapseAllButton"), kCollapseSvg, tr("Collapse all"),
                                       QSize(kViewButtonSize, kViewButtonSize), false);
     d->expandButton->setEnabled(d->treeMode);
     d->collapseButton->setEnabled(d->treeMode);
@@ -1761,14 +1769,14 @@ GitToolView::GitToolView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     auto* footerLayout = new QVBoxLayout(footerArea);
     footerLayout->setContentsMargins(12, 10, 12, 10);
     footerLayout->setSpacing(8);
-    d->pendingLabel = makeLabel(QStringLiteral("Comentários pendentes: 0"));
+    d->pendingLabel = makeLabel(tr("Pending comments: 0"));
     footerLayout->addWidget(d->pendingLabel);
 
     auto* footer = new QHBoxLayout;
-    auto* sendButton = makeButton(QStringLiteral("Enviar revisão (0)"), QStringLiteral("footerButton"));
+    auto* sendButton = makeButton(tr("Send review (0)"), QStringLiteral("footerButton"));
     d->sendButton = sendButton;
     sendButton->setEnabled(false);
-    auto* approveButton = makeButton(QStringLiteral("Aprovar"), QStringLiteral("approveButton"));
+    auto* approveButton = makeButton(tr("Approve"), QStringLiteral("approveButton"));
     footer->addWidget(sendButton);
     footer->addWidget(approveButton);
     footerLayout->addLayout(footer);
@@ -1785,17 +1793,17 @@ GitToolView::GitToolView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     d->tabLabel->setObjectName(QStringLiteral("gitTab"));
     d->tabLabel->setFixedHeight(26);
     d->closeFileButton = makeIconButton(icons::Icon::WindowClose, QStringLiteral("closeFileButton"),
-                                        QStringLiteral("Fechar arquivo (Ctrl+F4)"));
+                                        tr("Close file (Ctrl+F4)"));
     d->closeFileButton->setIconSize(QSize(14, 14));
     d->closeFileButton->setFixedSize(22, 22);
     d->closeFileButton->setVisible(false);
     auto* backButton = new QToolButton(diffArea);
     backButton->setObjectName(QStringLiteral("backToConsoleButton"));
-    backButton->setText(QStringLiteral("Terminal"));
+    backButton->setText(tr("Terminal"));
     backButton->setIcon(stateIcon(icons::Icon::ArrowLeft, 14));
     backButton->setIconSize(QSize(14, 14));
     backButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    backButton->setToolTip(QStringLiteral("Voltar ao terminal do agente (Esc)"));
+    backButton->setToolTip(tr("Back to the agent's terminal (Esc)"));
     auto* tabRow = new QHBoxLayout;
     tabRow->setContentsMargins(8, 8, 8, 6);
     tabRow->addWidget(backButton);
@@ -1806,17 +1814,17 @@ GitToolView::GitToolView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     tabRow->addStretch(1);
     areaLayout->addLayout(tabRow);
 
-    d->prevChunkButton = makeIconButton(icons::Icon::ArrowUp, QStringLiteral("prevChunkButton"), QStringLiteral("Diferença anterior"));
-    d->nextChunkButton = makeIconButton(icons::Icon::ArrowDown, QStringLiteral("nextChunkButton"), QStringLiteral("Próxima diferença"));
-    d->prevFileButton = makeIconButton(icons::Icon::ArrowLeft, QStringLiteral("prevFileButton"), QStringLiteral("Arquivo anterior"));
-    d->nextFileButton = makeIconButton(icons::Icon::ArrowRight, QStringLiteral("nextFileButton"), QStringLiteral("Próximo arquivo"));
+    d->prevChunkButton = makeIconButton(icons::Icon::ArrowUp, QStringLiteral("prevChunkButton"), tr("Previous difference"));
+    d->nextChunkButton = makeIconButton(icons::Icon::ArrowDown, QStringLiteral("nextChunkButton"), tr("Next difference"));
+    d->prevFileButton = makeIconButton(icons::Icon::ArrowLeft, QStringLiteral("prevFileButton"), tr("Previous file"));
+    d->nextFileButton = makeIconButton(icons::Icon::ArrowRight, QStringLiteral("nextFileButton"), tr("Next file"));
     d->fileCountLabel = makeLabel(QString());
     d->chunkLabel = makeLabel(QString(), true);
-    d->sideButton = makeSvgButton(QStringLiteral("sideButton"), kSideBySideSvg, QStringLiteral("Lado a lado"),
+    d->sideButton = makeSvgButton(QStringLiteral("sideButton"), kSideBySideSvg, tr("Side by side"),
                                   QSize(kToolButtonWidth, kToolButtonHeight), true);
-    auto* unifiedButton = makeSvgButton(QStringLiteral("unifiedButton"), kUnifiedSvg, QStringLiteral("Unificado"),
+    auto* unifiedButton = makeSvgButton(QStringLiteral("unifiedButton"), kUnifiedSvg, tr("Unified"),
                                         QSize(kToolButtonWidth, kToolButtonHeight), true);
-    d->markButton = makeIconButton(icons::Icon::Check, QStringLiteral("markReviewedButton"), QStringLiteral("Marcar como revisado"));
+    d->markButton = makeIconButton(icons::Icon::Check, QStringLiteral("markReviewedButton"), tr("Mark as reviewed"));
 
     auto* modeGroup = new QButtonGroup(diffArea);
     modeGroup->addButton(d->sideButton);
@@ -1872,18 +1880,18 @@ GitToolView::GitToolView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     d->emptyTitle = makeLabel(QString());
     d->emptyTitle->setAlignment(Qt::AlignCenter);
     d->emptyTitle->setWordWrap(true);
-    d->emptyCommand = makeLabel(QStringLiteral("Peça ao agente: set_worktree(\"<caminho da worktree>\")"), true);
+    d->emptyCommand = makeLabel(tr("Ask the agent: set_worktree(\"<worktree path>\")"), true);
     d->emptyCommand->setFont(theme::monoFont());
     d->emptyCommand->setAlignment(Qt::AlignCenter);
     d->emptyCommand->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    d->emptyAddButton = makeButton(QStringLiteral("Adicionar worktree…"), QStringLiteral("addWorktree"));
+    d->emptyAddButton = makeButton(tr("Add worktree…"), QStringLiteral("addWorktree"));
     d->promptRow = new QWidget(d->emptyPage);
     auto* promptLayout = new QHBoxLayout(d->promptRow);
     promptLayout->setContentsMargins(0, 0, 0, 0);
     d->promptAgentBox = new QComboBox(d->promptRow);
     d->promptAgentBox->setObjectName(QStringLiteral("gitPromptAgent"));
-    d->sendPromptButton = makeButton(QStringLiteral("Enviar ao agente"), QStringLiteral("sendPrompt"));
-    d->copyPromptButton = makeButton(QStringLiteral("Copiar"), QStringLiteral("copyPrompt"));
+    d->sendPromptButton = makeButton(tr("Send to agent"), QStringLiteral("sendPrompt"));
+    d->copyPromptButton = makeButton(tr("Copy"), QStringLiteral("copyPrompt"));
     promptLayout->addWidget(d->promptAgentBox, 1);
     promptLayout->addWidget(d->sendPromptButton);
     promptLayout->addWidget(d->copyPromptButton);
@@ -1983,8 +1991,8 @@ GitToolView::GitToolView(QWidget* parent) : QWidget(parent), d(std::make_unique<
             return;
         QMenu menu(d->tree);
         applyMenuStyle(&menu);
-        menu.addAction(QStringLiteral("Expandir tudo"), [this] { d->setFoldersExpanded(true); });
-        menu.addAction(QStringLiteral("Recolher tudo"), [this] { d->setFoldersExpanded(false); });
+        menu.addAction(tr("Expand all"), [this] { d->setFoldersExpanded(true); });
+        menu.addAction(tr("Collapse all"), [this] { d->setFoldersExpanded(false); });
         menu.exec(d->tree->viewport()->mapToGlobal(pos));
     });
     connect(d->treeButton, &QPushButton::clicked, this, [this] { d->setTreeMode(true); });
@@ -2112,8 +2120,8 @@ void GitToolView::hideEvent(QHideEvent* event)
 
 void GitToolView::setPendingCommentCount(int count)
 {
-    d->pendingLabel->setText(QStringLiteral("Comentários pendentes: %1").arg(count));
-    d->sendButton->setText(QStringLiteral("Enviar revisão (%1)").arg(count));
+    d->pendingLabel->setText(tr("Pending comments: %1").arg(count));
+    d->sendButton->setText(tr("Send review (%1)").arg(count));
     d->sendButton->setEnabled(count > 0);
 }
 

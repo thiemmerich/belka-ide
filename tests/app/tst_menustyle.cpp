@@ -17,6 +17,7 @@ private slots:
     void cleanupTestCase();
     void menuGetsDarkStyleSheet();
     void selectionFollowsAccent();
+    void comboStyleSheetFollowsAccent();
 
 private:
     QTemporaryDir m_dir;
@@ -50,6 +51,16 @@ void TstMenuStyle::selectionFollowsAccent()
     QVERIFY(menu.styleSheet().contains(theme::css(theme::accentSoft())));
     QVERIFY(menu.styleSheet().contains(QStringLiteral("rgba(53, 116, 240")));
     QVERIFY(!menu.styleSheet().contains(QStringLiteral("#2A4371")));
+}
+
+void TstMenuStyle::comboStyleSheetFollowsAccent()
+{
+    theme::setAccent(theme::Accent::Orange);
+    const QString sheet = theme::comboStyleSheet();
+    QVERIFY(sheet.contains(QStringLiteral("QComboBox QAbstractItemView")));
+    QVERIFY(sheet.contains(QStringLiteral("selection-background-color: ") + theme::accent().name()));
+    QVERIFY(!sheet.contains(QStringLiteral("%1")));
+    theme::setAccent(theme::Accent::Yellow);
 }
 
 QTEST_MAIN(TstMenuStyle)

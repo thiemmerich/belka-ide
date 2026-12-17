@@ -8,8 +8,10 @@
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QLocalSocket>
 #include <QTextStream>
+#include <QTranslator>
 
 using namespace belka;
 using namespace belka::server;
@@ -34,7 +36,7 @@ QString requestOver(QLocalSocket& socket, const QJsonObject& request, QJsonObjec
     }
     const qsizetype newline = buffer.indexOf('\n');
     if (newline < 0) {
-        return QStringLiteral("servidor não respondeu");
+        return QCoreApplication::translate("CLI", "server did not respond");
     }
     *reply = QJsonDocument::fromJson(buffer.left(newline)).object();
     return {};
@@ -55,23 +57,23 @@ int runReport(const QStringList& arguments)
         } else if (arguments.at(i) == QLatin1String("--session") && i + 1 < arguments.size()) {
             agentSession = arguments.at(++i);
         } else {
-            return printError(QStringLiteral("argumento desconhecido: %1").arg(arguments.at(i)));
+            return printError(QCoreApplication::translate("CLI", "unknown argument: %1").arg(arguments.at(i)));
         }
     }
     const QStringList statuses {QStringLiteral("idle"), QStringLiteral("working"), QStringLiteral("blocked"),
                                 QStringLiteral("done")};
     if (!statuses.contains(status)) {
-        return printError(QStringLiteral("uso: belka-server report --status idle|working|blocked|done [--session ID]"));
+        return printError(QCoreApplication::translate("CLI", "usage: belka-server report --status idle|working|blocked|done [--session ID]"));
     }
     const QString token = qEnvironmentVariable("BELKA_TERMINAL_TOKEN");
     if (token.isEmpty()) {
-        return printError(QStringLiteral("BELKA_TERMINAL_TOKEN ausente: não está num terminal do belka"));
+        return printError(QCoreApplication::translate("CLI", "BELKA_TERMINAL_TOKEN missing: not running in a Belka terminal"));
     }
 
     QLocalSocket socket;
     socket.connectToServer(protocol::defaultSocketPath());
     if (!socket.waitForConnected(2000)) {
-        return printError(QStringLiteral("servidor não responde"));
+        return printError(QCoreApplication::translate("CLI", "server does not respond"));
     }
     QJsonObject reply;
     QString error = requestOver(socket, {{QStringLiteral("id"), 1},
@@ -114,7 +116,7 @@ int runServer(QCoreApplication& app)
     ServerState state(dataDir, socketPath);
     if (!state.isReady()) {
         appendLog(logPath, QStringLiteral("não iniciou: %1").arg(state.errorText()));
-        return printError(QStringLiteral("não foi possível abrir o banco: %1").arg(state.errorText()));
+        return printError(QCoreApplication::translate("CLI", "could not open the database: %1").arg(state.errorText()));
     }
 
     ControlServer server(&state);
@@ -141,6 +143,13 @@ int main(int argc, char* argv[])
     QCoreApplication::setApplicationName(QStringLiteral("belka-server"));
     QCoreApplication::setApplicationVersion(QLatin1String(server::kServerVersion));
 
+    auto* translator = new QTranslator(&app);
+    if (translator->load(QLocale::system(), QStringLiteral("belka"), QStringLiteral("_"), QStringLiteral(":/i18n"))) {
+        app.installTranslator(translator);
+    } else {
+        delete translator;
+    }
+
     const QStringList arguments = app.arguments();
     if (arguments.size() == 2 && arguments.at(1) == QLatin1String("--version")) {
         QTextStream(stdout) << QCoreApplication::applicationVersion() << Qt::endl;
@@ -153,7 +162,7 @@ int main(int argc, char* argv[])
         return server::runAttach(arguments);
     }
     if (arguments.size() > 1) {
-        return printError(QStringLiteral("uso: belka-server [--version | report --status ... | attach <terminalId>]"));
+        return printError(QCoreApplication::translate("CLI", "usage: belka-server [--version | report --status ... | attach <terminalId>]"));
     }
     return runServer(app);
 }

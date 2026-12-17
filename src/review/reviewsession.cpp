@@ -93,7 +93,7 @@ QString ReviewSession::agentPrompt(const QString& paneId) const
                      + QStringLiteral("\n   ") + c.body);
     }
 
-    return QStringLiteral("Revisão do código. Ajuste os pontos abaixo e me avise quando terminar.\n\n")
+    return QStringLiteral("Code review. Fix the points below and tell me when you are done.\n\n")
            + items.join(QStringLiteral("\n\n"));
 }
 
