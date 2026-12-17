@@ -29,11 +29,11 @@ int main(int argc, char* argv[])
     const QString token = qEnvironmentVariable("BELKA_TERMINAL_TOKEN");
     mcp::BoardClient board(protocol::defaultSocketPath(), token);
     if (token.isEmpty()) {
-        QTextStream(stderr) << "BELKA_TERMINAL_TOKEN ausente: o MCP da Belka só funciona dentro de um terminal da Belka." << Qt::endl;
+        QTextStream(stderr) << "BELKA_TERMINAL_TOKEN missing: the Belka MCP only works inside a Belka terminal." << Qt::endl;
     } else {
         QString error;
         if (!board.identify(&error)) {
-            QTextStream(stderr) << "identificação recusada: " << error << Qt::endl;
+            QTextStream(stderr) << "identification refused: " << error << Qt::endl;
         }
     }
 

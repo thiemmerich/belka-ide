@@ -3,6 +3,7 @@
 #include "protocol/protocol.h"
 
 #include <QByteArray>
+#include <QCoreApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTextStream>
@@ -227,14 +228,14 @@ int printAttachError(const QString& message)
 int runAttach(const QStringList& arguments)
 {
     if (arguments.size() != 3) {
-        return printAttachError(QStringLiteral("uso: belka-server attach <terminalId>"));
+        return printAttachError(QCoreApplication::translate("CLI", "usage: belka-server attach <terminalId>"));
     }
     const QString terminalId = arguments.at(2);
     const QString socketPath = protocol::defaultSocketPath();
 
     const int fd = connectTo(socketPath);
     if (fd < 0) {
-        return printAttachError(QStringLiteral("servidor não responde"));
+        return printAttachError(QCoreApplication::translate("CLI", "server does not respond"));
     }
 
     const QJsonObject params {{QStringLiteral("terminalId"), terminalId}};
@@ -245,7 +246,7 @@ int runAttach(const QStringList& arguments)
     QByteArray line;
     if (!writeAll(fd, request) || !readLine(fd, pending, line)) {
         ::close(fd);
-        return printAttachError(QStringLiteral("servidor não respondeu"));
+        return printAttachError(QCoreApplication::translate("CLI", "server did not respond"));
     }
     const QJsonObject reply = QJsonDocument::fromJson(line).object();
     if (reply.contains(QStringLiteral("error"))) {
