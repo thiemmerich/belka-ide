@@ -1,6 +1,7 @@
 add_subdirectory(theme)
 add_subdirectory(protocol)
 add_subdirectory(diff)
+add_subdirectory(model)
 add_subdirectory(herdr)
 add_subdirectory(terminal)
 add_subdirectory(server)
