@@ -267,15 +267,15 @@ QString outdatedDetailText()
                           "open terminals will be closed.");
 }
 
-herdr::Agent toHerdrAgent(const protocol::Terminal& terminal)
+model::Agent toModelAgent(const protocol::Terminal& terminal)
 {
-    herdr::Agent agent;
+    model::Agent agent;
     agent.paneId = terminal.id;
     agent.workspaceId = terminal.spaceId;
     agent.agent = terminal.agent;
     agent.title = terminal.name;
     agent.cwd = terminal.foregroundCwd.isEmpty() ? terminal.cwd : terminal.foregroundCwd;
-    agent.status = herdr::agentStatusFromString(protocol::statusToString(terminal.status));
+    agent.status = model::agentStatusFromString(protocol::statusToString(terminal.status));
     agent.alive = terminal.alive;
     agent.agentSession = terminal.agentSession;
     agent.mcpConnected = terminal.mcpConnected;
@@ -290,11 +290,11 @@ bool sameLayout(const protocol::Terminal& a, const protocol::Terminal& b)
     return a.spaceId == b.spaceId && a.name == b.name && a.order == b.order;
 }
 
-herdr::Snapshot toHerdr(const protocol::Snapshot& state)
+model::Snapshot toModelSnapshot(const protocol::Snapshot& state)
 {
-    herdr::Snapshot snapshot;
+    model::Snapshot snapshot;
     for (const protocol::Space& space : state.spaces) {
-        herdr::Workspace workspace;
+        model::Workspace workspace;
         workspace.id = space.id;
         workspace.label = space.name;
         workspace.number = space.order + 1;
@@ -303,7 +303,7 @@ herdr::Snapshot toHerdr(const protocol::Snapshot& state)
         snapshot.workspaces.append(workspace);
     }
     for (const protocol::Terminal& terminal : state.terminals)
-        snapshot.agents.append(toHerdrAgent(terminal));
+        snapshot.agents.append(toModelAgent(terminal));
     return snapshot;
 }
 
@@ -363,7 +363,7 @@ bool BelkaBackend::isConnected() const
     return m_connected;
 }
 
-const herdr::Snapshot& BelkaBackend::snapshot() const
+const model::Snapshot& BelkaBackend::snapshot() const
 {
     return m_snapshot;
 }
@@ -915,7 +915,7 @@ void BelkaBackend::handleEvent(const QString& name, const QJsonObject& data)
             }
             terminal.status = protocol::statusFromString(status);
             terminal.agent = data.value(QStringLiteral("agent")).toString();
-            emit agentStatusChanged(terminalId, herdr::agentStatusFromString(status));
+            emit agentStatusChanged(terminalId, model::agentStatusFromString(status));
             if (!patchAgent(terminal)) {
                 break;
             }
@@ -964,7 +964,7 @@ void BelkaBackend::applySnapshot(const QJsonObject& state)
 
 void BelkaBackend::rebuildSnapshot()
 {
-    m_snapshot = toHerdr(m_state);
+    m_snapshot = toModelSnapshot(m_state);
 }
 
 bool BelkaBackend::updateTerminalOnly(const protocol::Terminal& terminal)
@@ -984,9 +984,9 @@ bool BelkaBackend::updateTerminalOnly(const protocol::Terminal& terminal)
 
 bool BelkaBackend::patchAgent(const protocol::Terminal& terminal)
 {
-    for (herdr::Agent& agent : m_snapshot.agents) {
+    for (model::Agent& agent : m_snapshot.agents) {
         if (agent.paneId == terminal.id) {
-            agent = toHerdrAgent(terminal);
+            agent = toModelAgent(terminal);
             return true;
         }
     }

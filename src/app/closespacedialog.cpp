@@ -15,21 +15,21 @@ namespace {
 
 constexpr int kListLimit = 8;
 
-QString terminalLine(const herdr::Agent& agent)
+QString terminalLine(const model::Agent& agent)
 {
     const QString name = agent.title.toHtmlEscaped();
     switch (agent.status) {
-    case herdr::AgentStatus::Blocked:
+    case model::AgentStatus::Blocked:
         return QStringLiteral("<span style='color:%1'>&#9679; %2</span>")
             .arg(theme::statusBlocked.name(),
                  QCoreApplication::translate("CloseSpaceDialog", "%1 (blocked)").arg(name));
-    case herdr::AgentStatus::Working:
+    case model::AgentStatus::Working:
         return QStringLiteral("<span style='color:%1'>&#9679; %2</span>")
             .arg(theme::statusBlocked.name(),
                  QCoreApplication::translate("CloseSpaceDialog", "%1 (working)").arg(name));
-    case herdr::AgentStatus::Done:
-    case herdr::AgentStatus::Idle:
-    case herdr::AgentStatus::Unknown:
+    case model::AgentStatus::Done:
+    case model::AgentStatus::Idle:
+    case model::AgentStatus::Unknown:
         break;
     }
     return QStringLiteral("<span style='color:%1'>&#9675;</span> %2").arg(theme::textDim.name(), name);
@@ -37,7 +37,7 @@ QString terminalLine(const herdr::Agent& agent)
 
 }
 
-QString closeSpaceTerminalsHtml(const QList<herdr::Agent>& terminals)
+QString closeSpaceTerminalsHtml(const QList<model::Agent>& terminals)
 {
     if (terminals.isEmpty())
         return {};
@@ -63,12 +63,12 @@ QString closeSpaceNotesText(int noteCount)
                                        "%n board note(s) of this space will also be deleted.", nullptr, noteCount);
 }
 
-CloseSpaceDialog::CloseSpaceDialog(const QString& spaceName, const QList<herdr::Agent>& terminals, QWidget* parent)
+CloseSpaceDialog::CloseSpaceDialog(const QString& spaceName, const QList<model::Agent>& terminals, QWidget* parent)
     : CloseSpaceDialog(spaceName, terminals, 0, parent)
 {
 }
 
-CloseSpaceDialog::CloseSpaceDialog(const QString& spaceName, const QList<herdr::Agent>& terminals, int noteCount,
+CloseSpaceDialog::CloseSpaceDialog(const QString& spaceName, const QList<model::Agent>& terminals, int noteCount,
                                    QWidget* parent)
     : QDialog(parent)
 {

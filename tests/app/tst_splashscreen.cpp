@@ -9,7 +9,7 @@
 
 using belka::app::SplashScreen;
 using belka::backend::AgentBackend;
-using belka::herdr::Snapshot;
+using belka::model::Snapshot;
 
 namespace {
 

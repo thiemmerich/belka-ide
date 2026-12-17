@@ -70,14 +70,14 @@ QString generalBoardId()
     return QString::fromLatin1(protocol::kGeneralBoard);
 }
 
-QColor statusColor(herdr::AgentStatus status)
+QColor statusColor(model::AgentStatus status)
 {
     switch (status) {
-    case herdr::AgentStatus::Working: return theme::statusWorking;
-    case herdr::AgentStatus::Blocked: return theme::statusBlocked;
-    case herdr::AgentStatus::Done: return theme::statusDone;
-    case herdr::AgentStatus::Idle:
-    case herdr::AgentStatus::Unknown: return theme::statusIdle;
+    case model::AgentStatus::Working: return theme::statusWorking;
+    case model::AgentStatus::Blocked: return theme::statusBlocked;
+    case model::AgentStatus::Done: return theme::statusDone;
+    case model::AgentStatus::Idle:
+    case model::AgentStatus::Unknown: return theme::statusIdle;
     }
     return theme::statusIdle;
 }
@@ -242,7 +242,7 @@ QString boardStyleSheet()
 
 struct BoardView::Private {
     backend::AgentBackend* backend = nullptr;
-    herdr::Snapshot snapshot;
+    model::Snapshot snapshot;
     bool active = false;
     bool attention = false;
     QString boardId = generalBoardId();
@@ -759,7 +759,7 @@ void BoardView::connectBackend()
     connect(d->backend, &backend::AgentBackend::noteDone, this, &BoardView::onNoteDone);
 }
 
-void BoardView::setSnapshot(const herdr::Snapshot& snapshot)
+void BoardView::setSnapshot(const model::Snapshot& snapshot)
 {
     d->snapshot = snapshot;
     rebuildBoardBox();
@@ -768,7 +768,7 @@ void BoardView::setSnapshot(const herdr::Snapshot& snapshot)
         refreshPanel();
 }
 
-void BoardView::setAgentsChanged(const herdr::Snapshot& snapshot, const QSet<QString>& paneIds)
+void BoardView::setAgentsChanged(const model::Snapshot& snapshot, const QSet<QString>& paneIds)
 {
     d->snapshot = snapshot;
     for (const protocol::Note& note : d->notes) {
@@ -787,7 +787,7 @@ void BoardView::rebuildBoardBox()
     const QString previous = d->boardId;
     d->boardBox->clear();
     d->boardBox->addItem(tr("General"), generalBoardId());
-    for (const herdr::Workspace& workspace : d->snapshot.workspaces)
+    for (const model::Workspace& workspace : d->snapshot.workspaces)
         d->boardBox->addItem(workspace.label.isEmpty() ? workspace.id : workspace.label, workspace.id);
     const int index = d->boardBox->findData(previous);
     d->boardBox->setCurrentIndex(index < 0 ? 0 : index);
@@ -1110,7 +1110,7 @@ void BoardView::updateFooter()
 
 QString BoardView::terminalName(const QString& paneId) const
 {
-    const herdr::Agent* agent = d->snapshot.findAgent(paneId);
+    const model::Agent* agent = d->snapshot.findAgent(paneId);
     if (!agent)
         return paneId;
     if (!agent->title.isEmpty())
@@ -1123,7 +1123,7 @@ QString BoardView::ownerText(const protocol::Note& note, QColor* dot) const
     if (note.assignee.isEmpty() && (note.author.isEmpty() || note.author == QLatin1String(kUserAuthor)))
         return tr("person");
     const QString who = note.assignee.isEmpty() ? note.author : note.assignee;
-    const herdr::Agent* agent = d->snapshot.findAgent(who);
+    const model::Agent* agent = d->snapshot.findAgent(who);
     if (agent && dot)
         *dot = statusColor(agent->status);
     return terminalName(who);
@@ -1253,7 +1253,7 @@ void BoardView::refreshPanel()
         d->assigneeBox->clear();
         d->assigneeBox->addItem(tr("nobody"), QString());
         const bool general = note->boardId == generalBoardId();
-        for (const herdr::Agent& agent : d->snapshot.agents) {
+        for (const model::Agent& agent : d->snapshot.agents) {
             if (!general && agent.workspaceId != note->boardId)
                 continue;
             d->assigneeBox->addItem(terminalName(agent.paneId), agent.paneId);

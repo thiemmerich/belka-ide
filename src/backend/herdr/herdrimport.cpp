@@ -1,4 +1,4 @@
-#include "backend/herdrimport.h"
+#include "backend/herdr/herdrimport.h"
 
 #include "backend/agentbackend.h"
 
@@ -19,9 +19,9 @@ struct ImportRun {
     int finished = 0;
 };
 
-QString folderFor(const herdr::Snapshot& snapshot, const QString& workspaceId)
+QString folderFor(const model::Snapshot& snapshot, const QString& workspaceId)
 {
-    for (const herdr::Agent& agent : snapshot.agentsIn(workspaceId)) {
+    for (const model::Agent& agent : snapshot.agentsIn(workspaceId)) {
         if (!agent.cwd.isEmpty()) {
             return agent.cwd;
         }
@@ -29,9 +29,9 @@ QString folderFor(const herdr::Snapshot& snapshot, const QString& workspaceId)
     return QDir::homePath();
 }
 
-bool hasSpaceNamed(const herdr::Snapshot& snapshot, const QString& name)
+bool hasSpaceNamed(const model::Snapshot& snapshot, const QString& name)
 {
-    for (const herdr::Workspace& workspace : snapshot.workspaces) {
+    for (const model::Workspace& workspace : snapshot.workspaces) {
         if (workspace.label == name) {
             return true;
         }
@@ -39,7 +39,7 @@ bool hasSpaceNamed(const herdr::Snapshot& snapshot, const QString& name)
     return false;
 }
 
-ImportAgent importAgentFrom(const herdr::Agent& agent)
+ImportAgent importAgentFrom(const model::Agent& agent)
 {
     return {agent.title, agent.cwd, agent.agentSession};
 }
@@ -89,16 +89,16 @@ void importNext(const std::shared_ptr<ImportRun>& run)
 
 }
 
-QList<ImportItem> planImport(const herdr::Snapshot& herdrSnap, const herdr::Snapshot& belkaSnap)
+QList<ImportItem> planImport(const model::Snapshot& herdrSnap, const model::Snapshot& belkaSnap)
 {
     QList<ImportItem> items;
-    for (const herdr::Workspace& workspace : herdrSnap.workspaces) {
+    for (const model::Workspace& workspace : herdrSnap.workspaces) {
         ImportItem item;
         item.herdrWorkspaceId = workspace.id;
         item.name = workspace.label;
         item.folder = folderFor(herdrSnap, workspace.id);
         item.alreadyExists = hasSpaceNamed(belkaSnap, workspace.label);
-        for (const herdr::Agent& agent : herdrSnap.agentsIn(workspace.id)) {
+        for (const model::Agent& agent : herdrSnap.agentsIn(workspace.id)) {
             item.agents.append(importAgentFrom(agent));
         }
         items.append(item);

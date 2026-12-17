@@ -7,7 +7,7 @@
 
 using namespace belka::app;
 namespace backend = belka::backend;
-namespace herdr = belka::herdr;
+namespace model = belka::model;
 
 namespace {
 
@@ -16,7 +16,7 @@ public:
     QString name() const override { return QStringLiteral("fake"); }
     void start() override {}
     bool isConnected() const override { return true; }
-    const herdr::Snapshot& snapshot() const override { return m_snapshot; }
+    const model::Snapshot& snapshot() const override { return m_snapshot; }
     QStringList attachCommand(const QString&) const override { return {}; }
     void createSpace(const QString&, const QString&, backend::Done) override {}
     void renameSpace(const QString&, const QString&, backend::Done) override {}
@@ -26,7 +26,7 @@ public:
     bool supportsPlainTerminals() const override { return true; }
 
 private:
-    herdr::Snapshot m_snapshot;
+    model::Snapshot m_snapshot;
 };
 
 }
@@ -45,15 +45,15 @@ private slots:
 
 void TstNewAgentDialog::defaultFolderUsesFirstAgentCwd()
 {
-    herdr::Snapshot snapshot;
-    herdr::Agent other;
+    model::Snapshot snapshot;
+    model::Agent other;
     other.paneId = QStringLiteral("w2:p1");
     other.workspaceId = QStringLiteral("w2");
     other.cwd = QStringLiteral("/elsewhere");
-    herdr::Agent noCwd;
+    model::Agent noCwd;
     noCwd.paneId = QStringLiteral("w1:p1");
     noCwd.workspaceId = QStringLiteral("w1");
-    herdr::Agent mine;
+    model::Agent mine;
     mine.paneId = QStringLiteral("w1:p2");
     mine.workspaceId = QStringLiteral("w1");
     mine.cwd = QStringLiteral("/work/app");
@@ -63,7 +63,7 @@ void TstNewAgentDialog::defaultFolderUsesFirstAgentCwd()
 
 void TstNewAgentDialog::defaultFolderFallsBackToHome()
 {
-    herdr::Snapshot snapshot;
+    model::Snapshot snapshot;
     QCOMPARE(newagent::defaultFolder(snapshot, QStringLiteral("w9")), QDir::homePath());
 }
 

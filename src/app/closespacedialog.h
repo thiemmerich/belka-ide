@@ -1,6 +1,6 @@
 #pragma once
 
-#include "herdr/herdrtypes.h"
+#include "model/modeltypes.h"
 
 #include <QDialog>
 #include <QList>
@@ -8,15 +8,15 @@
 
 namespace belka::app {
 
-QString closeSpaceTerminalsHtml(const QList<herdr::Agent>& terminals);
+QString closeSpaceTerminalsHtml(const QList<model::Agent>& terminals);
 QString closeSpaceNotesText(int noteCount);
 
 class CloseSpaceDialog : public QDialog {
     Q_OBJECT
 
 public:
-    CloseSpaceDialog(const QString& spaceName, const QList<herdr::Agent>& terminals, QWidget* parent = nullptr);
-    CloseSpaceDialog(const QString& spaceName, const QList<herdr::Agent>& terminals, int noteCount,
+    CloseSpaceDialog(const QString& spaceName, const QList<model::Agent>& terminals, QWidget* parent = nullptr);
+    CloseSpaceDialog(const QString& spaceName, const QList<model::Agent>& terminals, int noteCount,
                      QWidget* parent = nullptr);
 };
 

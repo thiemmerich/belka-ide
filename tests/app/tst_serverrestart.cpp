@@ -7,9 +7,9 @@ using belka::app::ConfirmRequest;
 
 namespace {
 
-herdr::Agent agent(const QString& title, herdr::AgentStatus status, bool alive = true)
+model::Agent agent(const QString& title, model::AgentStatus status, bool alive = true)
 {
-    herdr::Agent result;
+    model::Agent result;
     result.paneId = title;
     result.workspaceId = QStringLiteral("space-1");
     result.title = title;
@@ -18,10 +18,10 @@ herdr::Agent agent(const QString& title, herdr::AgentStatus status, bool alive =
     return result;
 }
 
-herdr::Snapshot snapshotWith(const QList<herdr::Agent>& agents)
+model::Snapshot snapshotWith(const QList<model::Agent>& agents)
 {
-    herdr::Snapshot snapshot;
-    herdr::Workspace workspace;
+    model::Snapshot snapshot;
+    model::Workspace workspace;
     workspace.id = QStringLiteral("space-1");
     workspace.label = QStringLiteral("Belka IDE");
     snapshot.workspaces.append(workspace);
@@ -66,13 +66,13 @@ void TstServerRestart::restartButtonCountsWorkingTerminals()
     QCOMPARE(app::restartButtonText(0), QStringLiteral("Restart server"));
     QCOMPARE(app::restartButtonText(2), QStringLiteral("Restart anyway (2 working)"));
 
-    const ConfirmRequest idle = app::restartRequest(snapshotWith({agent(QStringLiteral("worker2"), herdr::AgentStatus::Idle)}),
+    const ConfirmRequest idle = app::restartRequest(snapshotWith({agent(QStringLiteral("worker2"), model::AgentStatus::Idle)}),
                                                     true, QStringLiteral("0.1.1"), QStringLiteral("0.2.0"));
     QCOMPARE(idle.confirmText, QStringLiteral("Restart server"));
 
     const ConfirmRequest busy = app::restartRequest(
-        snapshotWith({agent(QStringLiteral("manager"), herdr::AgentStatus::Working),
-                      agent(QStringLiteral("worker1"), herdr::AgentStatus::Working)}),
+        snapshotWith({agent(QStringLiteral("manager"), model::AgentStatus::Working),
+                      agent(QStringLiteral("worker1"), model::AgentStatus::Working)}),
         true, QStringLiteral("0.1.1"), QStringLiteral("0.2.0"));
     QCOMPARE(busy.confirmText, QStringLiteral("Restart anyway (2 working)"));
 }
@@ -80,9 +80,9 @@ void TstServerRestart::restartButtonCountsWorkingTerminals()
 void TstServerRestart::requestListsOnlyLiveTerminals()
 {
     const ConfirmRequest request = app::restartRequest(
-        snapshotWith({agent(QStringLiteral("manager"), herdr::AgentStatus::Working),
-                      agent(QStringLiteral("worker1"), herdr::AgentStatus::Done),
-                      agent(QStringLiteral("morto"), herdr::AgentStatus::Working, false)}),
+        snapshotWith({agent(QStringLiteral("manager"), model::AgentStatus::Working),
+                      agent(QStringLiteral("worker1"), model::AgentStatus::Done),
+                      agent(QStringLiteral("morto"), model::AgentStatus::Working, false)}),
         true, QStringLiteral("0.1.1"), QStringLiteral("0.2.0"));
 
     QCOMPARE(request.rows.size(), 2);

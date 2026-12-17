@@ -173,38 +173,38 @@ QString activityStyleSheet()
         .arg(theme::accentText().name());
 }
 
-QColor statusColor(herdr::AgentStatus status)
+QColor statusColor(model::AgentStatus status)
 {
     switch (status) {
-    case herdr::AgentStatus::Working: return theme::statusWorking;
-    case herdr::AgentStatus::Blocked: return theme::statusBlocked;
-    case herdr::AgentStatus::Done: return theme::statusDone;
-    case herdr::AgentStatus::Idle:
-    case herdr::AgentStatus::Unknown: return theme::statusIdle;
+    case model::AgentStatus::Working: return theme::statusWorking;
+    case model::AgentStatus::Blocked: return theme::statusBlocked;
+    case model::AgentStatus::Done: return theme::statusDone;
+    case model::AgentStatus::Idle:
+    case model::AgentStatus::Unknown: return theme::statusIdle;
     }
     return theme::statusIdle;
 }
 
-QString toneOf(herdr::AgentStatus status)
+QString toneOf(model::AgentStatus status)
 {
     switch (status) {
-    case herdr::AgentStatus::Working: return QStringLiteral("working");
-    case herdr::AgentStatus::Blocked: return QStringLiteral("blocked");
-    case herdr::AgentStatus::Done: return QStringLiteral("done");
-    case herdr::AgentStatus::Idle:
-    case herdr::AgentStatus::Unknown: return QStringLiteral("idle");
+    case model::AgentStatus::Working: return QStringLiteral("working");
+    case model::AgentStatus::Blocked: return QStringLiteral("blocked");
+    case model::AgentStatus::Done: return QStringLiteral("done");
+    case model::AgentStatus::Idle:
+    case model::AgentStatus::Unknown: return QStringLiteral("idle");
     }
     return QStringLiteral("idle");
 }
 
-QString stateText(herdr::AgentStatus status)
+QString stateText(model::AgentStatus status)
 {
     switch (status) {
-    case herdr::AgentStatus::Working: return QCoreApplication::translate("belka::app::ActivityView", "working");
-    case herdr::AgentStatus::Blocked: return QCoreApplication::translate("belka::app::ActivityView", "blocked");
-    case herdr::AgentStatus::Done: return QCoreApplication::translate("belka::app::ActivityView", "done");
-    case herdr::AgentStatus::Idle:
-    case herdr::AgentStatus::Unknown: return QCoreApplication::translate("belka::app::ActivityView", "idle");
+    case model::AgentStatus::Working: return QCoreApplication::translate("belka::app::ActivityView", "working");
+    case model::AgentStatus::Blocked: return QCoreApplication::translate("belka::app::ActivityView", "blocked");
+    case model::AgentStatus::Done: return QCoreApplication::translate("belka::app::ActivityView", "done");
+    case model::AgentStatus::Idle:
+    case model::AgentStatus::Unknown: return QCoreApplication::translate("belka::app::ActivityView", "idle");
     }
     return QCoreApplication::translate("belka::app::ActivityView", "idle");
 }
@@ -265,16 +265,16 @@ QString agentCountText(int count)
     return QCoreApplication::translate("belka::app::ActivityView", "%n agent(s)", nullptr, count);
 }
 
-QString agentName(const herdr::Agent& agent)
+QString agentName(const model::Agent& agent)
 {
     if (!agent.title.isEmpty())
         return agent.title;
     return agent.agent.isEmpty() ? agent.paneId : agent.agent;
 }
 
-QString agentLabel(const herdr::Snapshot& snapshot, const QString& paneId)
+QString agentLabel(const model::Snapshot& snapshot, const QString& paneId)
 {
-    const herdr::Agent* agent = snapshot.findAgent(paneId);
+    const model::Agent* agent = snapshot.findAgent(paneId);
     return agent ? agentName(*agent) : paneId;
 }
 
@@ -347,15 +347,15 @@ QString currentText(const QList<protocol::Activity>& items)
     return noCurrentText();
 }
 
-QSet<QString> paneSet(const herdr::Snapshot& snapshot, const QString& workspaceId)
+QSet<QString> paneSet(const model::Snapshot& snapshot, const QString& workspaceId)
 {
     QSet<QString> panes;
-    for (const herdr::Agent& agent : snapshot.agentsIn(workspaceId))
+    for (const model::Agent& agent : snapshot.agentsIn(workspaceId))
         panes.insert(agent.paneId);
     return panes;
 }
 
-void fillCard(CardView& card, const herdr::Agent& agent, const QList<protocol::Activity>& items,
+void fillCard(CardView& card, const model::Agent& agent, const QList<protocol::Activity>& items,
               const WorktreeState* worktree)
 {
     card.dot->setStyleSheet(dotStyle(statusColor(agent.status)));
@@ -378,12 +378,12 @@ void fillCard(CardView& card, const herdr::Agent& agent, const QList<protocol::A
 
     card.review->setText(changed > 0 ? QCoreApplication::translate("belka::app::ActivityView", "Review (%1)").arg(changed) : QCoreApplication::translate("belka::app::ActivityView", "Review"));
     card.review->setEnabled(changed > 0);
-    card.blocked->setVisible(agent.status == herdr::AgentStatus::Blocked);
+    card.blocked->setVisible(agent.status == model::AgentStatus::Blocked);
 
     clearLayout(card.rows);
     card.empty->setVisible(items.isEmpty());
 
-    const bool blocked = agent.status == herdr::AgentStatus::Blocked;
+    const bool blocked = agent.status == model::AgentStatus::Blocked;
     card.prompt->setVisible(items.isEmpty());
     card.sendPrompt->setEnabled(!blocked);
     card.promptHint->setVisible(blocked);
@@ -402,7 +402,7 @@ constexpr int kHighlightMs = 1500;
 
 struct ActivityView::Private {
     backend::AgentBackend* backend = nullptr;
-    herdr::Snapshot snapshot;
+    model::Snapshot snapshot;
     QString workspaceId;
     QList<protocol::Activity> activities;
     QHash<QString, WorktreeState> worktrees;
@@ -689,7 +689,7 @@ void ActivityView::setUnsupported(bool unsupported)
     updateCount();
 }
 
-void ActivityView::setSnapshot(const herdr::Snapshot& snapshot)
+void ActivityView::setSnapshot(const model::Snapshot& snapshot)
 {
     const QSet<QString> before = paneSet(d->snapshot, d->workspaceId);
     d->snapshot = snapshot;
@@ -698,12 +698,12 @@ void ActivityView::setSnapshot(const herdr::Snapshot& snapshot)
     rebuild();
 }
 
-void ActivityView::setAgentsChanged(const herdr::Snapshot& snapshot, const QSet<QString>& paneIds)
+void ActivityView::setAgentsChanged(const model::Snapshot& snapshot, const QSet<QString>& paneIds)
 {
     bool drawn = false;
     for (const QString& paneId : paneIds) {
-        const herdr::Agent* before = d->snapshot.findAgent(paneId);
-        const herdr::Agent* after = snapshot.findAgent(paneId);
+        const model::Agent* before = d->snapshot.findAgent(paneId);
+        const model::Agent* after = snapshot.findAgent(paneId);
         if (!before || !after || before->status != after->status || before->alive != after->alive)
             drawn = true;
     }
@@ -789,19 +789,19 @@ void ActivityView::focusAgent(const QString& paneId)
 
 void ActivityView::rebuild()
 {
-    QList<herdr::Agent> agents = d->snapshot.agentsIn(d->workspaceId);
+    QList<model::Agent> agents = d->snapshot.agentsIn(d->workspaceId);
     QHash<QString, QList<protocol::Activity>> itemsByAgent;
     for (const protocol::Activity& activity : std::as_const(d->activities))
         itemsByAgent[activity.terminalId].append(activity);
     for (QList<protocol::Activity>& items : itemsByAgent)
         std::sort(items.begin(), items.end(), olderFirst);
 
-    std::stable_sort(agents.begin(), agents.end(), [&itemsByAgent](const herdr::Agent& a, const herdr::Agent& b) {
+    std::stable_sort(agents.begin(), agents.end(), [&itemsByAgent](const model::Agent& a, const model::Agent& b) {
         return agentBefore(oldestOf(itemsByAgent.value(a.paneId)), oldestOf(itemsByAgent.value(b.paneId)));
     });
 
     QSet<QString> present;
-    for (const herdr::Agent& agent : agents)
+    for (const model::Agent& agent : agents)
         present.insert(agent.paneId);
     for (auto it = d->cards.begin(); it != d->cards.end();) {
         if (present.contains(it.key())) {
@@ -815,7 +815,7 @@ void ActivityView::rebuild()
     takeAll(d->cardsLayout);
     clearLayout(d->agentLayout);
     QWidget* listHost = d->agentLayout->parentWidget();
-    for (const herdr::Agent& agent : agents) {
+    for (const model::Agent& agent : agents) {
         ensureCard(agent.paneId);
         const QList<protocol::Activity> items = itemsByAgent.value(agent.paneId);
         const auto worktree = d->worktrees.constFind(agent.paneId);
@@ -982,7 +982,7 @@ QWidget* ActivityView::makeRow(const protocol::Activity& activity, QWidget* pare
     return row;
 }
 
-QWidget* ActivityView::makeAgentRow(const herdr::Agent& agent, const QList<protocol::Activity>& items, QWidget* parent)
+QWidget* ActivityView::makeAgentRow(const model::Agent& agent, const QList<protocol::Activity>& items, QWidget* parent)
 {
     auto* row = new InteractiveFrame(parent);
     row->setObjectName(QStringLiteral("activityAgentRow"));
@@ -1023,11 +1023,11 @@ QWidget* ActivityView::makeAgentRow(const herdr::Agent& agent, const QList<proto
 
 void ActivityView::updateHeaders()
 {
-    const herdr::Snapshot& snapshot = d->snapshot;
+    const model::Snapshot& snapshot = d->snapshot;
     d->leftSub->setText(agentCountText(snapshot.agentsIn(d->workspaceId).size()));
 
     QString title = tr("No space");
-    for (const herdr::Workspace& workspace : snapshot.workspaces) {
+    for (const model::Workspace& workspace : snapshot.workspaces) {
         if (workspace.id == d->workspaceId)
             title = workspace.label.isEmpty() ? workspace.id : workspace.label;
     }

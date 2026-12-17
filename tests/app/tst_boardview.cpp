@@ -1,7 +1,7 @@
 #include "app/boardview.h"
 #include "app/noteitem.h"
 #include "backend/agentbackend.h"
-#include "herdr/herdrtypes.h"
+#include "model/modeltypes.h"
 #include "theme/theme.h"
 #include "comboprobe.h"
 
@@ -62,7 +62,7 @@ public:
     QString name() const override { return QStringLiteral("fake"); }
     void start() override {}
     bool isConnected() const override { return true; }
-    const belka::herdr::Snapshot& snapshot() const override { return m_snapshot; }
+    const belka::model::Snapshot& snapshot() const override { return m_snapshot; }
     QStringList attachCommand(const QString&) const override { return {}; }
     void createSpace(const QString&, const QString&, belka::backend::Done) override {}
     void renameSpace(const QString&, const QString&, belka::backend::Done) override {}
@@ -270,7 +270,7 @@ public:
     }
 
     void setSupportsNotes(bool supported) { m_supportsNotes = supported; }
-    void setSnapshot(const belka::herdr::Snapshot& snapshot) { m_snapshot = snapshot; }
+    void setSnapshot(const belka::model::Snapshot& snapshot) { m_snapshot = snapshot; }
 
     void flushReplies()
     {
@@ -316,26 +316,26 @@ private:
         }
     }
 
-    belka::herdr::Snapshot m_snapshot;
+    belka::model::Snapshot m_snapshot;
     QHash<QString, Note> removed;
     QList<Note> doneList;
     bool m_supportsNotes = true;
     int m_sequence = 0;
 };
 
-belka::herdr::Snapshot makeSnapshot()
+belka::model::Snapshot makeSnapshot()
 {
-    belka::herdr::Snapshot snapshot;
-    belka::herdr::Workspace workspace;
+    belka::model::Snapshot snapshot;
+    belka::model::Workspace workspace;
     workspace.id = QStringLiteral("w1");
     workspace.label = QStringLiteral("demo-app");
     snapshot.workspaces.append(workspace);
-    belka::herdr::Agent agent;
+    belka::model::Agent agent;
     agent.paneId = QStringLiteral("w1:p1");
     agent.workspaceId = QStringLiteral("w1");
     agent.agent = QStringLiteral("claude");
     agent.title = QStringLiteral("worker1");
-    agent.status = belka::herdr::AgentStatus::Working;
+    agent.status = belka::model::AgentStatus::Working;
     snapshot.agents.append(agent);
     return snapshot;
 }
@@ -764,7 +764,7 @@ void tst_BoardView::snapshotDuringDragKeepsNoteUnderMouse()
     const QPoint dragged = item->pos();
     QVERIFY(dragged != start);
 
-    view.setSnapshot(belka::herdr::Snapshot{});
+    view.setSnapshot(belka::model::Snapshot{});
     QCOMPARE(item->pos(), dragged);
 
     QTest::mouseRelease(item, Qt::LeftButton, Qt::NoModifier, item->mapFromGlobal(item->mapToGlobal(grip)));

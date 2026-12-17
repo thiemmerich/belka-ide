@@ -7,7 +7,7 @@
 
 namespace belka::theme {
 
-inline const QColor herdrBackground{0x1E, 0x21, 0x27};
+inline const QColor consoleBackground{0x1E, 0x21, 0x27};
 inline const QColor sidebarSelection{0x34, 0x3B, 0x47};
 inline const QColor tabActive{0x4A, 0x54, 0x66};
 inline const QColor tabInactive{0x26, 0x2A, 0x31};

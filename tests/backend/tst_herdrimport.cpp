@@ -1,6 +1,6 @@
 #include "backend/belkabackend.h"
-#include "backend/herdrimport.h"
-#include "herdr/herdrtypes.h"
+#include "backend/herdr/herdrimport.h"
+#include "backend/herdr/herdrprotocol.h"
 #include "server/controlserver.h"
 #include "server/serverstate.h"
 
@@ -16,18 +16,18 @@ using namespace belka;
 
 namespace {
 
-herdr::Workspace workspaceOf(const QString& id, const QString& label)
+model::Workspace workspaceOf(const QString& id, const QString& label)
 {
-    herdr::Workspace workspace;
+    model::Workspace workspace;
     workspace.id = id;
     workspace.label = label;
     return workspace;
 }
 
-herdr::Agent agentOf(const QString& paneId, const QString& workspaceId, const QString& cwd, const QString& title,
+model::Agent agentOf(const QString& paneId, const QString& workspaceId, const QString& cwd, const QString& title,
                      const QString& session)
 {
-    herdr::Agent agent;
+    model::Agent agent;
     agent.paneId = paneId;
     agent.workspaceId = workspaceId;
     agent.agent = QStringLiteral("claude");
@@ -37,9 +37,9 @@ herdr::Agent agentOf(const QString& paneId, const QString& workspaceId, const QS
     return agent;
 }
 
-herdr::Snapshot herdrSample()
+model::Snapshot herdrSample()
 {
-    herdr::Snapshot snapshot;
+    model::Snapshot snapshot;
     snapshot.workspaces = {workspaceOf(QStringLiteral("w1"), QStringLiteral("demo")),
                            workspaceOf(QStringLiteral("w2"), QStringLiteral("vazio"))};
     snapshot.agents = {agentOf(QStringLiteral("w1:p1"), QStringLiteral("w1"), QStringLiteral("/src/alpha"),
@@ -56,7 +56,7 @@ public:
     QString name() const override { return QStringLiteral("fake"); }
     void start() override {}
     bool isConnected() const override { return true; }
-    const herdr::Snapshot& snapshot() const override { return m_snapshot; }
+    const model::Snapshot& snapshot() const override { return m_snapshot; }
     QStringList attachCommand(const QString&) const override { return {}; }
 
     void createSpace(const QString& name, const QString& cwd, backend::Done done) override
@@ -91,7 +91,7 @@ public:
     QStringList failingKinds;
 
 private:
-    herdr::Snapshot m_snapshot;
+    model::Snapshot m_snapshot;
 };
 
 }
@@ -133,7 +133,7 @@ void TstHerdrImport::parsesAgentSession()
 
 void TstHerdrImport::planBuildsOneItemPerWorkspace()
 {
-    const QList<backend::ImportItem> items = backend::planImport(herdrSample(), herdr::Snapshot());
+    const QList<backend::ImportItem> items = backend::planImport(herdrSample(), model::Snapshot());
     QCOMPARE(items.size(), 2);
 
     const backend::ImportItem& demo = items.at(0);
@@ -155,7 +155,7 @@ void TstHerdrImport::planBuildsOneItemPerWorkspace()
 
 void TstHerdrImport::planMarksExistingSpaces()
 {
-    herdr::Snapshot belka;
+    model::Snapshot belka;
     belka.workspaces = {workspaceOf(QStringLiteral("sp-1"), QStringLiteral("demo"))};
     const QList<backend::ImportItem> items = backend::planImport(herdrSample(), belka);
     QVERIFY(items.at(0).alreadyExists);
@@ -172,7 +172,7 @@ void TstHerdrImport::agentKindWithAndWithoutSession()
 void TstHerdrImport::runImportCreatesSpacesAndTerminalsInOrder()
 {
     FakeBackend fake;
-    const QList<backend::ImportItem> items = backend::planImport(herdrSample(), herdr::Snapshot());
+    const QList<backend::ImportItem> items = backend::planImport(herdrSample(), model::Snapshot());
 
     QStringList progress;
     QStringList errors;
@@ -194,7 +194,7 @@ void TstHerdrImport::runImportContinuesAfterSpaceError()
 {
     FakeBackend fake;
     fake.failingSpaces = {QStringLiteral("demo")};
-    const QList<backend::ImportItem> items = backend::planImport(herdrSample(), herdr::Snapshot());
+    const QList<backend::ImportItem> items = backend::planImport(herdrSample(), model::Snapshot());
 
     QStringList errors;
     backend::runImport(items, &fake, [&errors](int, int, const QString& error) { errors.append(error); });
@@ -210,7 +210,7 @@ void TstHerdrImport::runImportCollectsTerminalErrors()
 {
     FakeBackend fake;
     fake.failingKinds = {QStringLiteral("claude --resume s1")};
-    const QList<backend::ImportItem> items = backend::planImport(herdrSample(), herdr::Snapshot());
+    const QList<backend::ImportItem> items = backend::planImport(herdrSample(), model::Snapshot());
 
     QStringList errors;
     backend::runImport(items, &fake, [&errors](int, int, const QString& error) { errors.append(error); });

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "backend/herdrimport.h"
+#include "backend/herdr/herdrimport.h"
 
 #include <QDialog>
 #include <QList>
@@ -17,7 +17,7 @@ class ImportDialog : public QDialog {
     Q_OBJECT
 
 public:
-    ImportDialog(const herdr::Snapshot& herdrSnap, backend::AgentBackend* belka, QWidget* parent = nullptr);
+    ImportDialog(const model::Snapshot& herdrSnap, backend::AgentBackend* belka, QWidget* parent = nullptr);
 
 private:
     void startImport();

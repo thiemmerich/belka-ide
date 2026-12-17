@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Belka IDE
-Comment=Agentes de código no herdr e revisão do diff
+Comment=Agentes de código em terminais e revisão do diff
+Comment[en]=Code agents in terminals and diff review
 Exec=belka-ide
 Icon=belka-ide
 Categories=Development;IDE;

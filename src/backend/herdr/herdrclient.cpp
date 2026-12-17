@@ -1,4 +1,4 @@
-#include "herdr/herdrclient.h"
+#include "backend/herdr/herdrclient.h"
 
 #include <QDir>
 #include <QJsonDocument>
@@ -165,7 +165,7 @@ struct HerdrClient::Private {
         const Event event = parseEvent(message);
         switch (event.kind) {
         case EventKind::AgentStatusChanged:
-            if (Agent* agent = snapshot.findAgent(event.paneId)) {
+            if (model::Agent* agent = snapshot.findAgent(event.paneId)) {
                 agent->status = event.status;
                 emit q->agentStatusChanged(event.paneId, event.status);
             }
@@ -207,7 +207,7 @@ struct HerdrClient::Private {
     QByteArray eventsBuffer;
     QTimer structuralDebounce;
     QTimer retryTimer;
-    Snapshot snapshot;
+    model::Snapshot snapshot;
     QStringList subscribedIds;
     bool subscribed = false;
     bool connected = false;
@@ -280,7 +280,7 @@ bool HerdrClient::isConnected() const
     return d->connected;
 }
 
-const Snapshot& HerdrClient::snapshot() const
+const model::Snapshot& HerdrClient::snapshot() const
 {
     return d->snapshot;
 }

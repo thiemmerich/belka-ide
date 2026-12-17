@@ -1,6 +1,6 @@
 #pragma once
 
-#include "herdr/herdrtypes.h"
+#include "model/modeltypes.h"
 
 #include <QDialog>
 #include <QStringList>
@@ -13,7 +13,7 @@ namespace belka::app {
 namespace newagent {
 
 QStringList agentKinds();
-QString defaultFolder(const herdr::Snapshot& snapshot, const QString& workspaceId);
+QString defaultFolder(const model::Snapshot& snapshot, const QString& workspaceId);
 
 }
 

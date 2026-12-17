@@ -1,7 +1,7 @@
 #include "consoleview.h"
 
 #include "backend/agentbackend.h"
-#include "herdr/herdrtypes.h"
+#include "model/modeltypes.h"
 #include "perf/perflog.h"
 #include "icons.h"
 #include "island.h"
@@ -181,66 +181,66 @@ QString consoleStyleSheet()
         .arg(theme::accentText().name());
 }
 
-QString statusName(herdr::AgentStatus status)
+QString statusName(model::AgentStatus status)
 {
     switch (status) {
-    case herdr::AgentStatus::Working:
+    case model::AgentStatus::Working:
         return QCoreApplication::translate("belka::app::ConsoleView", "working");
-    case herdr::AgentStatus::Blocked:
+    case model::AgentStatus::Blocked:
         return QCoreApplication::translate("belka::app::ConsoleView", "blocked");
-    case herdr::AgentStatus::Done:
+    case model::AgentStatus::Done:
         return QCoreApplication::translate("belka::app::ConsoleView", "done");
-    case herdr::AgentStatus::Idle:
+    case model::AgentStatus::Idle:
         return QCoreApplication::translate("belka::app::ConsoleView", "idle");
-    case herdr::AgentStatus::Unknown:
+    case model::AgentStatus::Unknown:
         break;
     }
     return QCoreApplication::translate("belka::app::ConsoleView", "unknown");
 }
 
-QString statusGlyph(herdr::AgentStatus status)
+QString statusGlyph(model::AgentStatus status)
 {
     switch (status) {
-    case herdr::AgentStatus::Working:
-    case herdr::AgentStatus::Blocked:
+    case model::AgentStatus::Working:
+    case model::AgentStatus::Blocked:
         return QStringLiteral("●");
-    case herdr::AgentStatus::Done:
-    case herdr::AgentStatus::Idle:
+    case model::AgentStatus::Done:
+    case model::AgentStatus::Idle:
         return QStringLiteral("○");
-    case herdr::AgentStatus::Unknown:
+    case model::AgentStatus::Unknown:
         break;
     }
     return QStringLiteral("·");
 }
 
-QColor statusColor(herdr::AgentStatus status)
+QColor statusColor(model::AgentStatus status)
 {
     switch (status) {
-    case herdr::AgentStatus::Working:
+    case model::AgentStatus::Working:
         return theme::statusWorking;
-    case herdr::AgentStatus::Blocked:
+    case model::AgentStatus::Blocked:
         return theme::statusBlocked;
-    case herdr::AgentStatus::Done:
+    case model::AgentStatus::Done:
         return theme::statusDone;
-    case herdr::AgentStatus::Idle:
-    case herdr::AgentStatus::Unknown:
+    case model::AgentStatus::Idle:
+    case model::AgentStatus::Unknown:
         break;
     }
     return theme::statusIdle;
 }
 
-int urgency(herdr::AgentStatus status)
+int urgency(model::AgentStatus status)
 {
     switch (status) {
-    case herdr::AgentStatus::Blocked:
+    case model::AgentStatus::Blocked:
         return 3;
-    case herdr::AgentStatus::Working:
+    case model::AgentStatus::Working:
         return 2;
-    case herdr::AgentStatus::Done:
+    case model::AgentStatus::Done:
         return 1;
-    case herdr::AgentStatus::Idle:
+    case model::AgentStatus::Idle:
         return 0;
-    case herdr::AgentStatus::Unknown:
+    case model::AgentStatus::Unknown:
         break;
     }
     return -1;
@@ -251,7 +251,7 @@ QIcon terminalIcon(bool dead)
     return icons::icon(icons::Icon::Terminal, dead ? theme::textDim : kIconNeutral, kTabDotSize);
 }
 
-QIcon statusDot(herdr::AgentStatus status)
+QIcon statusDot(model::AgentStatus status)
 {
     QPixmap pixmap(kTabDotSize, kTabDotSize);
     pixmap.fill(Qt::transparent);
@@ -554,7 +554,7 @@ private:
             painter->setBrush(kIdleSpaceDot);
             painter->drawEllipse(QRect(dotLeft, rect.top(), kTabDotSize, rect.height()).center(), 4, 4);
         } else {
-            const auto state = static_cast<herdr::AgentStatus>(status);
+            const auto state = static_cast<model::AgentStatus>(status);
             painter->setPen(statusColor(state));
             painter->drawText(QRect(dotLeft, rect.top(), kTabDotSize, rect.height()), Qt::AlignCenter,
                               statusGlyph(state));
@@ -607,7 +607,7 @@ private:
 
     static void paintAgent(QPainter* painter, const QRect& rect, const QModelIndex& index)
     {
-        const auto status = static_cast<herdr::AgentStatus>(index.data(kStatusRole).toInt());
+        const auto status = static_cast<model::AgentStatus>(index.data(kStatusRole).toInt());
         const bool dead = index.data(kDeadRole).toBool();
         const QFont font = theme::uiFont(10);
         const QFontMetrics metrics(font);
@@ -632,7 +632,7 @@ private:
         const int separatorWidth = !state.isEmpty() && !rawChanges.isEmpty() ? metrics.horizontalAdvance(separator) : 0;
         const QString changes = fitted(metrics, rawChanges, budget - stateUsed - separatorWidth);
         const QColor stateColor = dead ? theme::textDim
-                                       : status == herdr::AgentStatus::Blocked ? theme::statusBlocked
+                                       : status == model::AgentStatus::Blocked ? theme::statusBlocked
                                                                                : theme::statusWorking;
         int right = rect.right() - kRowPadding;
         if (!changes.isEmpty())
@@ -737,7 +737,7 @@ struct ConsoleView::Private {
     bool sidebarCollapsed = false;
     bool columnsPending = true;
     int sidebarWidth = kSidebarWidth;
-    herdr::Snapshot snapshot;
+    model::Snapshot snapshot;
     QHash<QString, int> changeCounts;
     QHash<QString, int> activityCounts;
     QHash<QString, QString> branches;
@@ -779,9 +779,9 @@ struct ConsoleView::Private {
     QHash<QString, QWidget*> shellViews;
     QString pendingWorkspace;
 
-    const herdr::Workspace* workspace(const QString& id) const
+    const model::Workspace* workspace(const QString& id) const
     {
-        for (const herdr::Workspace& ws : snapshot.workspaces) {
+        for (const model::Workspace& ws : snapshot.workspaces) {
             if (ws.id == id)
                 return &ws;
         }
@@ -792,9 +792,9 @@ struct ConsoleView::Private {
 
     bool plain() const { return agentBackend && agentBackend->supportsPlainTerminals(); }
 
-    const herdr::Agent* agent(const QString& pane) const
+    const model::Agent* agent(const QString& pane) const
     {
-        for (const herdr::Agent& a : snapshot.agents) {
+        for (const model::Agent& a : snapshot.agents) {
             if (a.paneId == pane)
                 return &a;
         }
@@ -803,14 +803,14 @@ struct ConsoleView::Private {
 
     bool paneIn(const QString& pane, const QString& ws) const
     {
-        const herdr::Agent* a = agent(pane);
+        const model::Agent* a = agent(pane);
         return a && a->workspaceId == ws;
     }
 
-    QList<herdr::Agent> panesOf(const QString& ws) const
+    QList<model::Agent> panesOf(const QString& ws) const
     {
-        QList<herdr::Agent> result;
-        for (const herdr::Agent& a : snapshot.agents) {
+        QList<model::Agent> result;
+        for (const model::Agent& a : snapshot.agents) {
             if (a.workspaceId == ws)
                 result.append(a);
         }
@@ -819,7 +819,7 @@ struct ConsoleView::Private {
 
     QString firstPaneOf(const QString& ws) const
     {
-        for (const herdr::Agent& a : snapshot.agents) {
+        for (const model::Agent& a : snapshot.agents) {
             if (a.workspaceId == ws)
                 return a.paneId;
         }
@@ -838,7 +838,7 @@ struct ConsoleView::Private {
 
     QString firstCwdOf(const QString& ws) const
     {
-        for (const herdr::Agent& a : snapshot.agents) {
+        for (const model::Agent& a : snapshot.agents) {
             if (a.workspaceId == ws)
                 return a.cwd;
         }
@@ -847,7 +847,7 @@ struct ConsoleView::Private {
 
     QString pickWorkspace() const
     {
-        for (const herdr::Workspace& ws : snapshot.workspaces) {
+        for (const model::Workspace& ws : snapshot.workspaces) {
             if (ws.focused)
                 return ws.id;
         }
@@ -881,8 +881,8 @@ struct ConsoleView::Private {
     QSet<QString> blockedPanes() const
     {
         QSet<QString> panes;
-        for (const herdr::Agent& a : snapshot.agents) {
-            if (a.status == herdr::AgentStatus::Blocked)
+        for (const model::Agent& a : snapshot.agents) {
+            if (a.status == model::AgentStatus::Blocked)
                 panes.insert(a.paneId);
         }
         return panes;
@@ -890,8 +890,8 @@ struct ConsoleView::Private {
 
     void expandNewlyBlocked(const QSet<QString>& blockedBefore)
     {
-        for (const herdr::Agent& a : snapshot.agents) {
-            if (a.status == herdr::AgentStatus::Blocked && !blockedBefore.contains(a.paneId))
+        for (const model::Agent& a : snapshot.agents) {
+            if (a.status == model::AgentStatus::Blocked && !blockedBefore.contains(a.paneId))
                 setExpandedState(a.workspaceId, true);
         }
     }
@@ -978,13 +978,13 @@ struct ConsoleView::Private {
         columns->setSizes({leftSize, total - leftSize});
     }
 
-    static QString structureKeyOf(const herdr::Snapshot& state)
+    static QString structureKeyOf(const model::Snapshot& state)
     {
         QStringList parts;
-        for (const herdr::Workspace& ws : state.workspaces)
+        for (const model::Workspace& ws : state.workspaces)
             parts << ws.id << ws.label;
         parts << QStringLiteral("|");
-        for (const herdr::Agent& a : state.agents)
+        for (const model::Agent& a : state.agents)
             parts << a.paneId << a.workspaceId << a.title;
         return parts.join(QLatin1Char('\n'));
     }
@@ -1005,19 +1005,19 @@ struct ConsoleView::Private {
     {
         tree->clear();
         QHash<QString, QTreeWidgetItem*> spaceItems;
-        std::vector<const herdr::Workspace*> sorted;
-        for (const herdr::Workspace& ws : snapshot.workspaces)
+        std::vector<const model::Workspace*> sorted;
+        for (const model::Workspace& ws : snapshot.workspaces)
             sorted.push_back(&ws);
-        std::stable_sort(sorted.begin(), sorted.end(), [](const herdr::Workspace* a, const herdr::Workspace* b) {
+        std::stable_sort(sorted.begin(), sorted.end(), [](const model::Workspace* a, const model::Workspace* b) {
             return sortKey(a->label) < sortKey(b->label);
         });
-        for (const herdr::Workspace* ws : sorted) {
+        for (const model::Workspace* ws : sorted) {
             QTreeWidgetItem* space = makeSpaceItem(tree, ws->id);
             spaceItems.insert(ws->id, space);
             if (panesOf(ws->id).isEmpty())
                 addCreateRow(space, ws->id);
         }
-        for (const herdr::Agent& a : snapshot.agents) {
+        for (const model::Agent& a : snapshot.agents) {
             QTreeWidgetItem* space = spaceItems.value(a.workspaceId, nullptr);
             if (!space)
                 continue;
@@ -1066,10 +1066,10 @@ struct ConsoleView::Private {
 
     void applySpace(QTreeWidgetItem* item, const QString& id)
     {
-        const QList<herdr::Agent> agents = panesOf(id);
-        herdr::AgentStatus urgent = herdr::AgentStatus::Unknown;
+        const QList<model::Agent> agents = panesOf(id);
+        model::AgentStatus urgent = model::AgentStatus::Unknown;
         int rank = -2;
-        for (const herdr::Agent& a : agents) {
+        for (const model::Agent& a : agents) {
             if (urgency(a.status) > rank) {
                 rank = urgency(a.status);
                 urgent = a.status;
@@ -1088,10 +1088,10 @@ struct ConsoleView::Private {
 
     void applyAgent(QTreeWidgetItem* item, const QString& id)
     {
-        const herdr::Agent* a = agent(id);
+        const model::Agent* a = agent(id);
         if (!a)
             return;
-        const bool waiting = a->status == herdr::AgentStatus::Working || a->status == herdr::AgentStatus::Blocked;
+        const bool waiting = a->status == model::AgentStatus::Working || a->status == model::AgentStatus::Blocked;
         const int changes = changeCounts.value(id);
         const bool ownChanges = !sameCwd(panesOf(a->workspaceId));
         const bool dead = !a->alive;
@@ -1110,7 +1110,7 @@ struct ConsoleView::Private {
         item->setToolTip(0, a->title);
     }
 
-    QString sharedChangesText(const QList<herdr::Agent>& agents) const
+    QString sharedChangesText(const QList<model::Agent>& agents) const
     {
         if (agents.isEmpty() || !sameCwd(agents))
             return {};
@@ -1118,9 +1118,9 @@ struct ConsoleView::Private {
         return changes > 0 ? changesText(changes) : QString();
     }
 
-    static bool sameCwd(const QList<herdr::Agent>& agents)
+    static bool sameCwd(const QList<model::Agent>& agents)
     {
-        for (const herdr::Agent& a : agents) {
+        for (const model::Agent& a : agents) {
             if (a.cwd != agents.first().cwd)
                 return false;
         }
@@ -1129,7 +1129,7 @@ struct ConsoleView::Private {
 
     QString spaceLabel(const QString& ws) const
     {
-        const herdr::Workspace* found = workspace(ws);
+        const model::Workspace* found = workspace(ws);
         return found ? found->label : ws;
     }
 
@@ -1234,7 +1234,7 @@ struct ConsoleView::Private {
             QObject::connect(close, &QAction::triggered, tree, [this, id] { emit q->closeSpaceRequested(id); });
         }
         if (!space && agentBackend && agentBackend->supportsNotes()) {
-            const herdr::Agent* row = agent(id);
+            const model::Agent* row = agent(id);
             QAction* permission = menu->addAction(QCoreApplication::translate("belka::app::ConsoleView", "Can write to the General board"));
             permission->setCheckable(true);
             permission->setChecked(row && row->canWriteGeneral);
@@ -1242,7 +1242,7 @@ struct ConsoleView::Private {
                              [this, id](bool checked) { setGeneralPermission(id, checked); });
         }
         if (!space && agentBackend && agentBackend->supportsAgentManager()) {
-            const herdr::Agent* row = agent(id);
+            const model::Agent* row = agent(id);
             const bool manager = row && row->manager;
             QAction* managerAction = menu->addAction(manager ? QCoreApplication::translate("belka::app::ConsoleView", "Unmark manager")
                                                              : QCoreApplication::translate("belka::app::ConsoleView", "Mark as space manager"));
@@ -1250,7 +1250,7 @@ struct ConsoleView::Private {
                              [this, id, manager] { setManager(id, !manager); });
         }
         if (!space && agentBackend && agentBackend->supportsAgentManager()) {
-            const herdr::Agent* row = agent(id);
+            const model::Agent* row = agent(id);
             if (row && !row->agentCommand.isEmpty()) {
                 QAction* saved = menu->addAction(QCoreApplication::translate("belka::app::ConsoleView", "Agent command: %1").arg(row->agentCommand));
                 saved->setEnabled(false);
@@ -1314,7 +1314,7 @@ struct ConsoleView::Private {
         constexpr int kNoIcon = -1;
         constexpr int kPlusLook = -2;
         QList<TabEntry> entries;
-        for (const herdr::Agent& a : panesOf(workspaceId)) {
+        for (const model::Agent& a : panesOf(workspaceId)) {
             const bool shell = plain() && a.agent.isEmpty();
             const int look = shell ? 1000 + !a.alive : static_cast<int>(a.status);
             entries.append({a.paneId, shell ? terminalIcon(!a.alive) : statusDot(a.status), look,
@@ -1394,7 +1394,7 @@ struct ConsoleView::Private {
 
     void showCurrent()
     {
-        const herdr::Agent* current = agent(paneId);
+        const model::Agent* current = agent(paneId);
         QWidget* view = nullptr;
         if (snapshot.workspaces.isEmpty()) {
             view = noSpacesView();
@@ -1415,7 +1415,7 @@ struct ConsoleView::Private {
         if (view)
             views->setCurrentWidget(view);
 
-        blockedBanner->setVisible(current && current->status == herdr::AgentStatus::Blocked);
+        blockedBanner->setVisible(current && current->status == model::AgentStatus::Blocked);
 
         shellBanner->setVisible(!plain() && paneId.isEmpty() && hasWorkspace(workspaceId) && !shellNoticeDismissed);
 
@@ -1426,7 +1426,7 @@ struct ConsoleView::Private {
         mcpText->setText(install ? mcp::installNoticeText() + QLatin1Char(' ') + mcp::installCommandText()
                                  : QCoreApplication::translate("belka::app::ConsoleView", "Set up MCP through the agent: not connected to Belka yet."));
         mcpSend->setVisible(!install);
-        mcpSend->setEnabled(current && current->status != herdr::AgentStatus::Blocked);
+        mcpSend->setEnabled(current && current->status != model::AgentStatus::Blocked);
 
         const int changes = changeCounts.value(paneId);
         const int activities = activityCounts.value(paneId);
@@ -1889,7 +1889,7 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
             QGuiApplication::clipboard()->setText(mcp::installCommandText());
             return;
         }
-        const herdr::Agent* current = d->agent(d->paneId);
+        const model::Agent* current = d->agent(d->paneId);
         QGuiApplication::clipboard()->setText(
             mcp::agentSetupPromptText(mcp::launcher(), current ? current->agent : QString()));
     });
@@ -1934,7 +1934,7 @@ void ConsoleView::setBackend(backend::AgentBackend* agentBackend)
     d->refresh();
 }
 
-void ConsoleView::setSnapshot(const herdr::Snapshot& snapshot)
+void ConsoleView::setSnapshot(const model::Snapshot& snapshot)
 {
     const QSet<QString> blockedBefore = d->blockedPanes();
     const QStringList spacesBefore = d->spaceOrderInTree();
@@ -1954,7 +1954,7 @@ void ConsoleView::setSnapshot(const herdr::Snapshot& snapshot)
     d->moveTo(ws, d->paneAfterSnapshot(ws));
 }
 
-void ConsoleView::setAgentsChanged(const herdr::Snapshot& snapshot, const QSet<QString>& paneIds)
+void ConsoleView::setAgentsChanged(const model::Snapshot& snapshot, const QSet<QString>& paneIds)
 {
     if (Private::structureKeyOf(snapshot) != d->structure) {
         setSnapshot(snapshot);
@@ -1973,10 +1973,10 @@ void ConsoleView::setAgentsChanged(const herdr::Snapshot& snapshot, const QSet<Q
         d->showCurrent();
 }
 
-void ConsoleView::setAgentStatus(const QString& paneId, herdr::AgentStatus status)
+void ConsoleView::setAgentStatus(const QString& paneId, model::AgentStatus status)
 {
     const QSet<QString> blockedBefore = d->blockedPanes();
-    for (herdr::Agent& a : d->snapshot.agents) {
+    for (model::Agent& a : d->snapshot.agents) {
         if (a.paneId == paneId)
             a.status = status;
     }
@@ -2034,7 +2034,7 @@ void ConsoleView::selectAgent(const QString& paneId)
         d->moveTo(d->workspaceId, QString());
         return;
     }
-    if (const herdr::Agent* a = d->agent(paneId))
+    if (const model::Agent* a = d->agent(paneId))
         d->moveTo(a->workspaceId, paneId);
 }
 
