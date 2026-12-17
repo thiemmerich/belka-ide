@@ -185,17 +185,17 @@ QString statusName(herdr::AgentStatus status)
 {
     switch (status) {
     case herdr::AgentStatus::Working:
-        return QCoreApplication::translate("ConsoleView", "working");
+        return QCoreApplication::translate("belka::app::ConsoleView", "working");
     case herdr::AgentStatus::Blocked:
-        return QCoreApplication::translate("ConsoleView", "blocked");
+        return QCoreApplication::translate("belka::app::ConsoleView", "blocked");
     case herdr::AgentStatus::Done:
-        return QCoreApplication::translate("ConsoleView", "done");
+        return QCoreApplication::translate("belka::app::ConsoleView", "done");
     case herdr::AgentStatus::Idle:
-        return QCoreApplication::translate("ConsoleView", "idle");
+        return QCoreApplication::translate("belka::app::ConsoleView", "idle");
     case herdr::AgentStatus::Unknown:
         break;
     }
-    return QCoreApplication::translate("ConsoleView", "unknown");
+    return QCoreApplication::translate("belka::app::ConsoleView", "unknown");
 }
 
 QString statusGlyph(herdr::AgentStatus status)
@@ -265,15 +265,15 @@ QIcon statusDot(herdr::AgentStatus status)
 QString changesText(int changes)
 {
     if (changes == 0)
-        return QCoreApplication::translate("ConsoleView", "0 changes");
-    return QCoreApplication::translate("ConsoleView", "%n change(s)", nullptr, changes);
+        return QCoreApplication::translate("belka::app::ConsoleView", "0 changes");
+    return QCoreApplication::translate("belka::app::ConsoleView", "%n change(s)", nullptr, changes);
 }
 
 QString filesText(int files)
 {
     if (files == 0)
-        return QCoreApplication::translate("ConsoleView", "0 changed files");
-    return QCoreApplication::translate("ConsoleView", "%n changed file(s)", nullptr, files);
+        return QCoreApplication::translate("belka::app::ConsoleView", "0 changed files");
+    return QCoreApplication::translate("belka::app::ConsoleView", "%n changed file(s)", nullptr, files);
 }
 
 QString elided(const QFontMetrics& metrics, const QString& text, int width)
@@ -326,7 +326,7 @@ QToolButton* newSpaceButton()
     auto* button = new QToolButton;
     button->setObjectName(QStringLiteral("newSpaceButton"));
     button->setText(QStringLiteral("+"));
-    button->setToolTip(QCoreApplication::translate("ConsoleView", "New space"));
+    button->setToolTip(QCoreApplication::translate("belka::app::ConsoleView", "New space"));
     button->setFont(theme::monoFont(14));
     button->setFixedSize(24, 24);
     button->setCursor(Qt::PointingHandCursor);
@@ -528,7 +528,7 @@ private:
         painter->drawText(frame, Qt::AlignCenter, QStringLiteral("+"));
         const int left = frame.right() + 1 + kTextGap;
         painter->drawText(QRect(left, rect.top(), rect.right() - kRowPadding - left, rect.height()),
-                          Qt::AlignLeft | Qt::AlignVCenter, QCoreApplication::translate("ConsoleView", "Create agent"));
+                          Qt::AlignLeft | Qt::AlignVCenter, QCoreApplication::translate("belka::app::ConsoleView", "Create agent"));
     }
 
     static void paintSpace(QPainter* painter, const QRect& rect, const QStyleOptionViewItem& option,
@@ -1030,7 +1030,7 @@ struct ConsoleView::Private {
     void addCreateRow(QTreeWidgetItem* space, const QString& ws)
     {
         auto* item = new QTreeWidgetItem(space);
-        item->setText(0, QCoreApplication::translate("ConsoleView", "Create agent"));
+        item->setText(0, QCoreApplication::translate("belka::app::ConsoleView", "Create agent"));
         item->setData(0, kIdRole, ws);
         item->setData(0, kKindRole, static_cast<int>(RowKind::Create));
     }
@@ -1097,11 +1097,11 @@ struct ConsoleView::Private {
         const bool dead = !a->alive;
         QString state;
         if (dead)
-            state = QCoreApplication::translate("ConsoleView", "stopped");
+            state = QCoreApplication::translate("belka::app::ConsoleView", "stopped");
         else if (waiting)
             state = statusName(a->status);
         item->setText(0, a->title);
-        item->setData(0, kLeadRole, a->manager ? QCoreApplication::translate("ConsoleView", "%1 · manager").arg(a->title) : a->title);
+        item->setData(0, kLeadRole, a->manager ? QCoreApplication::translate("belka::app::ConsoleView", "%1 · manager").arg(a->title) : a->title);
         item->setData(0, kRestRole, state);
         item->setData(0, kDeadRole, dead);
         item->setData(0, kPlainRole, plain() && a->agent.isEmpty());
@@ -1223,19 +1223,19 @@ struct ConsoleView::Private {
         auto* menu = new QMenu(tree);
         applyMenuStyle(menu);
         menu->setAttribute(Qt::WA_DeleteOnClose);
-        QAction* rename = menu->addAction(space ? QCoreApplication::translate("ConsoleView", "Rename space") : QCoreApplication::translate("ConsoleView", "Rename agent"));
+        QAction* rename = menu->addAction(space ? QCoreApplication::translate("belka::app::ConsoleView", "Rename space") : QCoreApplication::translate("belka::app::ConsoleView", "Rename agent"));
         QObject::connect(rename, &QAction::triggered, tree, [this, space, id] { requestRename(space, id); });
         if (space && agentBackend && agentBackend->supportsSpaceConfig()) {
-            QAction* configure = menu->addAction(QCoreApplication::translate("ConsoleView", "Configure space…"));
+            QAction* configure = menu->addAction(QCoreApplication::translate("belka::app::ConsoleView", "Configure space…"));
             QObject::connect(configure, &QAction::triggered, tree, [this, id] { emit q->configureSpaceRequested(id); });
         }
         if (space && agentBackend && agentBackend->supportsSpaceClose()) {
-            QAction* close = menu->addAction(QCoreApplication::translate("ConsoleView", "Close space…"));
+            QAction* close = menu->addAction(QCoreApplication::translate("belka::app::ConsoleView", "Close space…"));
             QObject::connect(close, &QAction::triggered, tree, [this, id] { emit q->closeSpaceRequested(id); });
         }
         if (!space && agentBackend && agentBackend->supportsNotes()) {
             const herdr::Agent* row = agent(id);
-            QAction* permission = menu->addAction(QCoreApplication::translate("ConsoleView", "Can write to the General board"));
+            QAction* permission = menu->addAction(QCoreApplication::translate("belka::app::ConsoleView", "Can write to the General board"));
             permission->setCheckable(true);
             permission->setChecked(row && row->canWriteGeneral);
             QObject::connect(permission, &QAction::triggered, tree,
@@ -1244,22 +1244,22 @@ struct ConsoleView::Private {
         if (!space && agentBackend && agentBackend->supportsAgentManager()) {
             const herdr::Agent* row = agent(id);
             const bool manager = row && row->manager;
-            QAction* managerAction = menu->addAction(manager ? QCoreApplication::translate("ConsoleView", "Unmark manager")
-                                                             : QCoreApplication::translate("ConsoleView", "Mark as space manager"));
+            QAction* managerAction = menu->addAction(manager ? QCoreApplication::translate("belka::app::ConsoleView", "Unmark manager")
+                                                             : QCoreApplication::translate("belka::app::ConsoleView", "Mark as space manager"));
             QObject::connect(managerAction, &QAction::triggered, tree,
                              [this, id, manager] { setManager(id, !manager); });
         }
         if (!space && agentBackend && agentBackend->supportsAgentManager()) {
             const herdr::Agent* row = agent(id);
             if (row && !row->agentCommand.isEmpty()) {
-                QAction* saved = menu->addAction(QCoreApplication::translate("ConsoleView", "Agent command: %1").arg(row->agentCommand));
+                QAction* saved = menu->addAction(QCoreApplication::translate("belka::app::ConsoleView", "Agent command: %1").arg(row->agentCommand));
                 saved->setEnabled(false);
-                QAction* forget = menu->addAction(QCoreApplication::translate("ConsoleView", "Forget agent command"));
+                QAction* forget = menu->addAction(QCoreApplication::translate("belka::app::ConsoleView", "Forget agent command"));
                 QObject::connect(forget, &QAction::triggered, tree, [this, id] { forgetAgentCommand(id); });
             }
         }
         if (!space && plain()) {
-            QAction* close = menu->addAction(QCoreApplication::translate("ConsoleView", "Close terminal"));
+            QAction* close = menu->addAction(QCoreApplication::translate("belka::app::ConsoleView", "Close terminal"));
             QObject::connect(close, &QAction::triggered, tree, [this, id] { closeTerminal(id); });
         }
         menu->popup(tree->viewport()->mapToGlobal(pos));
@@ -1272,7 +1272,7 @@ struct ConsoleView::Private {
         const QPointer<ConsoleView> owner(q);
         agentBackend->forgetAgentCommand(pane, [owner](bool ok, const QString&, const QString& error) {
             if (!ok && owner)
-                showNotice(owner, QCoreApplication::translate("ConsoleView", "Agent command"), error, DialogTone::Warning);
+                showNotice(owner, QCoreApplication::translate("belka::app::ConsoleView", "Agent command"), error, DialogTone::Warning);
         });
     }
 
@@ -1283,7 +1283,7 @@ struct ConsoleView::Private {
         const QPointer<ConsoleView> owner(q);
         agentBackend->setTerminalManager(pane, manager, [owner](bool ok, const QString&, const QString& error) {
             if (!ok && owner)
-                showNotice(owner, QCoreApplication::translate("ConsoleView", "Space manager"), error, DialogTone::Warning);
+                showNotice(owner, QCoreApplication::translate("belka::app::ConsoleView", "Space manager"), error, DialogTone::Warning);
         });
     }
 
@@ -1294,7 +1294,7 @@ struct ConsoleView::Private {
         const QPointer<ConsoleView> owner(q);
         agentBackend->setTerminalPermissions(pane, canWrite, [owner](bool ok, const QString&, const QString& error) {
             if (!ok && owner)
-                showNotice(owner, QCoreApplication::translate("ConsoleView", "General board"), error, DialogTone::Warning);
+                showNotice(owner, QCoreApplication::translate("belka::app::ConsoleView", "General board"), error, DialogTone::Warning);
         });
     }
 
@@ -1318,14 +1318,14 @@ struct ConsoleView::Private {
             const bool shell = plain() && a.agent.isEmpty();
             const int look = shell ? 1000 + !a.alive : static_cast<int>(a.status);
             entries.append({a.paneId, shell ? terminalIcon(!a.alive) : statusDot(a.status), look,
-                            a.alive ? a.title : QCoreApplication::translate("ConsoleView", "%1 · stopped").arg(a.title), !a.alive, true, {}});
+                            a.alive ? a.title : QCoreApplication::translate("belka::app::ConsoleView", "%1 · stopped").arg(a.title), !a.alive, true, {}});
         }
         const bool shellEntry = !plain() && !workspaceId.isEmpty();
         if (shellEntry)
-            entries.append({QString(), {}, kNoIcon, QCoreApplication::translate("ConsoleView", "Local shell"), false, true, {}});
+            entries.append({QString(), {}, kNoIcon, QCoreApplication::translate("belka::app::ConsoleView", "Local shell"), false, true, {}});
         if (!paneId.isEmpty() || shellEntry)
-            entries.append({QStringLiteral("+"), {}, kPlusLook, QCoreApplication::translate("ConsoleView", "+ Terminal"), false,
-                            !workspaceId.isEmpty(), QCoreApplication::translate("ConsoleView", "New terminal in this space")});
+            entries.append({QStringLiteral("+"), {}, kPlusLook, QCoreApplication::translate("belka::app::ConsoleView", "+ Terminal"), false,
+                            !workspaceId.isEmpty(), QCoreApplication::translate("belka::app::ConsoleView", "New terminal in this space")});
         return entries;
     }
 
@@ -1424,7 +1424,7 @@ struct ConsoleView::Private {
         mcpBar->setVisible(showMcp);
         const bool install = mcp::installNeeded();
         mcpText->setText(install ? mcp::installNoticeText() + QLatin1Char(' ') + mcp::installCommandText()
-                                 : QCoreApplication::translate("ConsoleView", "Set up MCP through the agent: not connected to Belka yet."));
+                                 : QCoreApplication::translate("belka::app::ConsoleView", "Set up MCP through the agent: not connected to Belka yet."));
         mcpSend->setVisible(!install);
         mcpSend->setEnabled(current && current->status != herdr::AgentStatus::Blocked);
 
@@ -1438,10 +1438,10 @@ struct ConsoleView::Private {
         reviewLabel->setVisible(changes > 0);
         reviewButton->setVisible(changes > 0);
         if (changes > 0)
-            reviewLabel->setText(QCoreApplication::translate("ConsoleView", "%1 in %2").arg(filesText(changes), worktreePaths.value(paneId)));
+            reviewLabel->setText(QCoreApplication::translate("belka::app::ConsoleView", "%1 in %2").arg(filesText(changes), worktreePaths.value(paneId)));
         activityButton->setVisible(activitySupported);
-        activityButton->setText(activities > 0 ? QCoreApplication::translate("ConsoleView", "View activities (%1)").arg(activities)
-                                               : QCoreApplication::translate("ConsoleView", "View activities"));
+        activityButton->setText(activities > 0 ? QCoreApplication::translate("belka::app::ConsoleView", "View activities (%1)").arg(activities)
+                                               : QCoreApplication::translate("belka::app::ConsoleView", "View activities"));
     }
 
     QWidget* agentView(const QString& pane)
@@ -1454,7 +1454,7 @@ struct ConsoleView::Private {
         const QStringList command = attachCommand ? attachCommand(pane) : QStringList();
         QWidget* view = attachEnabled && !command.isEmpty()
             ? makeTerminal(command.first(), command.mid(1), QString())
-            : makePlaceholder(QCoreApplication::translate("ConsoleView", "attach off: %1").arg(pane));
+            : makePlaceholder(QCoreApplication::translate("belka::app::ConsoleView", "attach off: %1").arg(pane));
         agentViews.insert(pane, view);
         views->addWidget(view);
         return view;
@@ -1471,7 +1471,7 @@ struct ConsoleView::Private {
 
         QWidget* view = attachEnabled
             ? makeTerminal(qEnvironmentVariable("SHELL", QStringLiteral("/bin/bash")), {}, firstCwdOf(ws))
-            : makePlaceholder(QCoreApplication::translate("ConsoleView", "shell off: %1").arg(ws));
+            : makePlaceholder(QCoreApplication::translate("belka::app::ConsoleView", "shell off: %1").arg(ws));
         shellViews.insert(ws, view);
         views->addWidget(view);
         return view;
@@ -1485,13 +1485,13 @@ struct ConsoleView::Private {
         auto* layout = new QVBoxLayout(noSpaces);
         layout->setContentsMargins(24, 24, 24, 24);
         layout->setSpacing(10);
-        auto* title = new QLabel(QCoreApplication::translate("ConsoleView", "No space yet"));
+        auto* title = new QLabel(QCoreApplication::translate("belka::app::ConsoleView", "No space yet"));
         title->setObjectName(QStringLiteral("emptyTitle"));
         title->setAlignment(Qt::AlignCenter);
-        auto* hint = new QLabel(QCoreApplication::translate("ConsoleView", "A space groups the terminals of a project."));
+        auto* hint = new QLabel(QCoreApplication::translate("belka::app::ConsoleView", "A space groups the terminals of a project."));
         hint->setObjectName(QStringLiteral("emptyText"));
         hint->setAlignment(Qt::AlignCenter);
-        auto* create = new QPushButton(QCoreApplication::translate("ConsoleView", "Create space"));
+        auto* create = new QPushButton(QCoreApplication::translate("belka::app::ConsoleView", "Create space"));
         create->setObjectName(QStringLiteral("createSpaceButton"));
         create->setCursor(Qt::PointingHandCursor);
         layout->addStretch(1);
@@ -1512,10 +1512,10 @@ struct ConsoleView::Private {
         auto* layout = new QVBoxLayout(noTerminals);
         layout->setContentsMargins(24, 24, 24, 24);
         layout->setSpacing(10);
-        auto* title = new QLabel(QCoreApplication::translate("ConsoleView", "No terminal in this space"));
+        auto* title = new QLabel(QCoreApplication::translate("belka::app::ConsoleView", "No terminal in this space"));
         title->setObjectName(QStringLiteral("emptyTitle"));
         title->setAlignment(Qt::AlignCenter);
-        auto* add = new QPushButton(QCoreApplication::translate("ConsoleView", "New terminal"));
+        auto* add = new QPushButton(QCoreApplication::translate("belka::app::ConsoleView", "New terminal"));
         add->setObjectName(QStringLiteral("newTerminalButton"));
         add->setCursor(Qt::PointingHandCursor);
         layout->addStretch(1);
@@ -1535,17 +1535,17 @@ struct ConsoleView::Private {
         auto* layout = new QVBoxLayout(view);
         layout->setContentsMargins(24, 24, 24, 24);
         layout->setSpacing(10);
-        auto* title = new QLabel(QCoreApplication::translate("ConsoleView", "This terminal stopped."));
+        auto* title = new QLabel(QCoreApplication::translate("belka::app::ConsoleView", "This terminal stopped."));
         title->setObjectName(QStringLiteral("emptyTitle"));
         title->setAlignment(Qt::AlignCenter);
         auto* message = new QLabel;
         message->setObjectName(QStringLiteral("emptyText"));
         message->setAlignment(Qt::AlignCenter);
         message->setWordWrap(true);
-        auto* reopen = new QPushButton(QCoreApplication::translate("ConsoleView", "Reopen"));
+        auto* reopen = new QPushButton(QCoreApplication::translate("belka::app::ConsoleView", "Reopen"));
         reopen->setObjectName(QStringLiteral("reopenButton"));
         reopen->setCursor(Qt::PointingHandCursor);
-        auto* resume = new QPushButton(QCoreApplication::translate("ConsoleView", "Resume Claude session"));
+        auto* resume = new QPushButton(QCoreApplication::translate("belka::app::ConsoleView", "Resume Claude session"));
         resume->setObjectName(QStringLiteral("deadResume"));
         resume->setCursor(Qt::PointingHandCursor);
         layout->addStretch(1);
@@ -1581,16 +1581,16 @@ struct ConsoleView::Private {
         if (!agentBackend)
             return;
         ConfirmRequest request;
-        request.title = QCoreApplication::translate("ConsoleView", "Close terminal");
-        request.text = QCoreApplication::translate("ConsoleView", "The process will be stopped.");
-        request.confirmText = QCoreApplication::translate("ConsoleView", "Close terminal");
+        request.title = QCoreApplication::translate("belka::app::ConsoleView", "Close terminal");
+        request.text = QCoreApplication::translate("belka::app::ConsoleView", "The process will be stopped.");
+        request.confirmText = QCoreApplication::translate("belka::app::ConsoleView", "Close terminal");
         request.tone = DialogTone::Danger;
         if (!askConfirmation(q, request))
             return;
         const QPointer<ConsoleView> owner(q);
         agentBackend->closeTerminal(pane, [owner](bool ok, const QString&, const QString& error) {
             if (!ok && owner)
-                showNotice(owner, QCoreApplication::translate("ConsoleView", "Close terminal"), error, DialogTone::Warning);
+                showNotice(owner, QCoreApplication::translate("belka::app::ConsoleView", "Close terminal"), error, DialogTone::Warning);
         });
     }
 

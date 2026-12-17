@@ -47,11 +47,11 @@ icons::Icon iconFor(ToolRail::Tool tool)
 QString labelFor(ToolRail::Tool tool)
 {
     switch (tool) {
-    case ToolRail::Tool::Console: return QCoreApplication::translate("ToolRail", "Spaces and terminals");
-    case ToolRail::Tool::Git: return QCoreApplication::translate("ToolRail", "Git");
-    case ToolRail::Tool::Activity: return QCoreApplication::translate("ToolRail", "Activity");
-    case ToolRail::Tool::Board: return QCoreApplication::translate("ToolRail", "Board");
-    case ToolRail::Tool::Settings: return QCoreApplication::translate("ToolRail", "Settings");
+    case ToolRail::Tool::Console: return QCoreApplication::translate("belka::app::ToolRail", "Spaces and terminals");
+    case ToolRail::Tool::Git: return QCoreApplication::translate("belka::app::ToolRail", "Git");
+    case ToolRail::Tool::Activity: return QCoreApplication::translate("belka::app::ToolRail", "Activity");
+    case ToolRail::Tool::Board: return QCoreApplication::translate("belka::app::ToolRail", "Board");
+    case ToolRail::Tool::Settings: return QCoreApplication::translate("belka::app::ToolRail", "Settings");
     }
     return {};
 }
