@@ -44,30 +44,30 @@ QString instructionsText()
     return QStringLiteral(
         "## Belka IDE\n"
         "\n"
-        "- Ao criar ou entrar numa worktree para trabalhar, chame `set_worktree` com o caminho dela. "
-        "Ao terminar ou abandonar, chame `clear_worktree`. É assim que a Belka sabe o que revisar.\n"
-        "- Mantenha a sua lista de atividades em dia, com uma atividade por tarefa: `add_activity`, "
-        "`start_activity` ao começar e `done_activity` ao terminar.\n"
-        "- Anote pendências, ideias e decisões no quadro com `add_note`, em vez de deixá-las só no chat.\n"
-        "- A ordem de implantação é a fila do quadro (post-its com `fila: N`), definida pela pessoa. "
-        "O próximo trabalho é o `fila: 1`. Só a pessoa mexe na fila.\n"
-        "- Ao começar um post-it, assuma-o com `assign_to_me`; ao entregar, marque-o como feito com `done_note`.");
+        "- When you create or enter a worktree to work in, call `set_worktree` with its path. "
+        "When you finish or abandon it, call `clear_worktree`. This is how Belka knows what to review.\n"
+        "- Keep your activity list up to date, one activity per task: `add_activity`, `start_activity` when you "
+        "start and `done_activity` when you finish.\n"
+        "- Write pending items, ideas and decisions on the board with `add_note`, instead of leaving them only in the chat.\n"
+        "- The implementation order is the board queue (notes with `queue: N`), set by the person. "
+        "The next job is `queue: 1`. Only the person changes the queue.\n"
+        "- When you start a note, assume it with `assign_to_me`; when you deliver, mark it done with `done_note`.");
 }
 
 QString promptText()
 {
     return QStringLiteral(
-        "Informe à Belka a worktree em que você está trabalhando: chame set_worktree com o caminho dela. "
-        "Faça isso sempre que criar ou entrar numa worktree, e clear_worktree ao terminar.");
+        "Tell Belka the worktree you are working in: call set_worktree with its path. "
+        "Do this whenever you create or enter a worktree, and call clear_worktree when you finish.");
 }
 
 QString activityPromptText()
 {
     return QStringLiteral(
-        "A Belka mostra o que cada agente está fazendo, na tela Atividade. "
-        "Mantenha a sua lista de atividades em dia pelo MCP da Belka, com uma atividade por tarefa: "
-        "add_activity ao planejar, start_activity ao começar e done_activity ao terminar. "
-        "Comece agora registrando o que você está fazendo.");
+        "Belka shows what each agent is doing, on the Activity screen. "
+        "Keep your activity list up to date through the Belka MCP, one activity per task: "
+        "add_activity when you plan, start_activity when you start and done_activity when you finish. "
+        "Start now by recording what you are doing.");
 }
 
 QString blockText()
