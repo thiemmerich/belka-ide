@@ -340,6 +340,7 @@ private slots:
     void agentStopAndClearRespectWorkingAndBlocked();
     void agentStartTypesCommandOnLiveTerminal();
     void agentStartResumesStoppedTerminalAfterRestart();
+    void agentStartWithCommandDoesNotResume();
     void agentRefusesWhenOtherProgramIsInFront();
     void agentStartOnShellSavesKnownCommand();
     void agentStartRefusesUnsafeOrUnknownCommand();
@@ -605,6 +606,10 @@ void TstServer::promptSendsEnterAsSeparateWrite()
                            {{QStringLiteral("terminalId"), terminalId},
                             {QStringLiteral("text"), QStringLiteral("oi")}})
                 .contains(QStringLiteral("result")));
+    QVERIFY(client.request(QStringLiteral("agent.prompt"),
+                           {{QStringLiteral("terminalId"), terminalId},
+                            {QStringLiteral("text"), QStringLiteral("ok")}})
+                .contains(QStringLiteral("result")));
 
     const auto chunks = [&] {
         QStringList parts;
@@ -612,11 +617,12 @@ void TstServer::promptSendsEnterAsSeparateWrite()
             parts.append(part.trimmed());
         return parts;
     };
-    QVERIFY(waitUntil([&] { return chunks().contains(QStringLiteral("0d")); }));
+    QVERIFY(waitUntil([&] { return chunks().count(QStringLiteral("0d")) == 2; }));
     const QStringList reads = chunks();
     QVERIFY(reads.contains(QStringLiteral("6f 69")));
     for (const QString& read : reads)
         QVERIFY(!(read.contains(QStringLiteral("0d")) && read.contains(QStringLiteral("6f"))));
+    QCOMPARE(reads.join(QLatin1Char(' ')).simplified(), QStringLiteral("6f 69 0d 6f 6b 0d"));
 }
 
 void TstServer::promptIsRefusedWhenAgentBlocked()
@@ -2127,7 +2133,8 @@ void TstServer::agentStartRefusesUnsafeOrUnknownCommand()
     const QString spaceId = createSpace(control, harness);
     const QString terminalId = createTerminal(control, spaceId, {});
 
-    const QStringList refused {QStringLiteral("rm -rf x"), QStringLiteral("claude; ls"), QStringLiteral("   ")};
+    const QStringList refused {QStringLiteral("rm -rf x"), QStringLiteral("claude; ls"), QStringLiteral("   "),
+                               QStringLiteral("claude --append-system-prompt \"be brief\"")};
     for (const QString& command : refused) {
         const QJsonObject response = control.request(QStringLiteral("agent.start"),
                                                      {{QStringLiteral("terminalId"), terminalId},
@@ -2152,6 +2159,45 @@ void TstServer::agentForgetsSavedCommandAndBecomesShell()
     const QJsonObject started = control.request(QStringLiteral("agent.start"), {{QStringLiteral("terminalId"), terminalId}});
     QCOMPARE(started.value(QStringLiteral("error")).toObject().value(QStringLiteral("message")).toString(),
              QStringLiteral("o terminal não tem comando de agente"));
+}
+
+void TstServer::agentStartWithCommandDoesNotResume()
+{
+#if !defined(Q_OS_LINUX)
+    QSKIP("process name lookup through /proc is Linux only");
+#endif
+    Harness harness;
+    const QString fakeAgent = harness.workDir + QStringLiteral("/claude");
+    {
+        QFile script(fakeAgent);
+        QVERIFY(script.open(QIODevice::WriteOnly));
+        script.write("#!/bin/sh\necho \"args: $*\"\nsleep 30\n");
+    }
+    QVERIFY(QFile::setPermissions(fakeAgent, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+    const ScopedEnvironment path(QByteArrayLiteral("PATH"), harness.workDir + QLatin1Char(':') + qEnvironmentVariable("PATH"));
+    QString terminalId;
+    {
+        TestClient control(harness.socketPath);
+        const QString spaceId = createSpace(control, harness);
+        terminalId = createTerminal(control, spaceId,
+                                    {QStringLiteral("/bin/sh"), QStringLiteral("-c"), QStringLiteral("sleep 5")});
+        QVERIFY(control.request(QStringLiteral("agent.report"),
+                                {{QStringLiteral("terminalId"), terminalId},
+                                 {QStringLiteral("status"), QStringLiteral("idle")},
+                                 {QStringLiteral("agentSession"), QStringLiteral("sessao-208")}})
+                    .contains(QStringLiteral("result")));
+    }
+    harness.stop();
+    harness.start();
+    QVERIFY(harness.started);
+
+    TestClient control(harness.socketPath);
+    const QJsonObject started = resultOf(control.request(QStringLiteral("agent.start"),
+                                                         {{QStringLiteral("terminalId"), terminalId},
+                                                          {QStringLiteral("command"), QStringLiteral("claude --model haiku")}}));
+    QVERIFY(started.value(QStringLiteral("alive")).toBool());
+    QVERIFY(waitUntil([&] { return readText(control, terminalId).contains(QStringLiteral("args: --model haiku")); }));
+    QVERIFY(!readText(control, terminalId).contains(QStringLiteral("--resume")));
 }
 
 void TstServer::agentStartResumesStoppedTerminalAfterRestart()

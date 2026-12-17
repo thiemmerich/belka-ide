@@ -6,7 +6,9 @@
 #include <QByteArray>
 #include <QHash>
 #include <QJsonObject>
+#include <QList>
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QStringList>
 
@@ -145,6 +147,8 @@ private:
         QStringList command;
         TerminalSession* session = nullptr;
         QByteArray token;
+        QList<QByteArray> queuedPrompts;
+        bool submitPending = false;
     };
 
     struct PendingUndo {
@@ -182,6 +186,8 @@ private:
     void onForegroundCwdChanged(const QString& terminalId, TerminalSession* session, const QString& cwd);
     void onExited(const QString& terminalId, TerminalSession* session, int exitCode);
     void publishMeta(const QString& terminalId);
+    void writePrompt(const QString& terminalId, const QByteArray& text);
+    bool promptSessionIsCurrent(const QString& terminalId, const QPointer<TerminalSession>& session);
     void emitMeta(const QString& terminalId);
     void log(const QString& message) const;
 

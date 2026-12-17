@@ -7,6 +7,7 @@
 
 #include <QDateTime>
 #include <QFileInfo>
+#include <QPointer>
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QTimer>
@@ -78,7 +79,7 @@ QString agentCommandError(const QStringList& command)
     if (agentForProcess(command.first()).isEmpty()) {
         return QStringLiteral("o comando precisa começar por um agente conhecido, como claude ou codex");
     }
-    static const QString metacharacters = QStringLiteral(";&|`<>\r\n");
+    static const QString metacharacters = QStringLiteral(";&|`<>\r\n\"'\\");
     for (const QString& argument : command) {
         const bool unsafe = argument.contains(QStringLiteral("$(")) ||
                             std::any_of(argument.cbegin(), argument.cend(),
@@ -213,7 +214,7 @@ ServerState::ServerState(const QString& dataDir, const QString& socketPath, QObj
     for (const StoredTerminal& stored : m_store->loadTerminals()) {
         protocol::Terminal terminal = stored.terminal;
         terminal.agentCommand = isPlainShell(stored.command) ? QString() : stored.command.join(QLatin1Char(' '));
-        m_terminals.insert(terminal.id, Entry {terminal, stored.command, nullptr, {}});
+        m_terminals.insert(terminal.id, Entry {terminal, stored.command, nullptr, {}, {}, false});
     }
     m_ready = true;
     log(QStringLiteral("estado carregado: %1 spaces, %2 terminais").arg(m_spaces.size()).arg(m_terminals.size()));
@@ -534,8 +535,8 @@ Result<QString> ServerState::readTerminal(const QString& terminalId, int lines) 
 Result<Empty> ServerState::prompt(const QString& terminalId, const QString& text)
 {
     using R = Result<Empty>;
-    const auto it = m_terminals.constFind(terminalId);
-    if (it == m_terminals.constEnd()) {
+    const auto it = m_terminals.find(terminalId);
+    if (it == m_terminals.end()) {
         return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
     }
     if (it->terminal.agent.isEmpty()) {
@@ -547,13 +548,52 @@ Result<Empty> ServerState::prompt(const QString& terminalId, const QString& text
     if (!it->session) {
         return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal não está ativo"));
     }
-    it->session->write(text.toUtf8());
-    QTimer::singleShot(kSubmitDelayMs, this, [this, terminalId] {
-        const auto submitted = m_terminals.constFind(terminalId);
-        if (submitted != m_terminals.constEnd() && submitted->session)
-            submitted->session->write(QByteArrayLiteral("\r"));
-    });
+    if (it->submitPending) {
+        it->queuedPrompts.append(text.toUtf8());
+    } else {
+        writePrompt(terminalId, text.toUtf8());
+    }
     return R::success(Empty {});
+}
+
+void ServerState::writePrompt(const QString& terminalId, const QByteArray& text)
+{
+    Entry& entry = m_terminals[terminalId];
+    entry.session->write(text);
+    entry.submitPending = true;
+    const QPointer<TerminalSession> session = entry.session;
+    QTimer::singleShot(kSubmitDelayMs, this, [this, terminalId, session] {
+        if (!promptSessionIsCurrent(terminalId, session)) {
+            return;
+        }
+        session->write(QByteArrayLiteral("\r"));
+        QTimer::singleShot(kSubmitDelayMs, this, [this, terminalId, session] {
+            if (!promptSessionIsCurrent(terminalId, session)) {
+                return;
+            }
+            Entry& submitted = m_terminals[terminalId];
+            submitted.submitPending = false;
+            if (submitted.terminal.status == protocol::Status::Blocked) {
+                submitted.queuedPrompts.clear();
+            } else if (!submitted.queuedPrompts.isEmpty()) {
+                writePrompt(terminalId, submitted.queuedPrompts.takeFirst());
+            }
+        });
+    });
+}
+
+bool ServerState::promptSessionIsCurrent(const QString& terminalId, const QPointer<TerminalSession>& session)
+{
+    const auto it = m_terminals.find(terminalId);
+    if (it == m_terminals.end()) {
+        return false;
+    }
+    if (session && it->session == session.data()) {
+        return true;
+    }
+    it->submitPending = false;
+    it->queuedPrompts.clear();
+    return false;
 }
 
 Result<Empty> ServerState::report(const QString& terminalId, const QString& status, const QString& agentSession)
@@ -1179,7 +1219,7 @@ Result<protocol::Terminal> ServerState::startAgent(const QString& terminalId,
     if (agentCommand && !useAgentCommand(*it, *agentCommand)) {
         return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
     }
-    const bool resume = !it->terminal.agentSession.isEmpty();
+    const bool resume = !agentCommand && !it->terminal.agentSession.isEmpty();
     return restartTerminal(terminalId, resume, it->terminal.cols, it->terminal.rows);
 }
 
