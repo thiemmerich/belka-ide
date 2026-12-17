@@ -1190,6 +1190,18 @@ void TerminalWidget::resizeEvent(QResizeEvent* event)
     }
 }
 
+void TerminalWidget::focusInEvent(QFocusEvent* event)
+{
+    QWidget::focusInEvent(event);
+    vterm_state_focus_in(vterm_obtain_state(d->vt));
+}
+
+void TerminalWidget::focusOutEvent(QFocusEvent* event)
+{
+    QWidget::focusOutEvent(event);
+    vterm_state_focus_out(vterm_obtain_state(d->vt));
+}
+
 void TerminalWidget::changeEvent(QEvent* event)
 {
     if (event->type() == QEvent::FontChange) {
