@@ -48,4 +48,10 @@ if [[ ${#missing[@]} -gt 0 ]]; then
 fi
 
 cmake -S "$root" -B "$root/build" -G Ninja -DCMAKE_BUILD_TYPE="$build_type"
-cmake --build "$root/build"
+if [[ -z "${CI:-}" ]]; then
+    cores=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
+    export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-$(( cores > 3 ? cores / 2 : 1 ))}"
+    nice -n 10 cmake --build "$root/build"
+else
+    cmake --build "$root/build"
+fi
