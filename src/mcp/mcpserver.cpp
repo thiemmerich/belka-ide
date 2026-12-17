@@ -276,7 +276,7 @@ QJsonObject McpServer::initialize(const QJsonValue& id, const QJsonObject& param
             "Manager: only the manager marked in the space uses open_agent, start_agent, stop_agent and clear_agent, "
             "and only when the person asks. Stop only an idle agent; clear only after checking the delivery. Without "
             "a marked manager, ask the person. start_agent accepts command, a known agent command, to start an agent "
-            "in a shell terminal; the command is saved in it. "
+            "in a shell terminal; the command is saved in it. Flags that skip the agent's permissions are refused. "
             "Workers without memory: the brief and the delivery live in a file; the delivery ends with the line FIM; "
             "one task per worker at a time. An idle state does not prove delivery: check the git log and the diff. "
             "Send /clear to a worker only after checking its delivery, with it idle and no shell running.")},

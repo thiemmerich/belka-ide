@@ -49,6 +49,11 @@ QString errorCodeOf(const QJsonObject& response)
     return response.value(QStringLiteral("error")).toObject().value(QStringLiteral("code")).toString();
 }
 
+QString errorKeyOf(const QJsonObject& response)
+{
+    return response.value(QStringLiteral("error")).toObject().value(QStringLiteral("key")).toString();
+}
+
 class TestClient {
 public:
     explicit TestClient(const QString& socketPath)
@@ -344,6 +349,7 @@ private slots:
     void agentRefusesWhenOtherProgramIsInFront();
     void agentStartOnShellSavesKnownCommand();
     void agentStartRefusesUnsafeOrUnknownCommand();
+    void agentCommandBypassFlagsDependOnClient();
     void agentForgetsSavedCommandAndBecomesShell();
     void stateSurvivesRestartWithTerminalsDead();
     void identifyRequiresValidToken();
@@ -2143,6 +2149,68 @@ void TstServer::agentStartRefusesUnsafeOrUnknownCommand()
     }
     const QJsonObject plain = control.request(QStringLiteral("agent.start"), {{QStringLiteral("terminalId"), terminalId}});
     QCOMPARE(errorCodeOf(plain), QStringLiteral("bad_request"));
+}
+
+void TstServer::agentCommandBypassFlagsDependOnClient()
+{
+    Harness harness;
+    TestClient control(harness.socketPath);
+    const QString spaceId = createSpace(control, harness);
+    const Spawned manager = spawnAgentTerminal(control, harness, spaceId, QStringLiteral("byp"));
+    const QString plainId = createTerminal(control, spaceId, {});
+    QVERIFY(waitUntil([&] { return !readText(control, plainId).isEmpty(); }));
+    QVERIFY(control.request(QStringLiteral("terminal.setManager"),
+                            {{QStringLiteral("terminalId"), manager.terminalId},
+                             {QStringLiteral("manager"), true}})
+                .contains(QStringLiteral("result")));
+
+    const QString bypassKey = QStringLiteral("command_bypass_flag");
+    TestClient asManager(harness.socketPath);
+    QVERIFY(identify(asManager, manager.token).contains(QStringLiteral("result")));
+    const QStringList refused {QStringLiteral("claude --dangerously-skip-permissions"),
+                               QStringLiteral("claude --permission-mode bypassPermissions"),
+                               QStringLiteral("claude --permission-mode=bypassPermissions")};
+    for (const QString& command : refused) {
+        const QJsonObject started = asManager.request(QStringLiteral("agent.start"),
+                                                      {{QStringLiteral("terminalId"), plainId},
+                                                       {QStringLiteral("command"), command}});
+        QCOMPARE(errorCodeOf(started), QStringLiteral("forbidden"));
+        QCOMPARE(errorKeyOf(started), bypassKey);
+    }
+    const QJsonObject created = asManager.request(QStringLiteral("terminal.create"),
+                                                  {{QStringLiteral("spaceId"), spaceId},
+                                                   {QStringLiteral("name"), QStringLiteral("byp-novo")},
+                                                   {QStringLiteral("command"), QJsonArray {QStringLiteral("claude"),
+                                                                                           QStringLiteral("--dangerously-skip-permissions")}}});
+    QCOMPARE(errorKeyOf(created), bypassKey);
+    QVERIFY(asManager.request(QStringLiteral("agent.start"),
+                              {{QStringLiteral("terminalId"), plainId},
+                               {QStringLiteral("command"), QStringLiteral("claude --model haiku")}})
+                .contains(QStringLiteral("result")));
+
+    const QString windowPlainId = createTerminal(control, spaceId, {});
+    QVERIFY(waitUntil([&] { return !readText(control, windowPlainId).isEmpty(); }));
+    QTest::qWait(200);
+    QVERIFY(control.request(QStringLiteral("agent.start"),
+                            {{QStringLiteral("terminalId"), windowPlainId},
+                             {QStringLiteral("command"), QStringLiteral("claude --dangerously-skip-permissions")}})
+                .contains(QStringLiteral("result")));
+    QVERIFY(control.request(QStringLiteral("terminal.create"),
+                            {{QStringLiteral("spaceId"), spaceId},
+                             {QStringLiteral("name"), QStringLiteral("janela")},
+                             {QStringLiteral("command"), QJsonArray {QStringLiteral("/bin/sh"), QStringLiteral("-c"),
+                                                                     QStringLiteral("sleep 30"),
+                                                                     QStringLiteral("--dangerously-skip-permissions")}}})
+                .contains(QStringLiteral("result")));
+
+    const QString savedId = createTerminal(control, spaceId,
+                                           {QStringLiteral("/bin/sh"), QStringLiteral("-c"), QStringLiteral("exit 0"),
+                                            QStringLiteral("--dangerously-skip-permissions")});
+    QVERIFY(waitUntil([&] { return !readText(control, savedId).isEmpty(); }));
+    QTest::qWait(300);
+    QVERIFY(asManager.request(QStringLiteral("agent.start"),
+                              {{QStringLiteral("terminalId"), savedId}})
+                .contains(QStringLiteral("result")));
 }
 
 void TstServer::agentForgetsSavedCommandAndBecomesShell()

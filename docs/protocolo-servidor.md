@@ -176,6 +176,7 @@ Decidido em 16/12/2026 (brief 181). Um terminal por space pode ser o manager: qu
 - Com o papel, a conexão identificada desse terminal pode, só no próprio space: `terminal.create`, `agent.start`, `agent.stop` e `agent.clear`. Ela não mexe no próprio terminal com `agent.*` (recusa `forbidden`).
 - O que continua só da janela: `terminal.close`, `terminal.restart`, `space.*`, `server.shutdown`, o quadro Geral e o próprio `terminal.setManager`.
 - Desligar (`agent.stop`) só com agente ocioso (`agent_busy` se trabalhando, `agent_blocked` num diálogo). Limpar (`agent.clear`) segue a mesma regra.
+- Flags que desligam os pedidos de permissão do agente (`--dangerously-skip-permissions`, `--permission-mode bypassPermissions`, `--yolo` e as das outras CLIs conhecidas, lista em `bypassFlagIn`) são recusadas com `forbidden`, chave `command_bypass_flag`, em `terminal.create` e `agent.start` vindos de conexão identificada. A janela não é identificada e pode usá-las; um comando salvo no terminal também não é conferido de novo.
 - Nenhum comando é digitado com outro programa em primeiro plano (um editor, um `cat`, um `sh -c` de outra tarefa): o primeiro plano é lido como no detector de agentes (`tcgetpgrp` do pty). `agent.start` exige o próprio shell em primeiro plano; `agent.stop` e `agent.clear` exigem o agente detectado em primeiro plano. A pessoa pede; o manager não desliga nada por conta própria.
 - Nenhum terminal marcado: as quatro rotas dão `forbidden` para todos. Quem precisa da ação pede à pessoa.
 

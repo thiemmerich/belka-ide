@@ -80,6 +80,8 @@ constexpr ErrorText kErrorTexts[] = {
     {"command_not_known_agent",
      QT_TRANSLATE_NOOP("BelkaErrors", "command must start with a known agent, such as claude or codex")},
     {"command_shell_characters", QT_TRANSLATE_NOOP("BelkaErrors", "command contains disallowed shell characters")},
+    {"command_bypass_flag",
+     QT_TRANSLATE_NOOP("BelkaErrors", "command turns off the agent's permission prompts; only the window can start it that way")},
     {"note_title_empty", QT_TRANSLATE_NOOP("BelkaErrors", "post-it title is empty")},
     {"note_color_unknown", QT_TRANSLATE_NOOP("BelkaErrors", "unknown post-it color: %1")},
     {"unknown_method", QT_TRANSLATE_NOOP("BelkaErrors", "unknown method: %1")},
