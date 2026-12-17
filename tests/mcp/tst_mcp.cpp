@@ -711,6 +711,13 @@ private slots:
         QCOMPARE(resultText(result), QStringLiteral("The Belka MCP only works inside a Belka terminal."));
     }
 
+    void missingTokenWarnsInEnglish()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {}, {});
+        QCOMPARE(QString::fromUtf8(run.stderrText).trimmed(),
+                 QStringLiteral("BELKA_TERMINAL_TOKEN missing: the Belka MCP only works inside a Belka terminal."));
+    }
+
     void unknownMethodReturnsMethodNotFound()
     {
         const Run run = runMcp(BELKA_MCP_PATH, {}, {
