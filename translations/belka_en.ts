@@ -48,6 +48,41 @@
     </message>
 </context>
 <context>
+    <name>CLI</name>
+    <message>
+        <source>usage: belka-server attach &lt;terminalId&gt;</source>
+        <translation>usage: belka-server attach &lt;terminalId&gt;</translation>
+    </message>
+    <message>
+        <source>server does not respond</source>
+        <translation>server does not respond</translation>
+    </message>
+    <message>
+        <source>server did not respond</source>
+        <translation>server did not respond</translation>
+    </message>
+    <message>
+        <source>unknown argument: %1</source>
+        <translation>unknown argument: %1</translation>
+    </message>
+    <message>
+        <source>usage: belka-server report --status idle|working|blocked|done [--session ID]</source>
+        <translation>usage: belka-server report --status idle|working|blocked|done [--session ID]</translation>
+    </message>
+    <message>
+        <source>BELKA_TERMINAL_TOKEN missing: not running in a Belka terminal</source>
+        <translation>BELKA_TERMINAL_TOKEN missing: not running in a Belka terminal</translation>
+    </message>
+    <message>
+        <source>could not open the database: %1</source>
+        <translation>could not open the database: %1</translation>
+    </message>
+    <message>
+        <source>usage: belka-server [--version | report --status ... | attach &lt;terminalId&gt;]</source>
+        <translation>usage: belka-server [--version | report --status ... | attach &lt;terminalId&gt;]</translation>
+    </message>
+</context>
+<context>
     <name>CloseSpaceDialog</name>
     <message>
         <source>%1 (blocked)</source>
