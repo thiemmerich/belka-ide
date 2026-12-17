@@ -24,7 +24,7 @@ jobs:
         run: ctest --test-dir build --output-on-failure
 
   build-windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
     continue-on-error: true
     env:
       QT_QPA_PLATFORM: offscreen
