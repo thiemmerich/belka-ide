@@ -31,7 +31,7 @@ void TstTranslations::settingsRestartNoticeIsPortuguese()
 
 void TstTranslations::pluralArgumentIsPortuguese()
 {
-    QCOMPARE(QCoreApplication::translate("belka::review::SendReviewDialog", "Enviar (%1)").arg(3),
+    QCOMPARE(QCoreApplication::translate("belka::review::SendReviewDialog", "Send (%1)").arg(3),
              QStringLiteral("Enviar (3)"));
 }
 
