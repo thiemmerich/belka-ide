@@ -44,13 +44,13 @@ git ls-files -co --exclude-standard \
     | tar -cf - -T - \
     | ssh "${ssh_opts[@]}" "$BELKA_WIN_HOST" "mkdir $remote_src & tar -xf - -C $remote_src"
 
-args=""
+prefix=""
 if [[ $test_run -eq 1 ]]; then
-    args="--test"
+    prefix="set BELKA_TEST=1&& "
 fi
 
 set +e
-ssh "${ssh_opts[@]}" "$BELKA_WIN_HOST" "cmd /c $remote_src\\scripts\\win-build.bat $args" </dev/null
+ssh "${ssh_opts[@]}" "$BELKA_WIN_HOST" "${prefix}cmd /c $remote_src\\scripts\\win-build.bat" </dev/null
 status=$?
 set -e
 

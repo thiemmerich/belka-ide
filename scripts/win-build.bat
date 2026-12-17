@@ -8,7 +8,7 @@ set "SRC=%ROOT%\src"
 set "BUILD=%ROOT%\build"
 
 set "TEST=0"
-echo %*| findstr /i /c:"--test" >nul && set "TEST=1"
+if defined BELKA_TEST set "TEST=1"
 
 set "VCVARS=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
 set "CMAKE=%LOCALAPPDATA%\Microsoft\WinGet\Links\cmake.exe"
@@ -16,6 +16,7 @@ set "CTEST=%LOCALAPPDATA%\Microsoft\WinGet\Links\ctest.exe"
 set "NINJA=%LOCALAPPDATA%\Microsoft\WinGet\Links\ninja.exe"
 set "QT_PREFIX=C:\Qt\6.8.3\msvc2022_64"
 set "TOOLCHAIN=C:\vcpkg\scripts\buildsystems\vcpkg.cmake"
+set "VCPKG_BIN=C:\vcpkg\installed\x64-windows\bin"
 
 if not exist "%VCVARS%" (
     echo Nao achei vcvars64.bat em "%VCVARS%"
@@ -38,6 +39,7 @@ if errorlevel 1 exit /b 1
 
 if "%TEST%"=="1" (
     echo === testes
+    set "PATH=%QT_PREFIX%\bin;%VCPKG_BIN%;%PATH%"
     cd /d "%BUILD%"
     "%CTEST%" --output-on-failure
     if errorlevel 1 exit /b 1
