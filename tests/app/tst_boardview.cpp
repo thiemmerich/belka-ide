@@ -1205,7 +1205,9 @@ void tst_BoardView::panelWidthIsClampedAndRemembered()
     reopened.show();
     reopened.setBackend(&backend);
     emit reopened.findChild<NoteItem*>(QStringLiteral("note-g1"))->selected(QStringLiteral("g1"));
-    QVERIFY(qAbs(reopened.findChild<QFrame*>(QStringLiteral("notePanel"))->width() - maxWidth) <= 2);
+    const int reopenedPanel = reopened.findChild<QFrame*>(QStringLiteral("notePanel"))->width();
+    QVERIFY2(qAbs(reopenedPanel - maxWidth) <= 2,
+             qPrintable(QStringLiteral("painel %1, máximo %2, janela %3").arg(reopenedPanel).arg(maxWidth).arg(reopened.width())));
 }
 
 void tst_BoardView::panelBodyGrowsWithWindow()

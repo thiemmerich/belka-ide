@@ -1973,6 +1973,14 @@ bool BoardView::eventFilter(QObject* watched, QEvent* event)
     return QWidget::eventFilter(watched, event);
 }
 
+void BoardView::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    if (d->panel) {
+        applyPanelWidth();
+    }
+}
+
 void BoardView::keyPressEvent(QKeyEvent* event)
 {
     if (event->key() == Qt::Key_Escape && d->panel->isVisible()) {
