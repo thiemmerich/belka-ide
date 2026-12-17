@@ -14,6 +14,7 @@
 
 #include <memory>
 #include <optional>
+#include <optional>
 #include <utility>
 
 namespace belka::server {
@@ -88,7 +89,9 @@ public:
     Result<protocol::Note> undoNote(const QString& undoToken);
     Result<protocol::Terminal> setTerminalPermissions(const QString& terminalId, bool canWriteGeneral);
     Result<protocol::Terminal> setTerminalManager(const QString& terminalId, bool manager);
-    Result<protocol::Terminal> startAgent(const QString& terminalId);
+    Result<protocol::Terminal> startAgent(const QString& terminalId,
+                                          const std::optional<QStringList>& agentCommand = std::nullopt);
+    Result<protocol::Terminal> forgetAgentCommand(const QString& terminalId);
     Result<Empty> stopAgent(const QString& terminalId);
     Result<Empty> clearAgent(const QString& terminalId);
     QString noteBoard(const QString& noteId) const;
@@ -161,6 +164,7 @@ private:
     TerminalSession* launch(const protocol::Terminal& terminal, const QStringList& command, const QByteArray& token);
     void retire(TerminalSession* session);
     bool persist(const Entry& entry);
+    bool useAgentCommand(Entry& entry, const QStringList& command);
     void onStatusChanged(const QString& terminalId, TerminalSession* session, const QString& agent,
                          protocol::Status status);
     void onTitleChanged(const QString& terminalId, TerminalSession* session, const QString& title);

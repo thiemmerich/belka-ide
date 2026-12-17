@@ -42,6 +42,7 @@ struct Terminal {
     bool canWriteGeneral = false;
     bool mcpConnected = false;
     bool manager = false;
+    QString agentCommand;
 };
 
 inline constexpr auto kGeneralBoard = "general";
