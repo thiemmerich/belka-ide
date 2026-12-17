@@ -333,6 +333,7 @@ private slots:
     void agentIsRecognizedAsChildOfShell();
     void attachedClientReachesProcess();
     void promptIsRefusedWhenAgentBlocked();
+    void promptSendsEnterAsSeparateWrite();
     void onlyWindowMarksManagerAndOnePerSpace();
     void managerActsOnlyInItsSpaceAndOnItsWorkers();
     void agentStopAndClearRespectWorkingAndBlocked();
@@ -549,6 +550,63 @@ void TstServer::attachedClientReachesProcess()
     terminal.enterRawMode();
     terminal.sendRaw("ping\n");
     QVERIFY(waitUntil([&] { return terminal.raw().contains("ping"); }));
+}
+
+void TstServer::promptSendsEnterAsSeparateWrite()
+{
+    Harness harness;
+    TestClient client(harness.socketPath);
+    QVERIFY(client.request(QStringLiteral("events.subscribe")).contains(QStringLiteral("result")));
+    const QString spaceId = createSpace(client, harness);
+
+    const QString ready = harness.workDir + QStringLiteral("/ready");
+    const QString log = harness.workDir + QStringLiteral("/reads.log");
+    const QString fakeAgent = harness.workDir + QStringLiteral("/claude");
+    {
+        QFile script(fakeAgent);
+        QVERIFY(script.open(QIODevice::WriteOnly));
+        const QString body = QStringLiteral(
+            "#!/bin/sh\n"
+            "stty raw -echo\n"
+            "printf ready > '%1'\n"
+            "while :; do\n"
+            "  c=$(dd bs=4096 count=1 2>/dev/null)\n"
+            "  [ -n \"$c\" ] || break\n"
+            "  printf '%s|' \"$(printf '%s' \"$c\" | od -An -tx1 | tr -d '\\n')\" >> '%2'\n"
+            "done\n")
+                                 .arg(ready, log);
+        script.write(body.toUtf8());
+        script.close();
+    }
+    QVERIFY(QFile::setPermissions(fakeAgent, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+    const QString terminalId = createTerminal(client, spaceId, {fakeAgent});
+    QVERIFY(!terminalId.isEmpty());
+    QVERIFY(waitUntil([&] { return QFile::exists(ready); }));
+    QVERIFY(waitUntil([&] {
+        const QJsonObject terminal = resultOf(client.request(QStringLiteral("state.snapshot")))
+                                         .value(QStringLiteral("terminals"))
+                                         .toArray()
+                                         .first()
+                                         .toObject();
+        return terminal.value(QStringLiteral("agent")).toString() == QStringLiteral("claude");
+    }));
+
+    QVERIFY(client.request(QStringLiteral("agent.prompt"),
+                           {{QStringLiteral("terminalId"), terminalId},
+                            {QStringLiteral("text"), QStringLiteral("oi")}})
+                .contains(QStringLiteral("result")));
+
+    const auto chunks = [&] {
+        QStringList parts;
+        for (const QString& part : readTokenFile(log).split(QLatin1Char('|')))
+            parts.append(part.trimmed());
+        return parts;
+    };
+    QVERIFY(waitUntil([&] { return chunks().contains(QStringLiteral("0d")); }));
+    const QStringList reads = chunks();
+    QVERIFY(reads.contains(QStringLiteral("6f 69")));
+    for (const QString& read : reads)
+        QVERIFY(!(read.contains(QStringLiteral("0d")) && read.contains(QStringLiteral("6f"))));
 }
 
 void TstServer::promptIsRefusedWhenAgentBlocked()

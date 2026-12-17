@@ -22,6 +22,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
+#include "app/menustyle.h"
 #include <QPointer>
 #include <QMouseEvent>
 #include <QPainter>
@@ -764,6 +765,7 @@ struct ConsoleView::Private {
     QPushButton* reviewButton = nullptr;
     QPushButton* activityButton = nullptr;
     QWidget* mcpBar = nullptr;
+    QLabel* mcpText = nullptr;
     QPushButton* mcpSend = nullptr;
     QPushButton* mcpCopy = nullptr;
     QPushButton* mcpLater = nullptr;
@@ -1208,6 +1210,7 @@ struct ConsoleView::Private {
         const bool space = kindOf(item->data(0, kKindRole)) == RowKind::Space;
         const QString id = item->data(0, kIdRole).toString();
         auto* menu = new QMenu(tree);
+        applyMenuStyle(menu);
         menu->setAttribute(Qt::WA_DeleteOnClose);
         QAction* rename = menu->addAction(space ? QStringLiteral("Renomear space") : QStringLiteral("Renomear agente"));
         QObject::connect(rename, &QAction::triggered, tree, [this, space, id] { requestRename(space, id); });
@@ -1330,6 +1333,10 @@ struct ConsoleView::Private {
         const bool showMcp = current && current->alive && !current->agent.isEmpty() && !current->mcpConnected
                              && !mcpHiddenSpaces().contains(workspaceId);
         mcpBar->setVisible(showMcp);
+        const bool install = mcp::installNeeded();
+        mcpText->setText(install ? mcp::installNoticeText() + QLatin1Char(' ') + mcp::installCommandText()
+                                 : QStringLiteral("Configurar MCP pelo agente: ainda não está ligado à Belka."));
+        mcpSend->setVisible(!install);
         mcpSend->setEnabled(current && current->status != herdr::AgentStatus::Blocked);
 
         const int changes = changeCounts.value(paneId);
@@ -1687,7 +1694,8 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
         .arg(theme::accent().name(), theme::accentText().name(), theme::accentHover().name()));
     auto* mcpLayout = new QHBoxLayout(d->mcpBar);
     mcpLayout->setContentsMargins(12, 6, 12, 6);
-    auto* mcpText = new QLabel(QStringLiteral("Configurar MCP pelo agente: ainda não está ligado à Belka."));
+    d->mcpText = new QLabel(QStringLiteral("Configurar MCP pelo agente: ainda não está ligado à Belka."));
+    d->mcpText->setWordWrap(true);
     d->mcpSend = new QPushButton(QStringLiteral("Enviar ao agente"));
     d->mcpSend->setObjectName(QStringLiteral("mcpSetupSend"));
     d->mcpSend->setCursor(Qt::PointingHandCursor);
@@ -1697,7 +1705,7 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     d->mcpLater = new QPushButton(QStringLiteral("Agora não"));
     d->mcpLater->setObjectName(QStringLiteral("mcpSetupLater"));
     d->mcpLater->setCursor(Qt::PointingHandCursor);
-    mcpLayout->addWidget(mcpText, 1);
+    mcpLayout->addWidget(d->mcpText, 1);
     mcpLayout->addWidget(d->mcpSend);
     mcpLayout->addWidget(d->mcpCopy);
     mcpLayout->addWidget(d->mcpLater);
@@ -1789,6 +1797,10 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     connect(d->activityButton, &QPushButton::clicked, this, [this] { emit activitiesRequested(d->paneId); });
     connect(d->mcpSend, &QPushButton::clicked, this, [this] { emit mcpPromptRequested(d->paneId); });
     connect(d->mcpCopy, &QPushButton::clicked, this, [this] {
+        if (mcp::installNeeded()) {
+            QGuiApplication::clipboard()->setText(mcp::installCommandText());
+            return;
+        }
         const herdr::Agent* current = d->agent(d->paneId);
         QGuiApplication::clipboard()->setText(
             mcp::agentSetupPromptText(mcp::launcher(), current ? current->agent : QString()));

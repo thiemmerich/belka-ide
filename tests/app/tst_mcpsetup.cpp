@@ -66,6 +66,8 @@ private slots:
     void hooksSnippetNamesTheServer();
     void missingMcpBinaryIsWarned();
     void agentSetupPromptNamesPathAndClaudeHooks();
+    void installNeededOnlyInsideAppImageWithoutInstall();
+    void appImageWithoutInstallGeneratesNoMountPaths();
     void screenshotsWhenRequested();
 
 private:
@@ -205,6 +207,28 @@ void TstMcpSetup::agentSetupPromptNamesPathAndClaudeHooks()
     const QString codex = mcp::agentSetupPromptText(plain, QStringLiteral("codex"));
     QVERIFY(codex.contains(belkaMcpPath()));
     QVERIFY(!codex.contains(QStringLiteral("report --status")));
+}
+
+void TstMcpSetup::installNeededOnlyInsideAppImageWithoutInstall()
+{
+    QVERIFY(!mcp::installNeeded());
+    qputenv("APPIMAGE", "/tmp/.mount_x/Belka_IDE.AppImage");
+    QVERIFY(mcp::installNeeded());
+    const QString bin = m_fakeHome + QStringLiteral("/.local/bin");
+    QDir().mkpath(bin);
+    QVERIFY(writeScript(bin + QStringLiteral("/belka-mcp"), QStringLiteral("#!/bin/sh\n")));
+    QVERIFY(!mcp::installNeeded());
+}
+
+void TstMcpSetup::appImageWithoutInstallGeneratesNoMountPaths()
+{
+    qputenv("APPIMAGE", "/tmp/.mount_x/Belka_IDE.AppImage");
+    QVERIFY(mcp::installNeeded());
+    const mcp::Launcher launcher = mcp::launcher();
+    QVERIFY(launcher.program.contains(QStringLiteral(".mount_")));
+    QVERIFY(!mcp::installCommandText().contains(QStringLiteral(".mount_")));
+    QVERIFY(mcp::installCommandText().contains(QStringLiteral("install.sh")));
+    QVERIFY(!mcp::installNoticeText().contains(QStringLiteral(".mount_")));
 }
 
 void TstMcpSetup::screenshotsWhenRequested()
