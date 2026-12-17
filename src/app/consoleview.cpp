@@ -1167,11 +1167,21 @@ struct ConsoleView::Private {
             break;
         case RowKind::Agent:
             q->selectAgent(id);
+            focusAgentTerminal(id);
             break;
         case RowKind::Create:
             emit q->newAgentRequested(id);
             break;
         }
+    }
+
+    void focusAgentTerminal(const QString& pane)
+    {
+        QWidget* view = agentViews.value(pane, nullptr);
+        if (!view)
+            return;
+        if (auto* term = view->findChild<terminal::TerminalWidget*>())
+            term->setFocus();
     }
 
     void toggleItem(QTreeWidgetItem* item)
