@@ -138,6 +138,35 @@ private slots:
         QCOMPARE(belka::server::agentForProcess(process), agent);
     }
 
+    void bypassFlagIn_data()
+    {
+        QTest::addColumn<QString>("command");
+        QTest::addColumn<bool>("bypass");
+        QTest::newRow("claude skip") << QStringLiteral("claude --dangerously-skip-permissions") << true;
+        QTest::newRow("claude mode spaced") << QStringLiteral("claude --permission-mode bypassPermissions") << true;
+        QTest::newRow("claude mode equals") << QStringLiteral("claude --permission-mode=bypassPermissions") << true;
+        QTest::newRow("claude mode other") << QStringLiteral("claude --permission-mode plan") << false;
+        QTest::newRow("claude model") << QStringLiteral("claude --model haiku") << false;
+        QTest::newRow("claude full path") << QStringLiteral("/usr/bin/claude --dangerously-skip-permissions") << true;
+        QTest::newRow("codex bypass") << QStringLiteral("codex --dangerously-bypass-approvals-and-sandbox") << true;
+        QTest::newRow("codex yolo") << QStringLiteral("codex --yolo") << true;
+        QTest::newRow("codex plain") << QStringLiteral("codex --model o3") << false;
+        QTest::newRow("gemini yolo") << QStringLiteral("gemini -y") << true;
+        QTest::newRow("gemini approval mode") << QStringLiteral("gemini --approval-mode=yolo") << true;
+        QTest::newRow("cursor force") << QStringLiteral("cursor-agent --force") << true;
+        QTest::newRow("unknown program with flag") << QStringLiteral("npx --dangerously-skip-permissions") << true;
+        QTest::newRow("prefix is not the flag") << QStringLiteral("claude --dangerously-skip-permissions-later") << false;
+        QTest::newRow("opencode unchecked") << QStringLiteral("opencode --yolo") << false;
+        QTest::newRow("empty") << QString() << false;
+    }
+
+    void bypassFlagIn()
+    {
+        QFETCH(QString, command);
+        QFETCH(bool, bypass);
+        QCOMPARE(belka::server::bypassFlagIn(command.split(QLatin1Char(' '), Qt::SkipEmptyParts)), bypass);
+    }
+
     void agentFromCommandLine_data()
     {
         QTest::addColumn<QStringList>("arguments");
