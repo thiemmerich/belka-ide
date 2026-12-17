@@ -196,6 +196,7 @@ void TstMcpSetup::agentSetupPromptNamesPathAndClaudeHooks()
     const mcp::Launcher plain{belkaMcpPath(), {}};
     const QString claude = mcp::agentSetupPromptText(plain, QStringLiteral("claude"));
     QVERIFY(claude.contains(belkaMcpPath()));
+    QVERIFY(claude.startsWith(QStringLiteral("Set up the Belka IDE MCP server")));
     const QString server = mcp::serverExecutable();
     QVERIFY(server.endsWith(QStringLiteral("belka-server")));
     QVERIFY(claude.contains(server + QStringLiteral(" report --status blocked")));

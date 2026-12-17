@@ -190,7 +190,7 @@ QString SendReviewDialog::agentPromptText() const
     const AgentChoice* agent = d->selectedAgent();
     if (prompt.isEmpty() || !agent || d->worktree.isEmpty() || isInside(agent->cwd, d->worktree))
         return prompt;
-    return QStringLiteral("Revisão da worktree %1:\n\n%2").arg(d->worktree, prompt);
+    return QStringLiteral("Review of the worktree %1:\n\n%2").arg(d->worktree, prompt);
 }
 
 QString SendReviewDialog::previewText() const

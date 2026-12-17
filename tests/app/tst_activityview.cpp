@@ -594,6 +594,7 @@ void TstActivityView::promptNamesNoAgentTool()
     QVERIFY(text.contains(QStringLiteral("add_activity")));
     QVERIFY(text.contains(QStringLiteral("start_activity")));
     QVERIFY(text.contains(QStringLiteral("done_activity")));
+    QVERIFY(text.startsWith(QStringLiteral("Belka shows what each agent is doing")));
 }
 
 void TstActivityView::screenshotWhenRequested()
