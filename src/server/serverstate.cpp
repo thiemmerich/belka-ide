@@ -51,8 +51,12 @@ bool sameToken(const QByteArray& expected, const QByteArray& candidate)
 
 QString defaultShell()
 {
+#ifdef Q_OS_WIN
+    return QStringLiteral("powershell.exe");
+#else
     const QString shell = qEnvironmentVariable("SHELL");
     return shell.isEmpty() ? QStringLiteral("/bin/sh") : shell;
+#endif
 }
 
 bool isShellName(const QString& name)

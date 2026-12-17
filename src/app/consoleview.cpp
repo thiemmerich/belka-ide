@@ -53,6 +53,15 @@ namespace belka::app {
 
 namespace {
 
+QString defaultShellCommand()
+{
+#ifdef Q_OS_WIN
+    return QStringLiteral("powershell.exe");
+#else
+    return qEnvironmentVariable("SHELL", QStringLiteral("/bin/bash"));
+#endif
+}
+
 constexpr int kSidebarWidth = 404;
 constexpr int kMinSidebarWidth = 200;
 constexpr int kMaxSidebarWidth = 520;
@@ -1470,7 +1479,7 @@ struct ConsoleView::Private {
             return nullptr;
 
         QWidget* view = attachEnabled
-            ? makeTerminal(qEnvironmentVariable("SHELL", QStringLiteral("/bin/bash")), {}, firstCwdOf(ws))
+            ? makeTerminal(defaultShellCommand(), {}, firstCwdOf(ws))
             : makePlaceholder(QCoreApplication::translate("belka::app::ConsoleView", "shell off: %1").arg(ws));
         shellViews.insert(ws, view);
         views->addWidget(view);
