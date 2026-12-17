@@ -438,6 +438,7 @@ void MainWindow::flushTerminalChanges()
     m_board->setAgentsChanged(snapshot, panes);
     m_activity->setAgentsChanged(snapshot, panes);
     updateTopBar();
+    updateSpaceControls();
 }
 
 void MainWindow::syncAgentWorktrees()
