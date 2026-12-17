@@ -3,6 +3,7 @@
 #include "theme/theme.h"
 
 #include <QApplication>
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -23,7 +24,9 @@ namespace {
 
 QString executablePath(const char* argv0)
 {
-#ifdef Q_OS_MACOS
+#ifdef Q_OS_WIN
+    return QCoreApplication::applicationFilePath();
+#elif defined(Q_OS_MACOS)
     char buffer[4096];
     uint32_t size = sizeof buffer;
     if (_NSGetExecutablePath(buffer, &size) == 0) {

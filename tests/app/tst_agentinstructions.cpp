@@ -92,7 +92,8 @@ void TestAgentInstructions::writeFileCreatesFolder()
 void TestAgentInstructions::expandHomeReplacesTilde()
 {
     QCOMPARE(expandHome(QStringLiteral("~/.codex/AGENTS.md")), QDir::homePath() + QStringLiteral("/.codex/AGENTS.md"));
-    QCOMPARE(expandHome(QStringLiteral("/tmp/x.md")), QStringLiteral("/tmp/x.md"));
+    const QString absolute = QDir::tempPath() + QStringLiteral("/x.md");
+    QCOMPARE(expandHome(absolute), absolute);
 }
 
 QTEST_APPLESS_MAIN(TestAgentInstructions)

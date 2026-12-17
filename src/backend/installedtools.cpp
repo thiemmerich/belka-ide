@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QStandardPaths>
 
 namespace belka::backend::installed {
 
@@ -14,14 +15,23 @@ bool insideAppImage()
 
 QString installRoot()
 {
+#ifdef Q_OS_WIN
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+        + QStringLiteral("/Programs/Belka IDE");
+#else
     return QDir::homePath() + QStringLiteral("/.local/opt/belka-ide");
+#endif
 }
 
 }
 
 QString executable(const QString& name)
 {
+#ifdef Q_OS_WIN
+    const QString path = installRoot() + QLatin1Char('/') + name + QStringLiteral(".exe");
+#else
     const QString path = QDir::homePath() + QStringLiteral("/.local/bin/") + name;
+#endif
     const QFileInfo info(path);
     return info.isFile() && info.isExecutable() ? path : QString();
 }
@@ -47,6 +57,9 @@ QString serverBinary(const QString& bundledDir)
     const QString chosen = serverExecutable(bundledDir);
     if (chosen != executable(QStringLiteral("belka-server")))
         return chosen;
+#ifdef Q_OS_WIN
+    return chosen;
+#endif
     const QString real = QFileInfo(installRoot() + QStringLiteral("/current/usr/bin/belka-server")).canonicalFilePath();
     return real.isEmpty() ? chosen : real;
 }

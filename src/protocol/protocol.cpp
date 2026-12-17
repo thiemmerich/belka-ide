@@ -23,6 +23,8 @@ QString stateBase()
 {
 #ifdef Q_OS_MACOS
     return QDir::homePath() + QStringLiteral("/Library/Application Support/belka");
+#elif defined(Q_OS_WIN)
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/belka");
 #else
     return QString();
 #endif
@@ -156,6 +158,10 @@ QString defaultSocketPath()
     const QString overridePath = qEnvironmentVariable("BELKA_SOCKET_PATH");
     if (!overridePath.isEmpty())
         return overridePath;
+#ifdef Q_OS_WIN
+    const QString user = qEnvironmentVariable("USERNAME");
+    return QStringLiteral("belka-") + (user.isEmpty() ? QStringLiteral("user") : user);
+#else
     QString base = stateBase();
     if (base.isEmpty()) {
         const QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
@@ -163,6 +169,7 @@ QString defaultSocketPath()
                                  : runtime + QStringLiteral("/belka");
     }
     return base + QStringLiteral("/belka.sock");
+#endif
 }
 
 QString defaultDataDir()
