@@ -168,6 +168,12 @@ void createShellThrough(backend::BelkaBackend& agentBackend, const QString& spac
 
 }
 
+#ifdef Q_OS_WIN
+#define SKIP_ON_WINDOWS(reason) QSKIP(reason)
+#else
+#define SKIP_ON_WINDOWS(reason) do {} while (false)
+#endif
+
 class TstBelkaBackend : public QObject {
     Q_OBJECT
 
@@ -281,6 +287,7 @@ void TstBelkaBackend::promptIsRefusedWhenAgentBlocked()
 
 void TstBelkaBackend::attachCommandConnectsTerminalToServer()
 {
+    SKIP_ON_WINDOWS("cat does not exist on Windows; no ConPTY echo equivalent");
     Fixture fixture;
     QVERIFY(fixture.started);
     const auto space = fixture.state->createSpace(QStringLiteral("attach"), fixture.workDir);
