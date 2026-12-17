@@ -277,7 +277,7 @@
     </message>
     <message>
         <source>New space</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">New space</translation>
     </message>
     <message>
         <source>Create agent</source>
@@ -293,11 +293,11 @@
     </message>
     <message>
         <source>Rename space</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Rename space</translation>
     </message>
     <message>
         <source>Rename agent</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Rename agent</translation>
     </message>
     <message>
         <source>Configure space…</source>
@@ -711,6 +711,210 @@
     </message>
 </context>
 <context>
+    <name>belka::app::MainWindow</name>
+    <message>
+        <source>Reconnecting to belka-server…</source>
+        <translation>Reconnecting to belka-server…</translation>
+    </message>
+    <message>
+        <source>Belka server · starting…</source>
+        <translation>Belka server · starting…</translation>
+    </message>
+    <message>
+        <source>Belka server · disconnected</source>
+        <translation>Belka server · disconnected</translation>
+    </message>
+    <message>
+        <source>Belka server · connected</source>
+        <translation>Belka server · connected</translation>
+    </message>
+    <message>
+        <source>belka-server connected</source>
+        <translation>belka-server connected</translation>
+    </message>
+    <message>
+        <source>belka-server %1 connected</source>
+        <translation>belka-server %1 connected</translation>
+    </message>
+    <message>
+        <source>older</source>
+        <translation>older</translation>
+    </message>
+    <message>
+        <source> &lt;span style=&apos;color:#E5A23B&apos;&gt;· server %1 · window %2&lt;/span&gt;</source>
+        <translation> &lt;span style=&apos;color:#E5A23B&apos;&gt;· server %1 · window %2&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Failed to send to the agent: %1</source>
+        <translation>Failed to send to the agent: %1</translation>
+    </message>
+    <message>
+        <source>Review of %1 approved</source>
+        <translation>Review of %1 approved</translation>
+    </message>
+    <message>
+        <source>Failed to read the worktrees: %1</source>
+        <translation>Failed to read the worktrees: %1</translation>
+    </message>
+    <message>
+        <source>This space has no agents</source>
+        <translation>This space has no agents</translation>
+    </message>
+    <message>
+        <source>Add worktree</source>
+        <translation>Add worktree</translation>
+    </message>
+    <message>
+        <source>Worktree folder</source>
+        <translation>Worktree folder</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Choose…</translation>
+    </message>
+    <message>
+        <source>Agent</source>
+        <translation>Agent</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Folder</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Add</translation>
+    </message>
+    <message>
+        <source>Worktree added</source>
+        <translation>Worktree added</translation>
+    </message>
+    <message>
+        <source>Failed to add the worktree: %1</source>
+        <translation>Failed to add the worktree: %1</translation>
+    </message>
+    <message>
+        <source>Worktree removed</source>
+        <translation>Worktree removed</translation>
+    </message>
+    <message>
+        <source>Failed to remove the worktree: %1</source>
+        <translation>Failed to remove the worktree: %1</translation>
+    </message>
+    <message>
+        <source>%1 working · %2 blocked · %3 done · %4 idle</source>
+        <translation>%1 working · %2 blocked · %3 done · %4 idle</translation>
+    </message>
+    <message>
+        <source>no space</source>
+        <translation>no space</translation>
+    </message>
+    <message>
+        <source>no worktree</source>
+        <translation>no worktree</translation>
+    </message>
+    <message>
+        <source>No agent</source>
+        <translation>No agent</translation>
+    </message>
+    <message>
+        <source>Rename space</source>
+        <translation>Rename space</translation>
+    </message>
+    <message>
+        <source>Space renamed</source>
+        <translation>Space renamed</translation>
+    </message>
+    <message>
+        <source>Failed to rename: %1</source>
+        <translation>Failed to rename: %1</translation>
+    </message>
+    <message>
+        <source>Space %1 closed</source>
+        <translation>Space %1 closed</translation>
+    </message>
+    <message>
+        <source>Failed to close the space: %1</source>
+        <translation>Failed to close the space: %1</translation>
+    </message>
+    <message>
+        <source>Rename agent</source>
+        <translation>Rename agent</translation>
+    </message>
+    <message>
+        <source>Agent renamed</source>
+        <translation>Agent renamed</translation>
+    </message>
+    <message>
+        <source>Space created</source>
+        <translation>Space created</translation>
+    </message>
+    <message>
+        <source>Failed to create the space: %1</source>
+        <translation>Failed to create the space: %1</translation>
+    </message>
+    <message>
+        <source>terminal</source>
+        <translation>terminal</translation>
+    </message>
+    <message>
+        <source>Creating %1…</source>
+        <translation>Creating %1…</translation>
+    </message>
+    <message>
+        <source>%1 created</source>
+        <translation>%1 created</translation>
+    </message>
+    <message>
+        <source>Failed to create %1: %2</source>
+        <translation>Failed to create %1: %2</translation>
+    </message>
+    <message>
+        <source>Space patterns saved</source>
+        <translation>Space patterns saved</translation>
+    </message>
+    <message>
+        <source>Failed to save the patterns: %1</source>
+        <translation>Failed to save the patterns: %1</translation>
+    </message>
+    <message>
+        <source>No space</source>
+        <translation>No space</translation>
+    </message>
+    <message>
+        <source>Install Belka with install.sh to connect the MCP</source>
+        <translation>Install Belka with install.sh to connect the MCP</translation>
+    </message>
+    <message>
+        <source>About Belka IDE</source>
+        <translation>About Belka IDE</translation>
+    </message>
+    <message>
+        <source>&lt;b style=&apos;font-size:16px&apos;&gt;Belka IDE&lt;/b&gt;&lt;br&gt;&lt;span style=&apos;color:#7F8691&apos;&gt;Version %1&lt;/span&gt;</source>
+        <translation>&lt;b style=&apos;font-size:16px&apos;&gt;Belka IDE&lt;/b&gt;&lt;br&gt;&lt;span style=&apos;color:#7F8691&apos;&gt;Version %1&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>An environment to follow, coordinate and review coding agents.
+MIT license.</source>
+        <translation>An environment to follow, coordinate and review coding agents.
+MIT license.</translation>
+    </message>
+</context>
+<context>
+    <name>belka::app::NameDialog</name>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Save</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+</context>
+<context>
     <name>belka::app::NewAgentDialog</name>
     <message>
         <source>New terminal</source>
@@ -734,7 +938,7 @@
     </message>
     <message>
         <source>Choose…</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Choose…</translation>
     </message>
     <message>
         <source>Agent folder</source>
@@ -742,7 +946,7 @@
     </message>
     <message>
         <source>Name</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Name</translation>
     </message>
     <message>
         <source>Type</source>
@@ -750,11 +954,46 @@
     </message>
     <message>
         <source>Folder</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Folder</translation>
     </message>
     <message>
         <source>Create</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Create</translation>
+    </message>
+</context>
+<context>
+    <name>belka::app::NewSpaceDialog</name>
+    <message>
+        <source>New space</source>
+        <translation>New space</translation>
+    </message>
+    <message>
+        <source>Space name</source>
+        <translation>Space name</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Choose…</translation>
+    </message>
+    <message>
+        <source>Space folder</source>
+        <translation>Space folder</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Folder</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Create</translation>
     </message>
 </context>
 <context>
@@ -1105,7 +1344,7 @@
     <name>belka::app::TopBar</name>
     <message>
         <source>About Belka IDE</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">About Belka IDE</translation>
     </message>
     <message>
         <source>Minimize</source>
