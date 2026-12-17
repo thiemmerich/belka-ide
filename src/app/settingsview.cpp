@@ -5,6 +5,7 @@
 #include "agentinstructions.h"
 #include "app/importdialog.h"
 #include "app/island.h"
+#include "app/language.h"
 #include "app/messagedialog.h"
 #include "app/mcpsetup.h"
 #include "app/serverrestart.h"
@@ -314,6 +315,18 @@ void styleSegment(QPushButton* button)
                               .arg(theme::css(theme::accentSoft())));
 }
 
+QFrame* makeSegmentedControl(QWidget* parent)
+{
+    auto* segmented = new QFrame(parent);
+    segmented->setObjectName(QStringLiteral("segmentedControl"));
+    segmented->setStyleSheet(QStringLiteral(
+        "QFrame#segmentedControl { border: 1px solid #43454A; border-radius: 4px; }"));
+    auto* layout = new QHBoxLayout(segmented);
+    layout->setContentsMargins(2, 2, 2, 2);
+    layout->setSpacing(2);
+    return segmented;
+}
+
 QPushButton* makeSegment(const QString& text, QWidget* parent)
 {
     auto* button = new QPushButton(text, parent);
@@ -516,13 +529,8 @@ QWidget* SettingsView::buildAppearancePage()
     label->setStyleSheet(QStringLiteral("color: #C8CCD4;"));
     row->addWidget(label, 1);
 
-    auto* segmented = new QFrame(page);
-    segmented->setObjectName(QStringLiteral("segmentedControl"));
-    segmented->setStyleSheet(QStringLiteral(
-        "QFrame#segmentedControl { border: 1px solid #43454A; border-radius: 4px; }"));
-    auto* segmentLayout = new QHBoxLayout(segmented);
-    segmentLayout->setContentsMargins(2, 2, 2, 2);
-    segmentLayout->setSpacing(2);
+    auto* segmented = makeSegmentedControl(page);
+    auto* segmentLayout = static_cast<QHBoxLayout*>(segmented->layout());
 
     auto* group = new QButtonGroup(page);
     group->setExclusive(true);
@@ -595,6 +603,47 @@ QWidget* SettingsView::buildAppearancePage()
 
     accentRow->addWidget(swatches);
     accentCard->addLayout(accentRow);
+
+    auto* languageCard = grid->addCard(false);
+    auto* languageRow = new QHBoxLayout;
+    auto* languageLabel = new QLabel(tr("Language"), page);
+    languageLabel->setStyleSheet(QStringLiteral("color: #C8CCD4;"));
+    languageRow->addWidget(languageLabel, 1);
+
+    auto* languages = makeSegmentedControl(page);
+    auto* languageLayout = static_cast<QHBoxLayout*>(languages->layout());
+    auto* restartNote = new QLabel(tr("Restart Belka to apply"), page);
+    restartNote->setStyleSheet(QStringLiteral("color: #7F8691;"));
+    restartNote->setVisible(false);
+    auto* languageGroup = new QButtonGroup(page);
+    languageGroup->setExclusive(true);
+    const struct {
+        const char* text;
+        const char* value;
+    } languageOptions[] = {
+        {QT_TR_NOOP("System"), "system"},
+        {"Português (Brasil)", "pt_BR"},
+        {"English", "en"},
+    };
+    const QString storedLanguage = language::storedSetting();
+    for (const auto& option : languageOptions) {
+        QPushButton* button = makeSegment(QCoreApplication::translate("SettingsView", option.text), languages);
+        button->setChecked(storedLanguage == QLatin1String(option.value)
+                           || (option.value == QLatin1String("system") && storedLanguage != QLatin1String("pt_BR")
+                               && storedLanguage != QLatin1String("en")));
+        const QString value = QString::fromLatin1(option.value);
+        connect(button, &QPushButton::clicked, this, [value, restartNote] {
+            if (language::storedSetting() == value)
+                return;
+            language::setStoredSetting(value);
+            restartNote->setVisible(true);
+        });
+        languageGroup->addButton(button);
+        languageLayout->addWidget(button);
+    }
+    languageRow->addWidget(languages);
+    languageCard->addLayout(languageRow);
+    languageCard->addWidget(restartNote);
     return page;
 }
 
