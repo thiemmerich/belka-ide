@@ -213,6 +213,372 @@
     </message>
 </context>
 <context>
+    <name>belka::app::ActivityView</name>
+    <message>
+        <source>Activity needs the Belka server.</source>
+        <translation>Activity needs the Belka server.</translation>
+    </message>
+    <message>
+        <source>No activity in progress.</source>
+        <translation>No activity in progress.</translation>
+    </message>
+    <message>
+        <source>Waiting for your answer in the terminal.</source>
+        <translation>Waiting for your answer in the terminal.</translation>
+    </message>
+    <message>
+        <source>no activity</source>
+        <translation>no activity</translation>
+    </message>
+    <message>
+        <source>working</source>
+        <translation>working</translation>
+    </message>
+    <message>
+        <source>blocked</source>
+        <translation>blocked</translation>
+    </message>
+    <message>
+        <source>done</source>
+        <translation>done</translation>
+    </message>
+    <message>
+        <source>idle</source>
+        <translation>idle</translation>
+    </message>
+    <message>
+        <source>0 activities</source>
+        <translation>0 activities</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n activity(ies)</source>
+        <translation>
+            <numerusform>%n activity</numerusform>
+            <numerusform>%n activities</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>0 agents</source>
+        <translation>0 agents</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n agent(s)</source>
+        <translation>
+            <numerusform>%n agent</numerusform>
+            <numerusform>%n agents</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>no changes</source>
+        <translation>no changes</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s) changed</source>
+        <translation>
+            <numerusform>%n file changed</numerusform>
+            <numerusform>%n files changed</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>now</source>
+        <translation>now</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>%1 min ago</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>%1 h ago</translation>
+    </message>
+    <message>
+        <source>%1 d ago</source>
+        <translation>%1 d ago</translation>
+    </message>
+    <message>
+        <source>Review (%1)</source>
+        <translation>Review (%1)</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>Review</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Activity</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>All</translation>
+    </message>
+    <message>
+        <source>With activity</source>
+        <translation>With activity</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <source>%1 completed: %2</source>
+        <translation>%1 completed: %2</translation>
+    </message>
+    <message>
+        <source>Terminal</source>
+        <translation>Terminal</translation>
+    </message>
+    <message>
+        <source>This agent has not recorded any activity yet.</source>
+        <translation>This agent has not recorded any activity yet.</translation>
+    </message>
+    <message>
+        <source>Send to agent</source>
+        <translation>Send to agent</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copy</translation>
+    </message>
+    <message>
+        <source>Agent waiting for permission: answer in its terminal</source>
+        <translation>Agent waiting for permission: answer in its terminal</translation>
+    </message>
+    <message>
+        <source>+ Add activity</source>
+        <translation>+ Add activity</translation>
+    </message>
+    <message>
+        <source>person</source>
+        <translation>person</translation>
+    </message>
+    <message>
+        <source>agent</source>
+        <translation>agent</translation>
+    </message>
+    <message>
+        <source>No space</source>
+        <translation>No space</translation>
+    </message>
+    <message>
+        <source>%1 in %2</source>
+        <translation>%1 in %2</translation>
+    </message>
+    <message>
+        <source>Activity completed: %1</source>
+        <translation>Activity completed: %1</translation>
+    </message>
+</context>
+<context>
+    <name>belka::app::BoardView</name>
+    <message>
+        <source>The board needs the Belka server (Settings → Terminal server).</source>
+        <translation>The board needs the Belka server (Settings → Terminal server).</translation>
+    </message>
+    <message>
+        <source>0 post-its</source>
+        <translation>0 post-its</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n post-it(s)</source>
+        <translation>
+            <numerusform>%n post-it</numerusform>
+            <numerusform>%n post-its</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>author: agents</source>
+        <translation>author: agents</translation>
+    </message>
+    <message>
+        <source>author: person</source>
+        <translation>author: person</translation>
+    </message>
+    <message>
+        <source>author: everyone</source>
+        <translation>author: everyone</translation>
+    </message>
+    <message>
+        <source>created %1</source>
+        <translation>created %1</translation>
+    </message>
+    <message>
+        <source>edited %1</source>
+        <translation>edited %1</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Search</translation>
+    </message>
+    <message>
+        <source>Completed (0)</source>
+        <translation>Completed (0)</translation>
+    </message>
+    <message>
+        <source>Organize</source>
+        <translation>Organize</translation>
+    </message>
+    <message>
+        <source>+ Post-it</source>
+        <translation>+ Post-it</translation>
+    </message>
+    <message>
+        <source>Prioritized</source>
+        <translation>Prioritized</translation>
+    </message>
+    <message>
+        <source>drag a post-it here: it goes to the end · inside the strip, it changes the order</source>
+        <translation>drag a post-it here: it goes to the end · inside the strip, it changes the order</translation>
+    </message>
+    <message>
+        <source>Drag a post-it here to prioritize it</source>
+        <translation>Drag a post-it here to prioritize it</translation>
+    </message>
+    <message>
+        <source>Ideas</source>
+        <translation>Ideas</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Title</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <translation>Color</translation>
+    </message>
+    <message>
+        <source>Remove from queue</source>
+        <translation>Remove from queue</translation>
+    </message>
+    <message>
+        <source>Tags</source>
+        <translation>Tags</translation>
+    </message>
+    <message>
+        <source>+ tag</source>
+        <translation>+ tag</translation>
+    </message>
+    <message>
+        <source>Assignee</source>
+        <translation>Assignee</translation>
+    </message>
+    <message>
+        <source>Links</source>
+        <translation>Links</translation>
+    </message>
+    <message>
+        <source>+ link (worktree:&lt;path&gt;, terminal:&lt;id&gt; or URL)</source>
+        <translation>+ link (worktree:&lt;path&gt;, terminal:&lt;id&gt; or URL)</translation>
+    </message>
+    <message>
+        <source>Complete</source>
+        <translation>Complete</translation>
+    </message>
+    <message>
+        <source>Marks it as done and removes the post-it from the board</source>
+        <translation>Marks it as done and removes the post-it from the board</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>General</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>All</translation>
+    </message>
+    <message>
+        <source>person</source>
+        <translation>person</translation>
+    </message>
+    <message>
+        <source>you</source>
+        <translation>you</translation>
+    </message>
+    <message>
+        <source>nobody</source>
+        <translation>nobody</translation>
+    </message>
+    <message>
+        <source>author: %1</source>
+        <translation>author: %1</translation>
+    </message>
+    <message>
+        <source>Prioritized: %1</source>
+        <translation>Prioritized: %1</translation>
+    </message>
+    <message>
+        <source>saving…</source>
+        <translation>saving…</translation>
+    </message>
+    <message>
+        <source>Not saved: %1</source>
+        <translation>Not saved: %1</translation>
+    </message>
+    <message>
+        <source>Changes saved at %1</source>
+        <translation>Changes saved at %1</translation>
+    </message>
+    <message>
+        <source>New post-it</source>
+        <translation>New post-it</translation>
+    </message>
+    <message>
+        <source>Completed (%1)</source>
+        <translation>Completed (%1)</translation>
+    </message>
+    <message>
+        <source>Completed</source>
+        <translation>Completed</translation>
+    </message>
+    <message>
+        <source>Completed post-its on this board. Reopen returns the post-it to Ideas.</source>
+        <translation>Completed post-its on this board. Reopen returns the post-it to Ideas.</translation>
+    </message>
+    <message>
+        <source>No completed post-its.</source>
+        <translation>No completed post-its.</translation>
+    </message>
+    <message>
+        <source>completed by %1 on %2</source>
+        <translation>completed by %1 on %2</translation>
+    </message>
+    <message>
+        <source>Reopen</source>
+        <translation>Reopen</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>Post-it removed: &lt;b&gt;%1&lt;/b&gt;</source>
+        <translation>Post-it removed: &lt;b&gt;%1&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>drop here: %1</source>
+        <translation>drop here: %1</translation>
+    </message>
+    <message>
+        <source>· %1 in implementation order</source>
+        <translation>· %1 in implementation order</translation>
+    </message>
+    <message>
+        <source>· %1 loose</source>
+        <translation>· %1 loose</translation>
+    </message>
+    <message>
+        <source>%1 completed: %2</source>
+        <translation>%1 completed: %2</translation>
+    </message>
+</context>
+<context>
     <name>belka::app::CloseSpaceDialog</name>
     <message>
         <source>Close the space %1?</source>
