@@ -29,6 +29,8 @@ O script cria:
 
 Se `~/.local/bin` não estiver no `PATH`, o script avisa e mostra a linha para adicionar ao shell.
 
+A interface sai em inglês ou em português, conforme o idioma do sistema. Para mudar, use Configurações → Aparência → Idioma; a troca vale ao reiniciar a Belka.
+
 ## Atualizar
 
 Rode a mesma linha de instalação de novo. O script baixa a versão mais recente, troca o `current` e mantém só as duas versões mais recentes. Os dados não mudam.
