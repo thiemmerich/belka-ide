@@ -55,7 +55,7 @@ QJsonObject withOutdatedHint(const QJsonObject& response, const QString& outdate
 QString describe(const QJsonObject& error)
 {
     if (error.value(QStringLiteral("code")).toString() == QLatin1String("agent_blocked")) {
-        return QStringLiteral("agente bloqueado");
+        return QCoreApplication::translate("BelkaBackend", "blocked agent");
     }
     return error.value(QStringLiteral("message")).toString();
 }
@@ -89,7 +89,7 @@ void finishNote(const QJsonObject& response, const NoteDone& done)
         done(true, *note, {});
         return;
     }
-    done(false, {}, QStringLiteral("resposta inválida do belka-server"));
+    done(false, {}, QCoreApplication::translate("BelkaBackend", "invalid response from belka-server"));
 }
 
 QList<protocol::Note> notesFrom(const QJsonArray& values)
@@ -122,7 +122,7 @@ void finishActivity(const QJsonObject& response, const ActivityDone& done)
         done(true, *activity, {});
         return;
     }
-    done(false, {}, QStringLiteral("resposta inválida do belka-server"));
+    done(false, {}, QCoreApplication::translate("BelkaBackend", "invalid response from belka-server"));
 }
 
 void finishWorktrees(const QJsonObject& response, const WorktreesDone& done)
@@ -171,8 +171,8 @@ void removeById(QList<Item>& items, const QString& id)
 
 QString outdatedDetailText()
 {
-    return QStringLiteral("O belka-server em execução é de uma versão anterior. Reinicie o servidor para usar as novidades; "
-                          "os terminais abertos serão encerrados.");
+    return QCoreApplication::translate("BelkaBackend", "The running belka-server is from an earlier version. Restart the server to use the new features; "
+                          "open terminals will be closed.");
 }
 
 herdr::Snapshot toHerdr(const protocol::Snapshot& state)
@@ -468,7 +468,7 @@ bool BelkaBackend::isRestarting() const
 
 void BelkaBackend::handleRestartTimeout()
 {
-    cancelRestart(QStringLiteral("belka-server não voltou depois do reinício; tentando de novo"));
+    cancelRestart(QCoreApplication::translate("BelkaBackend", "belka-server did not come back after the restart; trying again"));
 }
 
 void BelkaBackend::cancelRestart(const QString& message)
@@ -715,18 +715,18 @@ void BelkaBackend::handleConnectFailed()
     if (!m_lastLaunch.isValid() || m_lastLaunch.elapsed() >= kLaunchGapMs) {
         m_lastLaunch.start();
         if (!QProcess::startDetached(serverExecutable(), {})) {
-            emit errorOccurred(QStringLiteral("não foi possível iniciar o belka-server"));
+            emit errorOccurred(QCoreApplication::translate("BelkaBackend", "could not start belka-server"));
         }
         if (installed::serverOutsideInstall() && !m_installWarned) {
             m_installWarned = true;
-            emit errorOccurred(QStringLiteral("belka-server roda de dentro do AppImage: ao fechar a janela ele para. "
-                                              "Rode o install.sh para resolver."));
+            emit errorOccurred(QCoreApplication::translate("BelkaBackend", "belka-server is running from inside the AppImage: it stops when the window closes. "
+                                              "Run install.sh to fix it."));
         }
     }
     const bool inWindow = m_lastLaunch.elapsed() < kStartupWindowMs;
     if (!inWindow && !m_warned) {
         m_warned = true;
-        emit errorOccurred(QStringLiteral("belka-server não responde; tentando de novo"));
+        emit errorOccurred(QCoreApplication::translate("BelkaBackend", "belka-server is not responding; trying again"));
     }
     m_retryTimer.start(inWindow ? kFastRetryMs : kReconnectMs);
 }
@@ -838,7 +838,7 @@ void BelkaBackend::rebuildSnapshot()
 void BelkaBackend::request(const QString& method, const QJsonObject& params, Reply reply)
 {
     if (!m_connected) {
-        reply(failure(QStringLiteral("not_connected"), QStringLiteral("belka-server não está conectado")));
+        reply(failure(QStringLiteral("not_connected"), QCoreApplication::translate("BelkaBackend", "belka-server is not connected")));
         return;
     }
     const int id = ++m_nextId;
@@ -854,7 +854,7 @@ void BelkaBackend::failPending()
 {
     const QHash<int, Reply> replies = std::exchange(m_replies, {});
     for (const Reply& reply : replies) {
-        reply(failure(QStringLiteral("disconnected"), QStringLiteral("conexão com o belka-server caiu")));
+        reply(failure(QStringLiteral("disconnected"), QCoreApplication::translate("BelkaBackend", "connection to belka-server dropped")));
     }
 }
 
