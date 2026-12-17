@@ -232,6 +232,206 @@
     </message>
 </context>
 <context>
+    <name>belka::app::GitToolView</name>
+    <message>
+        <source>Repository unavailable</source>
+        <translation>Repository unavailable</translation>
+    </message>
+    <message>
+        <source>File unavailable</source>
+        <translation>File unavailable</translation>
+    </message>
+    <message>
+        <source>0 files</source>
+        <translation>0 files</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s)</source>
+        <translation>
+            <numerusform>%n file</numerusform>
+            <numerusform>%n files</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>0 agents</source>
+        <translation>0 agents</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n agent(s)</source>
+        <translation>
+            <numerusform>%n agent</numerusform>
+            <numerusform>%n agents</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>Changes</translation>
+    </message>
+    <message>
+        <source>Remove this worktree</source>
+        <translation>Remove this worktree</translation>
+    </message>
+    <message>
+        <source>Add worktree…</source>
+        <translation>Add worktree…</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Loading…</translation>
+    </message>
+    <message>
+        <source>No changes</source>
+        <translation>No changes</translation>
+    </message>
+    <message>
+        <source>Select a file to see the diff</source>
+        <translation>Select a file to see the diff</translation>
+    </message>
+    <message>
+        <source>Binary file</source>
+        <translation>Binary file</translation>
+    </message>
+    <message>
+        <source>File too large for the side-by-side diff (%1 lines)</source>
+        <translation>File too large for the side-by-side diff (%1 lines)</translation>
+    </message>
+    <message>
+        <source>Review needs the Belka server.</source>
+        <translation>Review needs the Belka server.</translation>
+    </message>
+    <message>
+        <source>No agent has reported the worktree it is working in.</source>
+        <translation>No agent has reported the worktree it is working in.</translation>
+    </message>
+    <message>
+        <source>%1 (blocked)</source>
+        <translation>%1 (blocked)</translation>
+    </message>
+    <message>
+        <source>No agent in this space.</source>
+        <translation>No agent in this space.</translation>
+    </message>
+    <message>
+        <source>This agent is at a permission dialog. Answer in its terminal first.</source>
+        <translation>This agent is at a permission dialog. Answer in its terminal first.</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>Review</translation>
+    </message>
+    <message>
+        <source>Review: %1</source>
+        <translation>Review: %1</translation>
+    </message>
+    <message>
+        <source>%1 · base %2</source>
+        <translation>%1 · base %2</translation>
+    </message>
+    <message>
+        <source>&lt;span style=&quot;color:%1&quot;&gt;%2/%3&lt;/span&gt; files</source>
+        <translation>&lt;span style=&quot;color:%1&quot;&gt;%2/%3&lt;/span&gt; files</translation>
+    </message>
+    <message>
+        <source>No differences</source>
+        <translation>No differences</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n difference(s)</source>
+        <translation>
+            <numerusform>%n difference</numerusform>
+            <numerusform>%n differences</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Folder tree</source>
+        <translation>Folder tree</translation>
+    </message>
+    <message>
+        <source>File list</source>
+        <translation>File list</translation>
+    </message>
+    <message>
+        <source>Expand all</source>
+        <translation>Expand all</translation>
+    </message>
+    <message>
+        <source>Collapse all</source>
+        <translation>Collapse all</translation>
+    </message>
+    <message>
+        <source>Pending comments: 0</source>
+        <translation>Pending comments: 0</translation>
+    </message>
+    <message>
+        <source>Send review (0)</source>
+        <translation>Send review (0)</translation>
+    </message>
+    <message>
+        <source>Approve</source>
+        <translation>Approve</translation>
+    </message>
+    <message>
+        <source>Close file (Ctrl+F4)</source>
+        <translation>Close file (Ctrl+F4)</translation>
+    </message>
+    <message>
+        <source>Terminal</source>
+        <translation>Terminal</translation>
+    </message>
+    <message>
+        <source>Back to the agent&apos;s terminal (Esc)</source>
+        <translation>Back to the agent&apos;s terminal (Esc)</translation>
+    </message>
+    <message>
+        <source>Previous difference</source>
+        <translation>Previous difference</translation>
+    </message>
+    <message>
+        <source>Next difference</source>
+        <translation>Next difference</translation>
+    </message>
+    <message>
+        <source>Previous file</source>
+        <translation>Previous file</translation>
+    </message>
+    <message>
+        <source>Next file</source>
+        <translation>Next file</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Side by side</translation>
+    </message>
+    <message>
+        <source>Unified</source>
+        <translation>Unified</translation>
+    </message>
+    <message>
+        <source>Mark as reviewed</source>
+        <translation>Mark as reviewed</translation>
+    </message>
+    <message>
+        <source>Ask the agent: set_worktree(&quot;&lt;worktree path&gt;&quot;)</source>
+        <translation>Ask the agent: set_worktree(&quot;&lt;worktree path&gt;&quot;)</translation>
+    </message>
+    <message>
+        <source>Send to agent</source>
+        <translation>Send to agent</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copy</translation>
+    </message>
+    <message>
+        <source>Pending comments: %1</source>
+        <translation>Pending comments: %1</translation>
+    </message>
+    <message>
+        <source>Send review (%1)</source>
+        <translation>Send review (%1)</translation>
+    </message>
+</context>
+<context>
     <name>belka::app::ImportDialog</name>
     <message>
         <source>Import from herdr</source>
@@ -604,6 +804,13 @@
     <message>
         <source>Version %1</source>
         <translation>Version %1</translation>
+    </message>
+</context>
+<context>
+    <name>belka::diff::SideBySideDiffView</name>
+    <message>
+        <source>Current version</source>
+        <translation>Current version</translation>
     </message>
 </context>
 <context>

@@ -12,6 +12,7 @@ private slots:
     void settingsRestartNoticeIsPortuguese();
     void pluralArgumentIsPortuguese();
     void zeroCountIsPluralInPortuguese();
+    void gitFileCountKeepsZeroPlural();
 };
 
 void TstTranslations::initTestCase()
@@ -42,6 +43,13 @@ void TstTranslations::zeroCountIsPluralInPortuguese()
     QCOMPARE(QCoreApplication::translate("belka::app::ImportDialog", "0 spaces imported"), QStringLiteral("0 spaces importados"));
     QCOMPARE(QCoreApplication::translate("ImportDialog", "%n agent(s)", nullptr, 1), QStringLiteral("1 agente"));
     QCOMPARE(QCoreApplication::translate("ImportDialog", "%n agent(s)", nullptr, 2), QStringLiteral("2 agentes"));
+}
+
+void TstTranslations::gitFileCountKeepsZeroPlural()
+{
+    QCOMPARE(QCoreApplication::translate("belka::app::GitToolView", "0 files"), QStringLiteral("0 arquivos"));
+    QCOMPARE(QCoreApplication::translate("belka::app::GitToolView", "%n file(s)", nullptr, 1), QStringLiteral("1 arquivo"));
+    QCOMPARE(QCoreApplication::translate("belka::app::GitToolView", "%n file(s)", nullptr, 3), QStringLiteral("3 arquivos"));
 }
 
 QTEST_MAIN(TstTranslations)

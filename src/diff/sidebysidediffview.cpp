@@ -637,7 +637,7 @@ void SideBySideDiffView::Private::refresh()
     strip->currentChunk = currentChunk;
 
     leftHeader->setText(document.leftTitle);
-    rightHeader->setText(QStringLiteral("Versão atual"));
+    rightHeader->setText(tr("Current version"));
     leftHeader->setVisible(leftShown);
     leftFiller->setVisible(leftShown);
     rightHeader->setVisible(rightShown);
