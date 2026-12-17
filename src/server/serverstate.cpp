@@ -18,6 +18,7 @@ namespace {
 
 constexpr int kMaxTerminalSize = 1000;
 constexpr int kCloseGraceMs = 2000;
+constexpr int kSubmitDelayMs = 150;
 
 bool validSize(int cols, int rows)
 {
@@ -522,7 +523,11 @@ Result<Empty> ServerState::prompt(const QString& terminalId, const QString& text
         return R::failure(QStringLiteral("bad_request"), QStringLiteral("terminal não está ativo"));
     }
     it->session->write(text.toUtf8());
-    it->session->write(QByteArrayLiteral("\r"));
+    QTimer::singleShot(kSubmitDelayMs, this, [this, terminalId] {
+        const auto submitted = m_terminals.constFind(terminalId);
+        if (submitted != m_terminals.constEnd() && submitted->session)
+            submitted->session->write(QByteArrayLiteral("\r"));
+    });
     return R::success(Empty {});
 }
 
