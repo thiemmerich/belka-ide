@@ -5,6 +5,7 @@
 #include <QColor>
 #include <QFontDatabase>
 #include <QFontMetrics>
+#include <QFocusEvent>
 #include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QImage>
@@ -166,6 +167,8 @@ private slots:
     void shiftPageUpScrollsOneScreen();
     void doubleClickSelectsWord();
     void hiddenCursorKeepsScreen();
+    void focusReportsToProgramWhenModeOn();
+    void focusReportsNothingWhenModeOff();
     void partialUpdateRepaintsOnlyChangedCells();
     void bulkFeedPaintsOnce();
     void biggerFontShrinksGrid();
@@ -282,6 +285,32 @@ void TstTerminalWidget::wheelBecomesArrowsOnAltScreen()
     QTRY_VERIFY(widget.screenText().contains(QStringLiteral("READY")));
     sendWheel(widget, QPointF(0, 0), 120);
     QTRY_VERIFY(widget.screenText().contains(QStringLiteral("^[A^[A^[AEND")));
+}
+
+void TstTerminalWidget::focusReportsToProgramWhenModeOn()
+{
+    TerminalWidget widget;
+    widget.feed("\x1b[?1004h");
+    QVERIFY(widget.start(QStringLiteral("/bin/sh"), QStringList {QStringLiteral("-c"), captureScript(6)}));
+    QTRY_VERIFY(widget.screenText().contains(QStringLiteral("READY")));
+    QFocusEvent in(QEvent::FocusIn);
+    QApplication::sendEvent(&widget, &in);
+    QFocusEvent out(QEvent::FocusOut);
+    QApplication::sendEvent(&widget, &out);
+    QTRY_VERIFY(widget.screenText().contains(QStringLiteral("^[I^[OEND")));
+}
+
+void TstTerminalWidget::focusReportsNothingWhenModeOff()
+{
+    TerminalWidget widget;
+    QVERIFY(widget.start(QStringLiteral("/bin/sh"), QStringList {QStringLiteral("-c"), captureScript(1)}));
+    QTRY_VERIFY(widget.screenText().contains(QStringLiteral("READY")));
+    QFocusEvent in(QEvent::FocusIn);
+    QApplication::sendEvent(&widget, &in);
+    QFocusEvent out(QEvent::FocusOut);
+    QApplication::sendEvent(&widget, &out);
+    QTest::keyClick(&widget, Qt::Key_X);
+    QTRY_VERIFY(widget.screenText().contains(QStringLiteral("xEND")));
 }
 
 void TstTerminalWidget::wheelWithoutModesScrollsLocally()
