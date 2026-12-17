@@ -3,6 +3,7 @@
 #include <git2.h>
 
 #include <QByteArray>
+#include <QCoreApplication>
 #include <QFile>
 #include <QIODevice>
 
@@ -346,13 +347,13 @@ std::optional<FileDiff> Repository::fileDiff(const QString& baseRef, const QStri
         return std::nullopt;
 
     if (git_diff_num_deltas(comparison.diff.get()) == 0) {
-        setError(error, "Sem alterações em " + path);
+        setError(error, QCoreApplication::translate("Repository", "No changes in %1").arg(path));
         return std::nullopt;
     }
 
     const std::optional<FileChange> change = changeOf(git_diff_get_delta(comparison.diff.get(), 0));
     if (!change) {
-        setError(error, "Sem alterações em " + path);
+        setError(error, QCoreApplication::translate("Repository", "No changes in %1").arg(path));
         return std::nullopt;
     }
 

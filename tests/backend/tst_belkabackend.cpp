@@ -98,10 +98,13 @@ private:
                              QJsonObject {{QStringLiteral("spaces"), QJsonArray()},
                                           {QStringLiteral("terminals"), QJsonArray()}});
             } else if (method == QLatin1String("note.list")) {
-                reply.insert(QStringLiteral("error"),
-                             QJsonObject {{QStringLiteral("code"), QStringLiteral("bad_request")},
-                                          {QStringLiteral("message"),
-                                           QStringLiteral("método desconhecido: note.list")}});
+                QJsonObject error {{QStringLiteral("code"), QStringLiteral("bad_request")},
+                                   {QStringLiteral("message"), m_keyedErrors ? QStringLiteral("unknown method: note.list")
+                                                                              : QStringLiteral("método desconhecido: note.list")}};
+                if (m_keyedErrors) {
+                    error.insert(QStringLiteral("key"), QStringLiteral("unknown_method"));
+                }
+                reply.insert(QStringLiteral("error"), error);
             } else {
                 reply.insert(QStringLiteral("result"), QJsonObject());
             }
@@ -112,6 +115,9 @@ private:
     QLocalServer m_server;
     QJsonObject m_info;
     QHash<QLocalSocket*, QByteArray> m_buffers;
+
+public:
+    bool m_keyedErrors = false;
 };
 
 void createShellThrough(backend::BelkaBackend& agentBackend, const QString& spaceId, QString& paneId)
@@ -145,6 +151,7 @@ private slots:
     void configureSpaceUpdatesWorkspacePatterns();
     void notesRoundTripThroughServer();
     void outdatedRuleFollowsBinaryAndStart();
+    void outdatedServerIsReportedOnceAndHintsUnknownMethods_data();
     void outdatedServerIsReportedOnceAndHintsUnknownMethods();
     void restartServerReconnectsAfterShutdown();
     void restartSurvivesShutdownWithoutReply();
@@ -498,12 +505,21 @@ void TstBelkaBackend::outdatedRuleFollowsBinaryAndStart()
     QVERIFY(!backend::isServerOutdated(info(now.addSecs(-3600), local), missing));
 }
 
+void TstBelkaBackend::outdatedServerIsReportedOnceAndHintsUnknownMethods_data()
+{
+    QTest::addColumn<bool>("keyedErrors");
+    QTest::newRow("server without key") << false;
+    QTest::newRow("server with unknown_method key") << true;
+}
+
 void TstBelkaBackend::outdatedServerIsReportedOnceAndHintsUnknownMethods()
 {
+    QFETCH(bool, keyedErrors);
     QTemporaryDir dir;
     const QString socketPath = dir.path() + QStringLiteral("/fake.sock");
     qputenv("BELKA_SOCKET_PATH", socketPath.toLocal8Bit());
     FakeServer fake(socketPath, QJsonObject {{QStringLiteral("version"), QStringLiteral("0.1.0")}});
+    fake.m_keyedErrors = keyedErrors;
 
     backend::BelkaBackend agentBackend;
     QSignalSpy outdated(&agentBackend, &backend::AgentBackend::serverOutdated);

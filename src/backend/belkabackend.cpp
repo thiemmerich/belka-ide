@@ -36,13 +36,96 @@ QJsonObject failure(const QString& code, const QString& message)
     return {{QStringLiteral("error"), QJsonObject {{QStringLiteral("code"), code}, {QStringLiteral("message"), message}}}};
 }
 
+struct ErrorText {
+    const char* key;
+    const char* english;
+};
+
+constexpr ErrorText kErrorTexts[] = {
+    {"space_name_empty", QT_TRANSLATE_NOOP("BelkaErrors", "space name is empty")},
+    {"space_folder_missing", QT_TRANSLATE_NOOP("BelkaErrors", "space folder does not exist")},
+    {"id_generation_failed", QT_TRANSLATE_NOOP("BelkaErrors", "could not generate an id")},
+    {"database_write_failed", QT_TRANSLATE_NOOP("BelkaErrors", "could not write to the database")},
+    {"space_not_found", QT_TRANSLATE_NOOP("BelkaErrors", "space not found")},
+    {"invalid_terminal_size", QT_TRANSLATE_NOOP("BelkaErrors", "invalid terminal size")},
+    {"terminal_folder_missing", QT_TRANSLATE_NOOP("BelkaErrors", "terminal folder does not exist")},
+    {"command_empty", QT_TRANSLATE_NOOP("BelkaErrors", "command is empty")},
+    {"terminal_spawn_failed", QT_TRANSLATE_NOOP("BelkaErrors", "could not open the terminal")},
+    {"terminal_not_found", QT_TRANSLATE_NOOP("BelkaErrors", "terminal not found")},
+    {"terminal_name_empty", QT_TRANSLATE_NOOP("BelkaErrors", "terminal name is empty")},
+    {"terminal_still_running", QT_TRANSLATE_NOOP("BelkaErrors", "terminal is still running")},
+    {"terminal_without_agent_session", QT_TRANSLATE_NOOP("BelkaErrors", "terminal has no agent session")},
+    {"terminal_not_running", QT_TRANSLATE_NOOP("BelkaErrors", "terminal is not running")},
+    {"terminal_not_agent", QT_TRANSLATE_NOOP("BelkaErrors", "terminal is not an agent")},
+    {"agent_waiting_confirmation", QT_TRANSLATE_NOOP("BelkaErrors", "agent is waiting for confirmation")},
+    {"invalid_status", QT_TRANSLATE_NOOP("BelkaErrors", "invalid status")},
+    {"board_not_found", QT_TRANSLATE_NOOP("BelkaErrors", "board not found")},
+    {"note_not_found", QT_TRANSLATE_NOOP("BelkaErrors", "post-it not found")},
+    {"note_not_queued", QT_TRANSLATE_NOOP("BelkaErrors", "post-it is not in the queue")},
+    {"done_note_not_found", QT_TRANSLATE_NOOP("BelkaErrors", "done post-it not found")},
+    {"undo_expired", QT_TRANSLATE_NOOP("BelkaErrors", "undo expired or does not exist")},
+    {"activity_text_empty", QT_TRANSLATE_NOOP("BelkaErrors", "activity text is empty")},
+    {"activity_not_found", QT_TRANSLATE_NOOP("BelkaErrors", "activity not found")},
+    {"worktree_path_not_absolute", QT_TRANSLATE_NOOP("BelkaErrors", "worktree path must be absolute")},
+    {"worktree_not_git", QT_TRANSLATE_NOOP("BelkaErrors", "path is not a git worktree")},
+    {"worktree_not_set", QT_TRANSLATE_NOOP("BelkaErrors", "worktree was not set by this terminal")},
+    {"terminal_without_agent_command", QT_TRANSLATE_NOOP("BelkaErrors", "terminal has no agent command")},
+    {"agent_already_running", QT_TRANSLATE_NOOP("BelkaErrors", "agent is already running")},
+    {"agent_already_starting", QT_TRANSLATE_NOOP("BelkaErrors", "agent is already starting")},
+    {"terminal_busy", QT_TRANSLATE_NOOP("BelkaErrors", "another program is running in this terminal")},
+    {"agent_stop_before_forget", QT_TRANSLATE_NOOP("BelkaErrors", "stop the agent before forgetting its command")},
+    {"agent_not_running", QT_TRANSLATE_NOOP("BelkaErrors", "no agent is running in this terminal")},
+    {"agent_working", QT_TRANSLATE_NOOP("BelkaErrors", "agent is working")},
+    {"invalid_token", QT_TRANSLATE_NOOP("BelkaErrors", "invalid token")},
+    {"command_not_known_agent",
+     QT_TRANSLATE_NOOP("BelkaErrors", "command must start with a known agent, such as claude or codex")},
+    {"command_shell_characters", QT_TRANSLATE_NOOP("BelkaErrors", "command contains disallowed shell characters")},
+    {"note_title_empty", QT_TRANSLATE_NOOP("BelkaErrors", "post-it title is empty")},
+    {"note_color_unknown", QT_TRANSLATE_NOOP("BelkaErrors", "unknown post-it color: %1")},
+    {"unknown_method", QT_TRANSLATE_NOOP("BelkaErrors", "unknown method: %1")},
+    {"server_already_running", QT_TRANSLATE_NOOP("BelkaErrors", "another belka-server instance is already running")},
+    {"invalid_json", QT_TRANSLATE_NOOP("BelkaErrors", "invalid JSON")},
+    {"connection_already_identified", QT_TRANSLATE_NOOP("BelkaErrors", "connection is already identified")},
+    {"not_own_terminal", QT_TRANSLATE_NOOP("BelkaErrors", "only valid for the terminal itself")},
+    {"manager_only", QT_TRANSLATE_NOOP("BelkaErrors", "only the space manager can do this")},
+    {"manager_not_own_terminal", QT_TRANSLATE_NOOP("BelkaErrors", "the manager does not act on its own terminal")},
+    {"outside_space", QT_TRANSLATE_NOOP("BelkaErrors", "outside this terminal's space")},
+    {"window_only", QT_TRANSLATE_NOOP("BelkaErrors", "only the window can do this")},
+    {"outside_board", QT_TRANSLATE_NOOP("BelkaErrors", "outside this terminal's board")},
+    {"outside_activities", QT_TRANSLATE_NOOP("BelkaErrors", "outside this terminal's activities")},
+};
+
+QString translatedError(const char* english, const QString& message)
+{
+    const QString source = QString::fromLatin1(english);
+    const QString translated = QCoreApplication::translate("BelkaErrors", english);
+    const qsizetype placeholder = source.indexOf(QStringLiteral("%1"));
+    if (placeholder < 0) {
+        return translated;
+    }
+    const QString prefix = source.left(placeholder);
+    const QString suffix = source.mid(placeholder + 2);
+    if (message.size() < prefix.size() + suffix.size() || !message.startsWith(prefix) || !message.endsWith(suffix)) {
+        return message;
+    }
+    return translated.arg(message.mid(prefix.size(), message.size() - prefix.size() - suffix.size()));
+}
+
+bool isUnknownMethodError(const QJsonObject& error)
+{
+    if (error.value(QStringLiteral("key")).toString() == QLatin1String("unknown_method")) {
+        return true;
+    }
+    return error.value(QStringLiteral("message")).toString().startsWith(QStringLiteral("método desconhecido"));
+}
+
 QJsonObject withOutdatedHint(const QJsonObject& response, const QString& outdatedDetail)
 {
     if (outdatedDetail.isEmpty()) {
         return response;
     }
     const QJsonObject error = response.value(QStringLiteral("error")).toObject();
-    if (!error.value(QStringLiteral("message")).toString().startsWith(QStringLiteral("método desconhecido"))) {
+    if (!isUnknownMethodError(error)) {
         return response;
     }
     QJsonObject patched = response;
@@ -57,7 +140,14 @@ QString describe(const QJsonObject& error)
     if (error.value(QStringLiteral("code")).toString() == QLatin1String("agent_blocked")) {
         return QCoreApplication::translate("BelkaBackend", "blocked agent");
     }
-    return error.value(QStringLiteral("message")).toString();
+    const QString key = error.value(QStringLiteral("key")).toString();
+    const QString message = error.value(QStringLiteral("message")).toString();
+    for (const ErrorText& entry : kErrorTexts) {
+        if (key == QLatin1String(entry.key)) {
+            return translatedError(entry.english, message);
+        }
+    }
+    return message;
 }
 
 void finish(const QJsonObject& response, const Done& done, const QString& id)
@@ -873,6 +963,11 @@ void BelkaBackend::failPending()
     for (const Reply& reply : replies) {
         reply(failure(QStringLiteral("disconnected"), QCoreApplication::translate("BelkaBackend", "connection to belka-server dropped")));
     }
+}
+
+QString serverErrorText(const QJsonObject& error)
+{
+    return describe(error);
 }
 
 }

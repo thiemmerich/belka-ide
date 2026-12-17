@@ -1,6 +1,8 @@
 #include "app/language.h"
+#include "backend/belkabackend.h"
 
 #include <QCoreApplication>
+#include <QJsonObject>
 #include <QTest>
 
 class TstTranslations : public QObject {
@@ -13,6 +15,8 @@ private slots:
     void pluralArgumentIsPortuguese();
     void zeroCountIsPluralInPortuguese();
     void gitFileCountKeepsZeroPlural();
+    void serverErrorKeyIsPortuguese();
+    void serverErrorWithoutKeyKeepsMessage();
 };
 
 void TstTranslations::initTestCase()
@@ -50,6 +54,31 @@ void TstTranslations::gitFileCountKeepsZeroPlural()
     QCOMPARE(QCoreApplication::translate("belka::app::GitToolView", "0 files"), QStringLiteral("0 arquivos"));
     QCOMPARE(QCoreApplication::translate("belka::app::GitToolView", "%n file(s)", nullptr, 1), QStringLiteral("1 arquivo"));
     QCOMPARE(QCoreApplication::translate("belka::app::GitToolView", "%n file(s)", nullptr, 3), QStringLiteral("3 arquivos"));
+}
+
+void TstTranslations::serverErrorKeyIsPortuguese()
+{
+    const QJsonObject notFound {{QStringLiteral("code"), QStringLiteral("not_found")},
+                                {QStringLiteral("key"), QStringLiteral("terminal_not_found")},
+                                {QStringLiteral("message"), QStringLiteral("terminal not found")}};
+    QCOMPARE(belka::backend::serverErrorText(notFound), QStringLiteral("terminal não encontrado"));
+
+    const QJsonObject unknown {{QStringLiteral("code"), QStringLiteral("bad_request")},
+                               {QStringLiteral("key"), QStringLiteral("unknown_method")},
+                               {QStringLiteral("message"), QStringLiteral("unknown method: note.list")}};
+    QCOMPARE(belka::backend::serverErrorText(unknown), QStringLiteral("método desconhecido: note.list"));
+}
+
+void TstTranslations::serverErrorWithoutKeyKeepsMessage()
+{
+    const QJsonObject legacy {{QStringLiteral("code"), QStringLiteral("not_found")},
+                              {QStringLiteral("message"), QStringLiteral("terminal não encontrado")}};
+    QCOMPARE(belka::backend::serverErrorText(legacy), QStringLiteral("terminal não encontrado"));
+
+    const QJsonObject unknownKey {{QStringLiteral("code"), QStringLiteral("not_found")},
+                                  {QStringLiteral("key"), QStringLiteral("key_from_the_future")},
+                                  {QStringLiteral("message"), QStringLiteral("something new")}};
+    QCOMPARE(belka::backend::serverErrorText(unknownKey), QStringLiteral("something new"));
 }
 
 QTEST_MAIN(TstTranslations)

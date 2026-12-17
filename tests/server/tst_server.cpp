@@ -2091,7 +2091,7 @@ void TstServer::agentRefusesWhenOtherProgramIsInFront()
     QVERIFY(waitUntil([&] { return readText(control, terminalId).contains(QStringLiteral("ready")); }));
     QTest::qWait(200);
 
-    const QString busy = QStringLiteral("há outro programa rodando nesse terminal");
+    const QString busy = QStringLiteral("another program is running in this terminal");
     const QJsonObject started = control.request(QStringLiteral("agent.start"), {{QStringLiteral("terminalId"), terminalId}});
     QCOMPARE(errorCodeOf(started), QStringLiteral("bad_request"));
     QCOMPARE(started.value(QStringLiteral("error")).toObject().value(QStringLiteral("message")).toString(), busy);
@@ -2150,8 +2150,10 @@ void TstServer::agentForgetsSavedCommandAndBecomesShell()
                                                            {{QStringLiteral("terminalId"), terminalId}}));
     QVERIFY(forgotten.value(QStringLiteral("agentCommand")).isNull());
     const QJsonObject started = control.request(QStringLiteral("agent.start"), {{QStringLiteral("terminalId"), terminalId}});
+    QCOMPARE(started.value(QStringLiteral("error")).toObject().value(QStringLiteral("key")).toString(),
+             QStringLiteral("terminal_without_agent_command"));
     QCOMPARE(started.value(QStringLiteral("error")).toObject().value(QStringLiteral("message")).toString(),
-             QStringLiteral("o terminal não tem comando de agente"));
+             QStringLiteral("terminal has no agent command"));
 }
 
 void TstServer::agentStartResumesStoppedTerminalAfterRestart()
