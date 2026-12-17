@@ -67,15 +67,20 @@ SendReviewDialog::SendReviewDialog(const ReviewSession& session, const QString& 
     d->worktree = worktree;
 
     setWindowTitle(tr("Send review"));
-    setStyleSheet(QStringLiteral(
-        "QDialog { background: #2B2D30; }"
-        "QLabel, QRadioButton { color: #C8CCD4; background: transparent; }"
-        "QSpinBox, QComboBox { background: #1E1F22; color: #C8CCD4; border: 1px solid #3C3E42; padding: 2px 4px; }"
-        "QPlainTextEdit { background: #1E1F22; color: #BCBEC4; border: 1px solid #3C3E42; }"
-        "QPushButton { color: #C8CCD4; background: #3C3F41; border: none; padding: 5px 14px; }"
-        "QPushButton#send { background: %1; color: %2; }"
-        "QPushButton#send:disabled { background: #3C3E42; color: #7F8691; }")
-                             .arg(theme::accent().name(), theme::accentText().name()));
+    const auto applyStyle = [this] {
+        setStyleSheet(QStringLiteral(
+                          "QDialog { background: #2B2D30; }"
+                          "QLabel, QRadioButton { color: #C8CCD4; background: transparent; }"
+                          "QSpinBox { background: #1E1F22; color: #C8CCD4; border: 1px solid #3C3E42; padding: 2px 4px; }"
+                          "QPlainTextEdit { background: #1E1F22; color: #BCBEC4; border: 1px solid #3C3E42; }"
+                          "QPushButton { color: #C8CCD4; background: #3C3F41; border: none; padding: 5px 14px; }"
+                          "QPushButton#send { background: %1; color: %2; }"
+                          "QPushButton#send:disabled { background: #3C3E42; color: #7F8691; }")
+                          .arg(theme::accent().name(), theme::accentText().name())
+                      + theme::comboStyleSheet());
+    };
+    applyStyle();
+    connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::accentChanged, this, applyStyle);
 
     d->agentRadio = new QRadioButton(tr("Prompt to the agent"), this);
     d->agentCombo = new QComboBox(this);

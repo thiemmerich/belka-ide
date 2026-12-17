@@ -163,7 +163,8 @@ QString gitToolStyleSheet()
     )")
         .arg(hex(theme::chrome), hex(theme::island), QString::number(theme::islandRadius), hex(theme::islandToolbar),
              hex(theme::separator), hex(theme::text), hex(theme::textDim), hex(kTitleColor), theme::css(theme::accentSoft()),
-             theme::accent().name(), hex(theme::hover), theme::accentText().name());
+             theme::accent().name(), hex(theme::hover), theme::accentText().name())
+        + theme::comboStyleSheet();
 }
 
 int rowHeight()

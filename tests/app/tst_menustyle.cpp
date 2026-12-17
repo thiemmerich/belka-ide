@@ -56,7 +56,7 @@ void TstMenuStyle::selectionFollowsAccent()
 void TstMenuStyle::comboStyleSheetFollowsAccent()
 {
     theme::setAccent(theme::Accent::Orange);
-    const QString sheet = belka::app::comboStyleSheet();
+    const QString sheet = theme::comboStyleSheet();
     QVERIFY(sheet.contains(QStringLiteral("QComboBox QAbstractItemView")));
     QVERIFY(sheet.contains(QStringLiteral("selection-background-color: ") + theme::accent().name()));
     QVERIFY(!sheet.contains(QStringLiteral("%1")));

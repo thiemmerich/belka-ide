@@ -8,7 +8,6 @@
 #include "app/language.h"
 #include "app/messagedialog.h"
 #include "app/mcpsetup.h"
-#include "app/menustyle.h"
 #include "app/serverrestart.h"
 #include "backend/agentbackend.h"
 #include "backend/belkabackend.h"
@@ -330,7 +329,7 @@ QString settingsStyleSheet()
                .arg(theme::hover.name())
                .arg(theme::sidebarSelection.name())
                .arg(theme::separator.name())
-           + comboStyleSheet();
+           + theme::comboStyleSheet();
 }
 
 void styleSegment(QPushButton* button)

@@ -171,16 +171,9 @@ QString boardStyleSheet()
         #boardBar { background: #2B2D30; border-bottom: 1px solid #393B40; }
         #chipsScroll, #chipsScroll > QWidget#qt_scrollarea_viewport, #chipRow,
         #tagScroll, #tagScroll > QWidget#qt_scrollarea_viewport, #tagRow { background: transparent; border: none; }
-        QComboBox, QLineEdit, QPlainTextEdit {
+        QLineEdit, QPlainTextEdit {
             background: #1E1F22; color: #C8CCD4; border: 1px solid #393B40; border-radius: 4px;
             padding: 4px 8px; selection-background-color: %1; selection-color: %2;
-        }
-        QComboBox::drop-down { border: none; width: 18px; }
-        QComboBox::down-arrow { width: 0px; height: 0px; border-left: 4px solid transparent;
-                                border-right: 4px solid transparent; border-top: 5px solid #7F8691; }
-        QComboBox QAbstractItemView {
-            background: #1E1F22; color: #C8CCD4; border: 1px solid #393B40; outline: none;
-            selection-background-color: %1; selection-color: %2;
         }
         QLabel, QCheckBox { color: #C8CCD4; background: transparent; }
         QToolButton[chip="true"] {
@@ -241,7 +234,8 @@ QString boardStyleSheet()
     )")
         .arg(theme::accent().name())
         .arg(theme::accentText().name())
-        .arg(theme::css(theme::accentSoft()));
+        .arg(theme::css(theme::accentSoft()))
+        + theme::comboStyleSheet();
 }
 
 }
