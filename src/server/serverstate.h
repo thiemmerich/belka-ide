@@ -11,11 +11,14 @@
 #include <QStringList>
 
 #include <QDeadlineTimer>
+#include <QElapsedTimer>
 
 #include <memory>
 #include <optional>
 #include <optional>
 #include <utility>
+
+class QTimer;
 
 namespace belka::server {
 
@@ -154,6 +157,14 @@ private:
         QDeadlineTimer deadline;
     };
 
+    struct MetaThrottle {
+        QElapsedTimer sinceEmit;
+        QTimer* trailing = nullptr;
+        bool emitted = false;
+        QString title;
+        QString cwd;
+    };
+
     bool boardExists(const QString& boardId) const;
     Result<Empty> typeIntoIdleAgent(const QString& terminalId, const QString& text);
     Result<QList<protocol::Note>> commitQueue(const QList<protocol::Note>& before, const QList<protocol::Note>& after,
@@ -170,6 +181,8 @@ private:
     void onTitleChanged(const QString& terminalId, TerminalSession* session, const QString& title);
     void onForegroundCwdChanged(const QString& terminalId, TerminalSession* session, const QString& cwd);
     void onExited(const QString& terminalId, TerminalSession* session, int exitCode);
+    void publishMeta(const QString& terminalId);
+    void emitMeta(const QString& terminalId);
     void log(const QString& message) const;
 
     QString m_dataDir;
@@ -179,6 +192,7 @@ private:
     QHash<QString, Entry> m_terminals;
     QHash<QString, PendingUndo> m_undos;
     QHash<QString, PendingActivityUndo> m_activityUndos;
+    QHash<QString, MetaThrottle> m_metaThrottle;
     int m_undoWindowMs = 10000;
     bool m_ready = false;
     QString m_error;

@@ -94,7 +94,7 @@ Terminal { "id": "t3", "spaceId": "s1", "name": "claude", "cwd": "/home/user/src
 |---|---|
 | `space.created`, `space.updated` | `Space` |
 | `space.closed` | `{ "spaceId" }` |
-| `terminal.created`, `terminal.updated` | `Terminal` (nome, título, agente, `alive`, `exitCode`) |
+| `terminal.created`, `terminal.updated` | `Terminal` (nome, título, agente, `alive`, `exitCode`). Mudança só de título ou cwd sai no máximo 1 vez por segundo por terminal, com a última mudança no fim da janela; mudança de estado do agente não tem esse limite. |
 | `terminal.closed` | `{ "terminalId", "spaceId" }` |
 | `terminal.status_changed` | `{ "terminalId", "status", "agent" }` |
 | `note.created`, `note.updated` | `Note` (também o `note.created` do desfazer) |
