@@ -24,6 +24,8 @@ Um ambiente nativo para acompanhar, coordenar e revisar agentes de código. Os a
 
 - **MCP para os agentes.** O `belka-mcp` dá aos agentes o quadro, as atividades e a worktree, e ensina as regras de uso. Funciona com qualquer agente que fale MCP (Claude Code, Codex e outros).
 
+A interface está em inglês e em português. A escolha fica em Configurações → Aparência → Idioma (Sistema, Português (Brasil) ou English) e vale ao reiniciar a Belka.
+
 ## Instalar
 
 | Plataforma | Pacote | Situação |

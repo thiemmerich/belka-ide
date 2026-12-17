@@ -92,6 +92,10 @@
             <numerusform>%n agentes</numerusform>
         </translation>
     </message>
+    <message>
+        <source>0 agents</source>
+        <translation>0 agentes</translation>
+    </message>
 </context>
 <context>
     <name>McpSetup</name>
@@ -275,6 +279,10 @@
     <message>
         <source>Close</source>
         <translation>Fechar</translation>
+    </message>
+    <message>
+        <source>0 spaces imported</source>
+        <translation>0 spaces importados</translation>
     </message>
 </context>
 <context>
