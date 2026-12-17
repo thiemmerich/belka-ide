@@ -260,6 +260,10 @@
         <source>outside this terminal&apos;s activities</source>
         <translation>outside this terminal&apos;s activities</translation>
     </message>
+    <message>
+        <source>command turns off the agent&apos;s permission prompts; only the window can start it that way</source>
+        <translation>command turns off the agent&apos;s permission prompts; only the window can start it that way</translation>
+    </message>
 </context>
 <context>
     <name>CLI</name>

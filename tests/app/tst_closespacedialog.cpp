@@ -7,16 +7,16 @@
 #include <QTest>
 #include <QTimer>
 
-namespace herdr = belka::herdr;
+namespace model = belka::model;
 using belka::app::CloseSpaceDialog;
 using belka::app::closeSpaceNotesText;
 using belka::app::closeSpaceTerminalsHtml;
 
 namespace {
 
-herdr::Agent agentNamed(const QString& title, herdr::AgentStatus status)
+model::Agent agentNamed(const QString& title, model::AgentStatus status)
 {
-    herdr::Agent agent;
+    model::Agent agent;
     agent.paneId = title;
     agent.workspaceId = QStringLiteral("w1");
     agent.title = title;
@@ -24,11 +24,11 @@ herdr::Agent agentNamed(const QString& title, herdr::AgentStatus status)
     return agent;
 }
 
-QList<herdr::Agent> manyAgents(int count)
+QList<model::Agent> manyAgents(int count)
 {
-    QList<herdr::Agent> agents;
+    QList<model::Agent> agents;
     for (int i = 0; i < count; ++i)
-        agents.append(agentNamed(QStringLiteral("agent-%1").arg(i), herdr::AgentStatus::Idle));
+        agents.append(agentNamed(QStringLiteral("agent-%1").arg(i), model::AgentStatus::Idle));
     return agents;
 }
 
@@ -52,9 +52,9 @@ private slots:
 
 void TstCloseSpaceDialog::htmlMarksWorkingAndBlockedAgents()
 {
-    const QString html = closeSpaceTerminalsHtml({agentNamed(QStringLiteral("alpha"), herdr::AgentStatus::Working),
-                                                  agentNamed(QStringLiteral("beta"), herdr::AgentStatus::Blocked),
-                                                  agentNamed(QStringLiteral("gamma"), herdr::AgentStatus::Idle)});
+    const QString html = closeSpaceTerminalsHtml({agentNamed(QStringLiteral("alpha"), model::AgentStatus::Working),
+                                                  agentNamed(QStringLiteral("beta"), model::AgentStatus::Blocked),
+                                                  agentNamed(QStringLiteral("gamma"), model::AgentStatus::Idle)});
     QVERIFY(html.contains(QStringLiteral("The 3 terminal(s) of this space")));
     QVERIFY(html.contains(QStringLiteral("alpha (working)")));
     QVERIFY(html.contains(QStringLiteral("beta (blocked)")));
@@ -64,7 +64,7 @@ void TstCloseSpaceDialog::htmlMarksWorkingAndBlockedAgents()
 
 void TstCloseSpaceDialog::htmlEscapesTitles()
 {
-    const QString html = closeSpaceTerminalsHtml({agentNamed(QStringLiteral("<b>x</b>"), herdr::AgentStatus::Idle)});
+    const QString html = closeSpaceTerminalsHtml({agentNamed(QStringLiteral("<b>x</b>"), model::AgentStatus::Idle)});
     QVERIFY(html.contains(QStringLiteral("&lt;b&gt;x&lt;/b&gt;")));
     QVERIFY(!html.contains(QStringLiteral("<b>x")));
 }
@@ -80,7 +80,7 @@ void TstCloseSpaceDialog::htmlLimitsListToEight()
 
 void TstCloseSpaceDialog::dialogDefaultsToCancel()
 {
-    CloseSpaceDialog dialog(QStringLiteral("demo"), {agentNamed(QStringLiteral("alpha"), herdr::AgentStatus::Blocked)});
+    CloseSpaceDialog dialog(QStringLiteral("demo"), {agentNamed(QStringLiteral("alpha"), model::AgentStatus::Blocked)});
     QCOMPARE(dialog.windowTitle(), QStringLiteral("Close the space demo?"));
     QVERIFY(dialog.findChild<QPushButton*>(QStringLiteral("cancelCloseSpace"))->isDefault());
     QVERIFY(!dialog.findChild<QPushButton*>(QStringLiteral("confirmCloseSpace"))->isDefault());
@@ -140,9 +140,9 @@ void TstCloseSpaceDialog::dialogSnapshot()
         QSKIP("defina BELKA_SNAPSHOT_DIR para gerar o PNG do diálogo de fechar space");
 
     CloseSpaceDialog dialog(QStringLiteral("demo-app"),
-                            {agentNamed(QStringLiteral("alpha"), herdr::AgentStatus::Working),
-                             agentNamed(QStringLiteral("beta"), herdr::AgentStatus::Blocked),
-                             agentNamed(QStringLiteral("gamma"), herdr::AgentStatus::Idle)});
+                            {agentNamed(QStringLiteral("alpha"), model::AgentStatus::Working),
+                             agentNamed(QStringLiteral("beta"), model::AgentStatus::Blocked),
+                             agentNamed(QStringLiteral("gamma"), model::AgentStatus::Idle)});
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
     QTest::qWait(50);

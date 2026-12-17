@@ -1,6 +1,6 @@
 #pragma once
 
-#include "herdr/herdrtypes.h"
+#include "model/modeltypes.h"
 #include "protocol/protocol.h"
 
 #include <QCoreApplication>
@@ -28,7 +28,7 @@ public:
     virtual QString name() const = 0;
     virtual void start() = 0;
     virtual bool isConnected() const = 0;
-    virtual const herdr::Snapshot& snapshot() const = 0;
+    virtual const model::Snapshot& snapshot() const = 0;
 
     virtual QStringList attachCommand(const QString& paneId) const = 0;
 
@@ -144,7 +144,7 @@ signals:
     void serverOutdated(const QString& detail);
     void snapshotChanged();
     void terminalChanged(const QString& terminalId);
-    void agentStatusChanged(const QString& paneId, belka::herdr::AgentStatus status);
+    void agentStatusChanged(const QString& paneId, belka::model::AgentStatus status);
     void errorOccurred(const QString& message);
 };
 

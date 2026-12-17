@@ -51,7 +51,7 @@ public:
     QString name() const override { return QStringLiteral("stub"); }
     void start() override {}
     bool isConnected() const override { return true; }
-    const herdr::Snapshot& snapshot() const override { return m_snapshot; }
+    const model::Snapshot& snapshot() const override { return m_snapshot; }
     QStringList attachCommand(const QString&) const override { return {}; }
     void createSpace(const QString&, const QString&, backend::Done) override {}
     void renameSpace(const QString&, const QString&, backend::Done) override {}
@@ -64,7 +64,7 @@ public:
     }
 
 private:
-    herdr::Snapshot m_snapshot;
+    model::Snapshot m_snapshot;
 };
 
 }

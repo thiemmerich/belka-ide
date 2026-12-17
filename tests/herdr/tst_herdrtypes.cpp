@@ -1,4 +1,4 @@
-#include "herdr/herdrtypes.h"
+#include "backend/herdr/herdrprotocol.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -7,6 +7,7 @@
 #include <QTest>
 
 using namespace belka::herdr;
+using namespace belka::model;
 
 namespace {
 

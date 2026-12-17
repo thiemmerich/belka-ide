@@ -1,6 +1,6 @@
 #pragma once
 
-#include "herdr/herdrtypes.h"
+#include "backend/herdr/herdrprotocol.h"
 
 #include <QList>
 #include <QString>
@@ -25,7 +25,7 @@ struct ImportItem {
     QList<ImportAgent> agents;
 };
 
-QList<ImportItem> planImport(const herdr::Snapshot& herdrSnap, const herdr::Snapshot& belkaSnap);
+QList<ImportItem> planImport(const model::Snapshot& herdrSnap, const model::Snapshot& belkaSnap);
 QString agentKindFor(const ImportAgent& agent);
 void runImport(const QList<ImportItem>& selected, AgentBackend* belka,
                std::function<void(int done, int total, QString error)> progress);

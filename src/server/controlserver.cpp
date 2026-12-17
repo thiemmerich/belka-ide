@@ -2,6 +2,7 @@
 
 #include "perf/perflog.h"
 #include "protocol/protocol.h"
+#include "server/agentdetector.h"
 #include "server/serverstate.h"
 #include "server/terminalsession.h"
 
@@ -198,6 +199,22 @@ Problem managerDenial(const ServerState& state, const ClientScope& scope, const 
     return inOwnSpace(state, scope, terminalId) ? Problem() : Problem {QStringLiteral("outside_space"), QStringLiteral("outside this terminal's space")};
 }
 
+Problem bypassDenial(const QString& method, const QJsonObject& params)
+{
+    QStringList command;
+    if (method == QLatin1String("terminal.create")) {
+        command = stringList(params, QStringLiteral("command"));
+    } else if (method == QLatin1String("agent.start") && params.contains(QStringLiteral("command"))) {
+        command = text(params, QStringLiteral("command"))
+                      .split(QRegularExpression(QStringLiteral("[ \t]+")), Qt::SkipEmptyParts);
+    }
+    if (!bypassFlagIn(command)) {
+        return {};
+    }
+    return {QStringLiteral("command_bypass_flag"),
+            QStringLiteral("command turns off the agent's permission prompts; only the window can start it that way")};
+}
+
 Problem forbiddenReason(const ServerState& state, const ClientScope& scope, const QString& method,
                         const QJsonObject& params)
 {
@@ -209,7 +226,10 @@ Problem forbiddenReason(const ServerState& state, const ClientScope& scope, cons
         QStringLiteral("agent.clear"),
     };
     if (managerScoped.contains(method)) {
-        return managerDenial(state, scope, method, params);
+        if (const Problem denial = managerDenial(state, scope, method, params)) {
+            return denial;
+        }
+        return bypassDenial(method, params);
     }
     static const QStringList windowOnly {
         QStringLiteral("space.create"),     QStringLiteral("space.rename"),    QStringLiteral("space.close"),

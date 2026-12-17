@@ -9,29 +9,29 @@ namespace belka::app {
 
 namespace {
 
-QString statusLabel(herdr::AgentStatus status)
+QString statusLabel(model::AgentStatus status)
 {
     switch (status) {
-    case herdr::AgentStatus::Working: return QCoreApplication::translate("ServerRestart", "working");
-    case herdr::AgentStatus::Blocked: return QCoreApplication::translate("ServerRestart", "blocked");
-    case herdr::AgentStatus::Done: return QCoreApplication::translate("ServerRestart", "done");
+    case model::AgentStatus::Working: return QCoreApplication::translate("ServerRestart", "working");
+    case model::AgentStatus::Blocked: return QCoreApplication::translate("ServerRestart", "blocked");
+    case model::AgentStatus::Done: return QCoreApplication::translate("ServerRestart", "done");
     default: return QCoreApplication::translate("ServerRestart", "idle");
     }
 }
 
-QColor statusColor(herdr::AgentStatus status)
+QColor statusColor(model::AgentStatus status)
 {
     switch (status) {
-    case herdr::AgentStatus::Working: return theme::statusWorking;
-    case herdr::AgentStatus::Blocked: return theme::statusBlocked;
-    case herdr::AgentStatus::Done: return theme::statusDone;
+    case model::AgentStatus::Working: return theme::statusWorking;
+    case model::AgentStatus::Blocked: return theme::statusBlocked;
+    case model::AgentStatus::Done: return theme::statusDone;
     default: return theme::statusIdle;
     }
 }
 
-QString spaceName(const herdr::Snapshot& snapshot, const QString& workspaceId)
+QString spaceName(const model::Snapshot& snapshot, const QString& workspaceId)
 {
-    for (const herdr::Workspace& workspace : snapshot.workspaces) {
+    for (const model::Workspace& workspace : snapshot.workspaces) {
         if (workspace.id == workspaceId)
             return workspace.label;
     }
@@ -56,14 +56,14 @@ ServerNotice serverNotice(bool connected, bool restarting, bool outdated, const 
     return {};
 }
 
-LiveTerminals liveTerminals(const herdr::Snapshot& snapshot)
+LiveTerminals liveTerminals(const model::Snapshot& snapshot)
 {
     LiveTerminals live;
-    for (const herdr::Agent& agent : snapshot.agents) {
+    for (const model::Agent& agent : snapshot.agents) {
         if (!agent.alive)
             continue;
         ++live.alive;
-        if (agent.status == herdr::AgentStatus::Working)
+        if (agent.status == model::AgentStatus::Working)
             ++live.working;
     }
     return live;
@@ -76,7 +76,7 @@ QString restartButtonText(int working)
     return QCoreApplication::translate("ServerRestart", "Restart server");
 }
 
-ConfirmRequest restartRequest(const herdr::Snapshot& snapshot, bool outdated, const QString& serverVersion,
+ConfirmRequest restartRequest(const model::Snapshot& snapshot, bool outdated, const QString& serverVersion,
                               const QString& windowVersion)
 {
     ConfirmRequest request;
@@ -100,7 +100,7 @@ ConfirmRequest restartRequest(const herdr::Snapshot& snapshot, bool outdated, co
     request.listHeading = live.alive == 0
         ? QCoreApplication::translate("ServerRestart", "No open terminal will be closed.")
         : QCoreApplication::translate("ServerRestart", "These terminals will be closed:");
-    for (const herdr::Agent& agent : snapshot.agents) {
+    for (const model::Agent& agent : snapshot.agents) {
         if (!agent.alive)
             continue;
         const QString space = spaceName(snapshot, agent.workspaceId);
@@ -108,7 +108,7 @@ ConfirmRequest restartRequest(const herdr::Snapshot& snapshot, bool outdated, co
         row.label = space.isEmpty() ? agent.title : QStringLiteral("%1 · %2").arg(agent.title, space);
         row.color = statusColor(agent.status);
         row.status = statusLabel(agent.status);
-        row.highlighted = agent.status == herdr::AgentStatus::Working;
+        row.highlighted = agent.status == model::AgentStatus::Working;
         request.rows.append(row);
     }
 

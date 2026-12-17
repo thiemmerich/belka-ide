@@ -1,6 +1,6 @@
 #pragma once
 
-#include "herdr/herdrtypes.h"
+#include "backend/herdr/herdrprotocol.h"
 
 #include <QObject>
 
@@ -21,12 +21,12 @@ public:
     void stop();
 
     bool isConnected() const;
-    const Snapshot& snapshot() const;
+    const model::Snapshot& snapshot() const;
 
 signals:
     void connectedChanged(bool connected);
     void snapshotChanged();
-    void agentStatusChanged(const QString& paneId, belka::herdr::AgentStatus status);
+    void agentStatusChanged(const QString& paneId, belka::model::AgentStatus status);
     void errorOccurred(const QString& message);
 
 private:

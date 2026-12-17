@@ -20,9 +20,9 @@ QStringList agentKinds()
             QStringLiteral("cursor"), QStringLiteral("amp")};
 }
 
-QString defaultFolder(const herdr::Snapshot& snapshot, const QString& workspaceId)
+QString defaultFolder(const model::Snapshot& snapshot, const QString& workspaceId)
 {
-    for (const herdr::Agent& agent : snapshot.agentsIn(workspaceId)) {
+    for (const model::Agent& agent : snapshot.agentsIn(workspaceId)) {
         if (!agent.cwd.isEmpty())
             return agent.cwd;
     }

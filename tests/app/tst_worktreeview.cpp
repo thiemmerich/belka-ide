@@ -17,9 +17,9 @@ using belka::app::ConsoleView;
 using belka::app::GitToolView;
 using belka::app::MainWindow;
 using belka::backend::AgentBackend;
-using belka::herdr::Agent;
-using belka::herdr::Snapshot;
-using belka::herdr::Workspace;
+using belka::model::Agent;
+using belka::model::Snapshot;
+using belka::model::Workspace;
 using belka::protocol::AgentWorktree;
 
 namespace {

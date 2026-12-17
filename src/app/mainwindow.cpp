@@ -71,21 +71,21 @@ QString hex(const QColor& color)
     return color.name(QColor::HexRgb);
 }
 
-QString workspaceLabel(const herdr::Snapshot& snapshot, const QString& workspaceId)
+QString workspaceLabel(const model::Snapshot& snapshot, const QString& workspaceId)
 {
-    for (const herdr::Workspace& workspace : snapshot.workspaces) {
+    for (const model::Workspace& workspace : snapshot.workspaces) {
         if (workspace.id == workspaceId)
             return workspace.label;
     }
     return workspaceId;
 }
 
-QColor counterColor(herdr::AgentStatus status)
+QColor counterColor(model::AgentStatus status)
 {
     switch (status) {
-    case herdr::AgentStatus::Working: return theme::statusWorking;
-    case herdr::AgentStatus::Blocked: return theme::statusBlocked;
-    case herdr::AgentStatus::Done: return theme::statusDone;
+    case model::AgentStatus::Working: return theme::statusWorking;
+    case model::AgentStatus::Blocked: return theme::statusBlocked;
+    case model::AgentStatus::Done: return theme::statusDone;
     default: return theme::statusIdle;
     }
 }
@@ -286,7 +286,7 @@ void MainWindow::connectBackend()
     connect(m_terminalTimer, &QTimer::timeout, this, &MainWindow::flushTerminalChanges);
     connect(m_backend, &backend::AgentBackend::terminalChanged, this, &MainWindow::queueTerminalChange);
     connect(m_backend, &backend::AgentBackend::agentStatusChanged, this,
-            [this](const QString& paneId, herdr::AgentStatus status) {
+            [this](const QString& paneId, model::AgentStatus status) {
                 m_console->setAgentStatus(paneId, status);
                 updateTopBar();
             });
@@ -433,7 +433,7 @@ void MainWindow::queueTerminalChange(const QString& terminalId)
 void MainWindow::flushTerminalChanges()
 {
     const QSet<QString> panes = std::exchange(m_pendingTerminals, {});
-    const herdr::Snapshot& snapshot = m_backend->snapshot();
+    const model::Snapshot& snapshot = m_backend->snapshot();
     m_console->setAgentsChanged(snapshot, panes);
     m_board->setAgentsChanged(snapshot, panes);
     m_activity->setAgentsChanged(snapshot, panes);
@@ -446,7 +446,7 @@ void MainWindow::syncAgentWorktrees()
     if (!m_backend->supportsAgentWorktrees())
         return;
     QSet<QString> spaces;
-    for (const herdr::Workspace& workspace : m_backend->snapshot().workspaces) {
+    for (const model::Workspace& workspace : m_backend->snapshot().workspaces) {
         spaces.insert(workspace.id);
         if (!m_agentWorktrees.contains(workspace.id))
             refreshAgentWorktrees(workspace.id);
@@ -581,15 +581,15 @@ void MainWindow::updateGitTargets()
 void MainWindow::updateSpaceControls()
 {
     const QString workspaceId = m_console->currentWorkspaceId();
-    const herdr::Snapshot& snapshot = m_backend->snapshot();
+    const model::Snapshot& snapshot = m_backend->snapshot();
     QList<PromptAgent> agents;
-    for (const herdr::Agent& agent : snapshot.agents) {
+    for (const model::Agent& agent : snapshot.agents) {
         if (agent.workspaceId == workspaceId)
-            agents.append({agent.paneId, agent.title, agent.status == herdr::AgentStatus::Blocked});
+            agents.append({agent.paneId, agent.title, agent.status == model::AgentStatus::Blocked});
     }
     m_git->setPromptAgents(agents);
     QString folder;
-    for (const herdr::Workspace& workspace : snapshot.workspaces) {
+    for (const model::Workspace& workspace : snapshot.workspaces) {
         if (workspace.id == workspaceId)
             folder = workspace.cwd;
     }
@@ -627,9 +627,9 @@ QString MainWindow::ownerName(const QString& worktree) const
 void MainWindow::addWorktree()
 {
     const QString spaceId = m_console->currentWorkspaceId();
-    const herdr::Snapshot snapshot = m_backend->snapshot();
-    QList<herdr::Agent> terminals;
-    for (const herdr::Agent& agent : snapshot.agents) {
+    const model::Snapshot snapshot = m_backend->snapshot();
+    QList<model::Agent> terminals;
+    for (const model::Agent& agent : snapshot.agents) {
         if (agent.workspaceId == spaceId)
             terminals.append(agent);
     }
@@ -642,7 +642,7 @@ void MainWindow::addWorktree()
     dialog.setWindowTitle(tr("Add worktree"));
     auto* form = new QFormLayout(&dialog);
     auto* agents = new QComboBox;
-    for (const herdr::Agent& agent : std::as_const(terminals))
+    for (const model::Agent& agent : std::as_const(terminals))
         agents->addItem(agent.title, agent.paneId);
     auto* folder = new QLineEdit;
     folder->setPlaceholderText(tr("Worktree folder"));
@@ -697,16 +697,16 @@ void MainWindow::updatePendingCount()
 
 void MainWindow::updateTopBar()
 {
-    const herdr::Snapshot& snapshot = m_backend->snapshot();
+    const model::Snapshot& snapshot = m_backend->snapshot();
     int working = 0;
     int blocked = 0;
     int done = 0;
     int idle = 0;
-    for (const herdr::Agent& agent : snapshot.agents) {
+    for (const model::Agent& agent : snapshot.agents) {
         switch (agent.status) {
-        case herdr::AgentStatus::Working: ++working; break;
-        case herdr::AgentStatus::Blocked: ++blocked; break;
-        case herdr::AgentStatus::Done: ++done; break;
+        case model::AgentStatus::Working: ++working; break;
+        case model::AgentStatus::Blocked: ++blocked; break;
+        case model::AgentStatus::Done: ++done; break;
         default: ++idle; break;
         }
     }
@@ -716,7 +716,7 @@ void MainWindow::updateTopBar()
                                .arg(working).arg(blocked).arg(done).arg(idle));
 
     QString spaceText = tr("no space");
-    for (const herdr::Workspace& workspace : snapshot.workspaces) {
+    for (const model::Workspace& workspace : snapshot.workspaces) {
         if (workspace.id == m_console->currentWorkspaceId())
             spaceText = workspace.label;
     }
@@ -728,7 +728,7 @@ void MainWindow::updateTopBar()
     m_worktreeLabel->setText(known ? it->worktree : tr("no worktree"));
 }
 
-void MainWindow::showCounterMenu(herdr::AgentStatus status)
+void MainWindow::showCounterMenu(model::AgentStatus status)
 {
     struct Entry {
         QString workspaceId;
@@ -736,9 +736,9 @@ void MainWindow::showCounterMenu(herdr::AgentStatus status)
         QString paneId;
         QString title;
     };
-    const herdr::Snapshot& snapshot = m_backend->snapshot();
+    const model::Snapshot& snapshot = m_backend->snapshot();
     QList<Entry> entries;
-    for (const herdr::Agent& agent : snapshot.agents) {
+    for (const model::Agent& agent : snapshot.agents) {
         if (agent.status == status)
             entries.append({agent.workspaceId, workspaceLabel(snapshot, agent.workspaceId), agent.paneId, agent.title});
     }
@@ -774,9 +774,9 @@ void MainWindow::sendReview(const QString& paneId)
     const QString worktree = m_worktrees.value(paneId).worktree;
     QList<review::AgentChoice> choices;
     const QString workspaceId = m_console->currentWorkspaceId();
-    for (const herdr::Agent& agent : m_backend->snapshot().agents) {
+    for (const model::Agent& agent : m_backend->snapshot().agents) {
         if (agent.workspaceId == workspaceId)
-            choices.append({agent.paneId, agent.title, agent.cwd, agent.status == herdr::AgentStatus::Blocked});
+            choices.append({agent.paneId, agent.title, agent.cwd, agent.status == model::AgentStatus::Blocked});
     }
     review::SendReviewDialog dialog(*m_review, paneId, choices, worktree, this);
     applyDialogFrame(&dialog, DialogSizing::Resizable, QStringLiteral("send-review"));
@@ -802,7 +802,7 @@ void MainWindow::sendReview(const QString& paneId)
 
 QString MainWindow::agentName(const QString& paneId) const
 {
-    const herdr::Agent* agent = m_backend->snapshot().findAgent(paneId);
+    const model::Agent* agent = m_backend->snapshot().findAgent(paneId);
     return agent ? agent->title : paneId;
 }
 
@@ -812,8 +812,8 @@ void MainWindow::connectChrome()
     connect(m_topBar, &TopBar::aboutRequested, this, &MainWindow::showAbout);
     connect(m_topBar, &TopBar::spaceMenuRequested, this, &MainWindow::showSpaceMenu);
     connect(m_topBar, &TopBar::counterClicked, this, [this](int status) {
-        static const herdr::AgentStatus statuses[] = {herdr::AgentStatus::Working, herdr::AgentStatus::Blocked,
-                                                       herdr::AgentStatus::Done};
+        static const model::AgentStatus statuses[] = {model::AgentStatus::Working, model::AgentStatus::Blocked,
+                                                       model::AgentStatus::Done};
         if (status >= 0 && status < 3)
             showCounterMenu(statuses[status]);
     });
@@ -838,7 +838,7 @@ void MainWindow::connectChrome()
 void MainWindow::renameSpace(const QString& workspaceId)
 {
     QString current;
-    for (const herdr::Workspace& workspace : m_backend->snapshot().workspaces) {
+    for (const model::Workspace& workspace : m_backend->snapshot().workspaces) {
         if (workspace.id == workspaceId) {
             current = workspace.label;
             break;
@@ -856,16 +856,16 @@ void MainWindow::renameSpace(const QString& workspaceId)
 
 void MainWindow::closeSpace(const QString& workspaceId)
 {
-    const herdr::Snapshot& snapshot = m_backend->snapshot();
+    const model::Snapshot& snapshot = m_backend->snapshot();
     QString name = workspaceId;
-    for (const herdr::Workspace& workspace : snapshot.workspaces) {
+    for (const model::Workspace& workspace : snapshot.workspaces) {
         if (workspace.id == workspaceId) {
             name = workspace.label;
             break;
         }
     }
-    QList<herdr::Agent> terminals;
-    for (const herdr::Agent& agent : snapshot.agents) {
+    QList<model::Agent> terminals;
+    for (const model::Agent& agent : snapshot.agents) {
         if (agent.workspaceId == workspaceId)
             terminals.append(agent);
     }
@@ -887,7 +887,7 @@ void MainWindow::closeSpace(const QString& workspaceId)
 
 void MainWindow::renameAgent(const QString& paneId)
 {
-    const herdr::Agent* agent = m_backend->snapshot().findAgent(paneId);
+    const model::Agent* agent = m_backend->snapshot().findAgent(paneId);
     const QString current = agent ? agent->title : QString();
     QString name;
     if (!askName(this, tr("Rename agent"), current, name) || name.isEmpty() || name == current)
@@ -917,7 +917,7 @@ void MainWindow::createSpace()
 
 void MainWindow::createAgent(const QString& workspaceId)
 {
-    const herdr::Snapshot snapshot = m_backend->snapshot();
+    const model::Snapshot snapshot = m_backend->snapshot();
     NewAgentDialog dialog(newagent::defaultFolder(snapshot, workspaceId), this, m_backend->supportsPlainTerminals());
     if (dialog.exec() != QDialog::Accepted || dialog.folder().isEmpty())
         return;
@@ -944,9 +944,9 @@ void MainWindow::createAgent(const QString& workspaceId)
 
 void MainWindow::configureSpace(const QString& workspaceId)
 {
-    const herdr::Snapshot& snapshot = m_backend->snapshot();
-    const herdr::Workspace* workspace = nullptr;
-    for (const herdr::Workspace& candidate : snapshot.workspaces) {
+    const model::Snapshot& snapshot = m_backend->snapshot();
+    const model::Workspace* workspace = nullptr;
+    for (const model::Workspace& candidate : snapshot.workspaces) {
         if (candidate.id == workspaceId)
             workspace = &candidate;
     }
@@ -974,7 +974,7 @@ void MainWindow::showSpaceMenu(const QPoint& globalPos)
     QMenu menu(this);
     applyMenuStyle(&menu);
     const QString current = m_console->currentWorkspaceId();
-    for (const herdr::Workspace& workspace : m_backend->snapshot().workspaces) {
+    for (const model::Workspace& workspace : m_backend->snapshot().workspaces) {
         QAction* action = menu.addAction(workspace.label);
         action->setCheckable(true);
         action->setChecked(workspace.id == current);
@@ -995,7 +995,7 @@ void MainWindow::sendMcpPrompt(const QString& paneId)
         showStatus(tr("Install Belka with install.sh to connect the MCP"), kStatusMessageMs);
         return;
     }
-    const herdr::Agent* agent = m_backend->snapshot().findAgent(paneId);
+    const model::Agent* agent = m_backend->snapshot().findAgent(paneId);
     const QString prompt = mcp::agentSetupPromptText(mcp::launcher(), agent ? agent->agent : QString());
     m_backend->prompt(paneId, prompt, [this](bool ok, const QString&, const QString& error) {
         if (!ok)

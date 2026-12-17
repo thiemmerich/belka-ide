@@ -1,4 +1,4 @@
-#include "herdr/herdrtypes.h"
+#include "backend/herdr/herdrprotocol.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -38,81 +38,7 @@ QString idFromEventData(const QJsonObject& data, const char* key)
 
 }
 
-AgentStatus agentStatusFromString(QStringView value)
-{
-    if (value == u"idle") {
-        return AgentStatus::Idle;
-    }
-    if (value == u"working") {
-        return AgentStatus::Working;
-    }
-    if (value == u"blocked") {
-        return AgentStatus::Blocked;
-    }
-    if (value == u"done") {
-        return AgentStatus::Done;
-    }
-    return AgentStatus::Unknown;
-}
-
-QString agentStatusToString(AgentStatus status)
-{
-    switch (status) {
-    case AgentStatus::Idle:
-        return QStringLiteral("idle");
-    case AgentStatus::Working:
-        return QStringLiteral("working");
-    case AgentStatus::Blocked:
-        return QStringLiteral("blocked");
-    case AgentStatus::Done:
-        return QStringLiteral("done");
-    case AgentStatus::Unknown:
-        break;
-    }
-    return QStringLiteral("unknown");
-}
-
-QList<Agent> Snapshot::agentsIn(const QString& workspaceId) const
-{
-    QList<Agent> result;
-    for (const Agent& agent : agents) {
-        if (agent.workspaceId == workspaceId) {
-            result.append(agent);
-        }
-    }
-    return result;
-}
-
-Agent* Snapshot::findAgent(const QString& paneId)
-{
-    for (Agent& agent : agents) {
-        if (agent.paneId == paneId) {
-            return &agent;
-        }
-    }
-    return nullptr;
-}
-
-const Agent* Snapshot::findAgent(const QString& paneId) const
-{
-    for (const Agent& agent : agents) {
-        if (agent.paneId == paneId) {
-            return &agent;
-        }
-    }
-    return nullptr;
-}
-
-QStringList Snapshot::agentPaneIds() const
-{
-    QStringList ids;
-    for (const Agent& agent : agents) {
-        ids.append(agent.paneId);
-    }
-    return ids;
-}
-
-std::optional<Snapshot> parseSnapshotResponse(const QJsonObject& response, QString* error)
+std::optional<model::Snapshot> parseSnapshotResponse(const QJsonObject& response, QString* error)
 {
     if (response.contains(QLatin1String("error"))) {
         if (error) {
@@ -130,21 +56,21 @@ std::optional<Snapshot> parseSnapshotResponse(const QJsonObject& response, QStri
     }
     const QJsonObject json = snapshotValue.toObject();
 
-    Snapshot snapshot;
+    model::Snapshot snapshot;
     for (const QJsonValue& value : json.value(QLatin1String("workspaces")).toArray()) {
         const QJsonObject item = value.toObject();
-        Workspace workspace;
+        model::Workspace workspace;
         workspace.id = item.value(QLatin1String("workspace_id")).toString();
         workspace.label = item.value(QLatin1String("label")).toString();
         workspace.number = item.value(QLatin1String("number")).toInt();
         workspace.focused = item.value(QLatin1String("focused")).toBool();
-        workspace.status = agentStatusFromString(item.value(QLatin1String("agent_status")).toString());
+        workspace.status = model::agentStatusFromString(item.value(QLatin1String("agent_status")).toString());
         snapshot.workspaces.append(workspace);
     }
 
     for (const QJsonValue& value : json.value(QLatin1String("agents")).toArray()) {
         const QJsonObject item = value.toObject();
-        Agent agent;
+        model::Agent agent;
         agent.paneId = item.value(QLatin1String("pane_id")).toString();
         agent.workspaceId = item.value(QLatin1String("workspace_id")).toString();
         agent.tabId = item.value(QLatin1String("tab_id")).toString();
@@ -152,7 +78,7 @@ std::optional<Snapshot> parseSnapshotResponse(const QJsonObject& response, QStri
         agent.title = item.value(QLatin1String("terminal_title_stripped")).toString();
         const QString foregroundCwd = item.value(QLatin1String("foreground_cwd")).toString();
         agent.cwd = foregroundCwd.isEmpty() ? item.value(QLatin1String("cwd")).toString() : foregroundCwd;
-        agent.status = agentStatusFromString(item.value(QLatin1String("agent_status")).toString());
+        agent.status = model::agentStatusFromString(item.value(QLatin1String("agent_status")).toString());
         agent.focused = item.value(QLatin1String("focused")).toBool();
         agent.agentSession = item.value(QLatin1String("agent_session")).toString();
         snapshot.agents.append(agent);
@@ -188,7 +114,7 @@ Event parseEvent(const QJsonObject& message)
         event.kind = EventKind::AgentStatusChanged;
         event.paneId = data.value(QLatin1String("pane_id")).toString();
         event.workspaceId = data.value(QLatin1String("workspace_id")).toString();
-        event.status = agentStatusFromString(data.value(QLatin1String("agent_status")).toString());
+        event.status = model::agentStatusFromString(data.value(QLatin1String("agent_status")).toString());
     } else if (kStructuralEvents.contains(event.name)) {
         event.kind = EventKind::Structural;
         event.paneId = idFromEventData(data, "pane_id");

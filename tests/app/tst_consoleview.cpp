@@ -1,7 +1,7 @@
 #include "consoleview.h"
 
 #include "backend/agentbackend.h"
-#include "herdr/herdrtypes.h"
+#include "model/modeltypes.h"
 #include "island.h"
 #include "terminal/terminalwidget.h"
 #include "theme/theme.h"
@@ -26,7 +26,7 @@
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
 
-namespace herdr = belka::herdr;
+namespace model = belka::model;
 namespace terminal = belka::terminal;
 using belka::app::ConsoleView;
 
@@ -39,10 +39,10 @@ constexpr int kStatusRole = Qt::UserRole + 4;
 constexpr int kPlainRole = Qt::UserRole + 9;
 constexpr int kDeadRole = Qt::UserRole + 10;
 
-herdr::Workspace makeWorkspace(const QString& id, const QString& label, int number, bool focused,
-                               herdr::AgentStatus status)
+model::Workspace makeWorkspace(const QString& id, const QString& label, int number, bool focused,
+                               model::AgentStatus status)
 {
-    herdr::Workspace ws;
+    model::Workspace ws;
     ws.id = id;
     ws.label = label;
     ws.number = number;
@@ -51,9 +51,9 @@ herdr::Workspace makeWorkspace(const QString& id, const QString& label, int numb
     return ws;
 }
 
-herdr::Agent makeAgent(const QString& pane, const QString& ws, const QString& title, herdr::AgentStatus status)
+model::Agent makeAgent(const QString& pane, const QString& ws, const QString& title, model::AgentStatus status)
 {
-    herdr::Agent agent;
+    model::Agent agent;
     agent.paneId = pane;
     agent.workspaceId = ws;
     agent.tabId = ws + QStringLiteral(":t1");
@@ -64,23 +64,23 @@ herdr::Agent makeAgent(const QString& pane, const QString& ws, const QString& ti
     return agent;
 }
 
-herdr::Snapshot makeSnapshot(bool withBeta = true)
+model::Snapshot makeSnapshot(bool withBeta = true)
 {
-    herdr::Snapshot snapshot;
+    model::Snapshot snapshot;
     snapshot.workspaces = {
-        makeWorkspace(QStringLiteral("w1"), QStringLiteral("demo-app"), 1, true, herdr::AgentStatus::Working),
-        makeWorkspace(QStringLiteral("w2"), QStringLiteral("docs-site"), 2, false, herdr::AgentStatus::Blocked),
+        makeWorkspace(QStringLiteral("w1"), QStringLiteral("demo-app"), 1, true, model::AgentStatus::Working),
+        makeWorkspace(QStringLiteral("w2"), QStringLiteral("docs-site"), 2, false, model::AgentStatus::Blocked),
     };
     snapshot.agents = {
         makeAgent(QStringLiteral("w1:p1"), QStringLiteral("w1"), QStringLiteral("alpha"),
-                  herdr::AgentStatus::Working),
+                  model::AgentStatus::Working),
     };
     if (withBeta) {
         snapshot.agents.append(makeAgent(QStringLiteral("w1:p2"), QStringLiteral("w1"), QStringLiteral("beta"),
-                                         herdr::AgentStatus::Done));
+                                         model::AgentStatus::Done));
     }
     snapshot.agents.append(makeAgent(QStringLiteral("w2:p1"), QStringLiteral("w2"), QStringLiteral("delta"),
-                                     herdr::AgentStatus::Blocked));
+                                     model::AgentStatus::Blocked));
     return snapshot;
 }
 
@@ -109,11 +109,11 @@ QTreeWidgetItem* itemWithId(QTreeWidget* tree, const QString& id)
     return nullptr;
 }
 
-herdr::Snapshot makeSnapshotWithIdleSpace()
+model::Snapshot makeSnapshotWithIdleSpace()
 {
-    herdr::Snapshot snapshot = makeSnapshot();
+    model::Snapshot snapshot = makeSnapshot();
     snapshot.workspaces.append(makeWorkspace(QStringLiteral("w3"), QStringLiteral("idle-space"), 3, false,
-                                             herdr::AgentStatus::Idle));
+                                             model::AgentStatus::Idle));
     return snapshot;
 }
 
@@ -124,7 +124,7 @@ public:
     QString name() const override { return QStringLiteral("fake"); }
     void start() override {}
     bool isConnected() const override { return true; }
-    const herdr::Snapshot& snapshot() const override { return m_snapshot; }
+    const model::Snapshot& snapshot() const override { return m_snapshot; }
     QStringList attachCommand(const QString&) const override { return {}; }
     void createSpace(const QString&, const QString&, belka::backend::Done) override {}
     void renameSpace(const QString&, const QString&, belka::backend::Done) override {}
@@ -177,21 +177,21 @@ public:
     bool notesSupported = true;
 
 private:
-    herdr::Snapshot m_snapshot;
+    model::Snapshot m_snapshot;
 };
 
-herdr::Snapshot makePlainSnapshot()
+model::Snapshot makePlainSnapshot()
 {
-    herdr::Snapshot snapshot;
+    model::Snapshot snapshot;
     snapshot.workspaces = {
-        makeWorkspace(QStringLiteral("w1"), QStringLiteral("demo-app"), 1, true, herdr::AgentStatus::Idle),
-        makeWorkspace(QStringLiteral("w3"), QStringLiteral("empty-space"), 2, false, herdr::AgentStatus::Idle),
+        makeWorkspace(QStringLiteral("w1"), QStringLiteral("demo-app"), 1, true, model::AgentStatus::Idle),
+        makeWorkspace(QStringLiteral("w3"), QStringLiteral("empty-space"), 2, false, model::AgentStatus::Idle),
     };
-    herdr::Agent shell = makeAgent(QStringLiteral("w1:p1"), QStringLiteral("w1"), QStringLiteral("sh"),
-                                   herdr::AgentStatus::Unknown);
+    model::Agent shell = makeAgent(QStringLiteral("w1:p1"), QStringLiteral("w1"), QStringLiteral("sh"),
+                                   model::AgentStatus::Unknown);
     shell.agent.clear();
-    herdr::Agent parked = makeAgent(QStringLiteral("w1:p2"), QStringLiteral("w1"), QStringLiteral("old"),
-                                    herdr::AgentStatus::Unknown);
+    model::Agent parked = makeAgent(QStringLiteral("w1:p2"), QStringLiteral("w1"), QStringLiteral("old"),
+                                    model::AgentStatus::Unknown);
     parked.alive = false;
     parked.agentSession = QStringLiteral("sess-1");
     snapshot.agents = {shell, parked};
@@ -316,9 +316,9 @@ void TestConsoleView::agentsChangedKeepsTreeAndTabs()
     auto* tabs = view.findChild<QTabBar*>();
     QVERIFY(tabs);
 
-    herdr::Snapshot changed = makeSnapshot();
+    model::Snapshot changed = makeSnapshot();
     for (int i = 0; i < 50; ++i) {
-        changed.agents[0].status = i % 2 ? herdr::AgentStatus::Idle : herdr::AgentStatus::Working;
+        changed.agents[0].status = i % 2 ? model::AgentStatus::Idle : model::AgentStatus::Working;
         view.setAgentsChanged(changed, {QStringLiteral("w1:p1")});
     }
     QCOMPARE(itemWithId(tree, QStringLiteral("w1:p1")), alphaItem);
@@ -327,7 +327,7 @@ void TestConsoleView::agentsChangedKeepsTreeAndTabs()
     QCOMPARE(view.currentPaneId(), QStringLiteral("w1:p1"));
 
     changed.agents.append(makeAgent(QStringLiteral("w1:p3"), QStringLiteral("w1"), QStringLiteral("gamma"),
-                                    herdr::AgentStatus::Working));
+                                    model::AgentStatus::Working));
     view.setAgentsChanged(changed, {QStringLiteral("w1:p3")});
     QVERIFY(itemWithId(tree, QStringLiteral("w1:p3")));
     QCOMPARE(tabs->count(), 5);
@@ -588,10 +588,10 @@ void TestConsoleView::blockedBannerFollowsStatus()
     QVERIFY(banner);
     QVERIFY(!banner->isVisibleTo(&view));
 
-    view.setAgentStatus(QStringLiteral("w1:p2"), herdr::AgentStatus::Blocked);
+    view.setAgentStatus(QStringLiteral("w1:p2"), model::AgentStatus::Blocked);
     QVERIFY(banner->isVisibleTo(&view));
 
-    view.setAgentStatus(QStringLiteral("w1:p2"), herdr::AgentStatus::Idle);
+    view.setAgentStatus(QStringLiteral("w1:p2"), model::AgentStatus::Idle);
     QVERIFY(!banner->isVisibleTo(&view));
 }
 
@@ -615,9 +615,9 @@ void TestConsoleView::emptyStateFollowsTerminalsInSnapshot()
     view.setAttachEnabled(false);
     view.setBackend(&backend);
 
-    herdr::Snapshot empty;
+    model::Snapshot empty;
     empty.workspaces = {
-        makeWorkspace(QStringLiteral("w1"), QStringLiteral("demo-app"), 1, true, herdr::AgentStatus::Idle),
+        makeWorkspace(QStringLiteral("w1"), QStringLiteral("demo-app"), 1, true, model::AgentStatus::Idle),
     };
     view.setSnapshot(empty);
     auto* stack = view.findChild<QStackedWidget*>();
@@ -646,20 +646,20 @@ void TestConsoleView::closedTerminalSelectsNextOrEmpty()
     view.setAttachEnabled(false);
     view.setBackend(&backend);
 
-    herdr::Snapshot two = makePlainSnapshot();
-    herdr::Agent extra = makeAgent(QStringLiteral("w1:p3"), QStringLiteral("w1"), QStringLiteral("sh2"),
-                                   herdr::AgentStatus::Unknown);
+    model::Snapshot two = makePlainSnapshot();
+    model::Agent extra = makeAgent(QStringLiteral("w1:p3"), QStringLiteral("w1"), QStringLiteral("sh2"),
+                                   model::AgentStatus::Unknown);
     extra.agent.clear();
     two.agents.append(extra);
     view.setSnapshot(two);
     QCOMPARE(view.currentPaneId(), QStringLiteral("w1:p1"));
 
-    herdr::Snapshot withoutFirst = two;
+    model::Snapshot withoutFirst = two;
     withoutFirst.agents.removeFirst();
     view.setSnapshot(withoutFirst);
     QCOMPARE(view.currentPaneId(), QStringLiteral("w1:p2"));
 
-    herdr::Snapshot none;
+    model::Snapshot none;
     none.workspaces = two.workspaces;
     view.setSnapshot(none);
     QCOMPARE(view.currentPaneId(), QString());
@@ -765,16 +765,16 @@ void TestConsoleView::createdSpaceIsSelectedWhenItAppears()
 
 void TestConsoleView::spacesAreSortedAlphabetically()
 {
-    herdr::Snapshot snapshot;
+    model::Snapshot snapshot;
     snapshot.workspaces = {
-        makeWorkspace(QStringLiteral("w1"), QStringLiteral("beta"), 1, true, herdr::AgentStatus::Idle),
-        makeWorkspace(QStringLiteral("w2"), QStringLiteral("Zulu"), 2, false, herdr::AgentStatus::Idle),
-        makeWorkspace(QStringLiteral("w3"), QStringLiteral("\u00c1baco"), 3, false, herdr::AgentStatus::Idle),
-        makeWorkspace(QStringLiteral("w4"), QStringLiteral("alfa"), 4, false, herdr::AgentStatus::Idle),
+        makeWorkspace(QStringLiteral("w1"), QStringLiteral("beta"), 1, true, model::AgentStatus::Idle),
+        makeWorkspace(QStringLiteral("w2"), QStringLiteral("Zulu"), 2, false, model::AgentStatus::Idle),
+        makeWorkspace(QStringLiteral("w3"), QStringLiteral("\u00c1baco"), 3, false, model::AgentStatus::Idle),
+        makeWorkspace(QStringLiteral("w4"), QStringLiteral("alfa"), 4, false, model::AgentStatus::Idle),
     };
     snapshot.agents = {
-        makeAgent(QStringLiteral("w2:p2"), QStringLiteral("w2"), QStringLiteral("second"), herdr::AgentStatus::Idle),
-        makeAgent(QStringLiteral("w2:p1"), QStringLiteral("w2"), QStringLiteral("first"), herdr::AgentStatus::Idle),
+        makeAgent(QStringLiteral("w2:p2"), QStringLiteral("w2"), QStringLiteral("second"), model::AgentStatus::Idle),
+        makeAgent(QStringLiteral("w2:p1"), QStringLiteral("w2"), QStringLiteral("first"), model::AgentStatus::Idle),
     };
     ConsoleView view;
     view.setAttachEnabled(false);
@@ -824,9 +824,9 @@ void TestConsoleView::emptySpaceOffersCreateAgentRow()
     QCOMPARE(requested.count(), 1);
     QCOMPARE(requested.first().first().toString(), QStringLiteral("w3"));
 
-    herdr::Snapshot withAgent = makeSnapshotWithIdleSpace();
+    model::Snapshot withAgent = makeSnapshotWithIdleSpace();
     withAgent.agents.append(makeAgent(QStringLiteral("w3:p1"), QStringLiteral("w3"), QStringLiteral("novo"),
-                                      herdr::AgentStatus::Idle));
+                                      model::AgentStatus::Idle));
     view.setSnapshot(withAgent);
     idle = nullptr;
     for (int i = 0; i < tree->topLevelItemCount(); ++i) {
@@ -886,7 +886,7 @@ void TestConsoleView::differentCwdChangesShowOnAgent()
 {
     ConsoleView view;
     view.setAttachEnabled(false);
-    herdr::Snapshot snapshot = makeSnapshot();
+    model::Snapshot snapshot = makeSnapshot();
     snapshot.agents[1].cwd = QStringLiteral("/work/w1-other");
     view.setSnapshot(snapshot);
     view.setChangeCounts({{QStringLiteral("w1:p1"), 3}, {QStringLiteral("w1:p2"), 1}});
@@ -912,7 +912,7 @@ void TestConsoleView::agentRightTextFollowsStatus()
     QCOMPARE(itemWithId(tree, QStringLiteral("w2:p1"))->data(0, kRestRole).toString(),
              QStringLiteral("blocked"));
 
-    view.setAgentStatus(QStringLiteral("w1:p1"), herdr::AgentStatus::Idle);
+    view.setAgentStatus(QStringLiteral("w1:p1"), model::AgentStatus::Idle);
     QCOMPARE(itemWithId(tree, QStringLiteral("w1:p1"))->data(0, kRestRole).toString(), QString());
 }
 
@@ -923,13 +923,13 @@ void TestConsoleView::spaceDotShowsMostUrgentStatus()
     view.setSnapshot(makeSnapshot());
 
     QTreeWidget* tree = consoleTree(view);
-    QCOMPARE(tree->topLevelItem(0)->data(0, kStatusRole).toInt(), int(herdr::AgentStatus::Working));
+    QCOMPARE(tree->topLevelItem(0)->data(0, kStatusRole).toInt(), int(model::AgentStatus::Working));
     QCOMPARE(tree->topLevelItem(0)->data(0, Qt::UserRole + 6).toInt(), 2);
-    QCOMPARE(tree->topLevelItem(1)->data(0, kStatusRole).toInt(), int(herdr::AgentStatus::Blocked));
+    QCOMPARE(tree->topLevelItem(1)->data(0, kStatusRole).toInt(), int(model::AgentStatus::Blocked));
 
-    view.setAgentStatus(QStringLiteral("w2:p1"), herdr::AgentStatus::Idle);
-    QCOMPARE(tree->topLevelItem(1)->data(0, kStatusRole).toInt(), int(herdr::AgentStatus::Idle));
-    QCOMPARE(tree->topLevelItem(1)->child(0)->data(0, kStatusRole).toInt(), int(herdr::AgentStatus::Idle));
+    view.setAgentStatus(QStringLiteral("w2:p1"), model::AgentStatus::Idle);
+    QCOMPARE(tree->topLevelItem(1)->data(0, kStatusRole).toInt(), int(model::AgentStatus::Idle));
+    QCOMPARE(tree->topLevelItem(1)->child(0)->data(0, kStatusRole).toInt(), int(model::AgentStatus::Idle));
 }
 
 void TestConsoleView::clickAgentEmitsCurrentAgentChanged()
@@ -1110,9 +1110,9 @@ void TestConsoleView::blockedSpaceExpandsItself()
     QTreeWidget* tree = consoleTree(view);
     QVERIFY(!itemWithId(tree, QStringLiteral("w2"))->isExpanded());
 
-    view.setAgentStatus(QStringLiteral("w2:p1"), herdr::AgentStatus::Working);
+    view.setAgentStatus(QStringLiteral("w2:p1"), model::AgentStatus::Working);
     QVERIFY(!itemWithId(tree, QStringLiteral("w2"))->isExpanded());
-    view.setAgentStatus(QStringLiteral("w2:p1"), herdr::AgentStatus::Blocked);
+    view.setAgentStatus(QStringLiteral("w2:p1"), model::AgentStatus::Blocked);
     QVERIFY(itemWithId(tree, QStringLiteral("w2"))->isExpanded());
 }
 
@@ -1352,7 +1352,7 @@ void TestConsoleView::noSpacesShowsCreateButton()
 {
     ConsoleView view;
     view.setAttachEnabled(false);
-    view.setSnapshot(herdr::Snapshot{});
+    view.setSnapshot(model::Snapshot{});
 
     QVERIFY(findLabel(&view, QStringLiteral("No space yet")));
     auto* button = view.findChild<QPushButton*>(QStringLiteral("createSpaceButton"));
@@ -1366,7 +1366,7 @@ void TestConsoleView::plusTerminalTracksSpace()
 {
     ConsoleView view;
     view.setAttachEnabled(false);
-    view.setSnapshot(herdr::Snapshot{});
+    view.setSnapshot(model::Snapshot{});
     auto* plus = view.findChild<QToolButton*>(QStringLiteral("tabStripPlus"));
     QVERIFY(plus);
     QVERIFY(!plus->isEnabled());
@@ -1401,7 +1401,7 @@ void TestConsoleView::noSpacesHidesShellTab()
 {
     ConsoleView view;
     view.setAttachEnabled(false);
-    view.setSnapshot(herdr::Snapshot{});
+    view.setSnapshot(model::Snapshot{});
     auto* tabs = view.findChild<QTabBar*>();
     QVERIFY(tabs);
     QCOMPARE(tabs->count(), 0);
@@ -1420,7 +1420,7 @@ void TestConsoleView::emptyStatesSnapshot70()
     {
         ConsoleView view;
         view.setAttachEnabled(false);
-        view.setSnapshot(herdr::Snapshot{});
+        view.setSnapshot(model::Snapshot{});
         view.resize(1200, 700);
         view.show();
         QVERIFY(QTest::qWaitForWindowExposed(&view));
@@ -1481,7 +1481,7 @@ void TestConsoleView::treePolishSnapshot()
 
     QSettings settings(QStringLiteral("belka"), QStringLiteral("belka-ide"));
 
-    herdr::Snapshot snapshot = makeSnapshotWithIdleSpace();
+    model::Snapshot snapshot = makeSnapshotWithIdleSpace();
     snapshot.agents[1].cwd = QStringLiteral("/work/w1-other");
     ConsoleView view;
     view.setAttachEnabled(false);
@@ -1573,7 +1573,7 @@ void TestConsoleView::deadTerminalOffersReopenAndResume()
     QVERIFY(reopen->isVisibleTo(&view));
     QVERIFY(resume->isVisibleTo(&view));
 
-    herdr::Snapshot withoutSession = makePlainSnapshot();
+    model::Snapshot withoutSession = makePlainSnapshot();
     withoutSession.agents[1].agentSession.clear();
     view.setSnapshot(withoutSession);
     QVERIFY(!resume->isVisibleTo(&view));
@@ -1630,21 +1630,21 @@ void TestConsoleView::closeTerminalMenuOnlyWithPlainBackend()
     }
 }
 
-herdr::Snapshot spacesOf(const QStringList& ids)
+model::Snapshot spacesOf(const QStringList& ids)
 {
-    herdr::Snapshot snapshot;
+    model::Snapshot snapshot;
     for (int i = 0; i < ids.size(); ++i) {
-        snapshot.workspaces.append(makeWorkspace(ids.at(i), ids.at(i), i + 1, i == 0, herdr::AgentStatus::Idle));
+        snapshot.workspaces.append(makeWorkspace(ids.at(i), ids.at(i), i + 1, i == 0, model::AgentStatus::Idle));
         snapshot.agents.append(makeAgent(ids.at(i) + QStringLiteral(":p1"), ids.at(i), QStringLiteral("agent"),
-                                         herdr::AgentStatus::Idle));
+                                         model::AgentStatus::Idle));
     }
     return snapshot;
 }
 
-herdr::Snapshot withoutSpace(herdr::Snapshot snapshot, const QString& id)
+model::Snapshot withoutSpace(model::Snapshot snapshot, const QString& id)
 {
-    snapshot.workspaces.removeIf([&id](const herdr::Workspace& ws) { return ws.id == id; });
-    snapshot.agents.removeIf([&id](const herdr::Agent& agent) { return agent.workspaceId == id; });
+    snapshot.workspaces.removeIf([&id](const model::Workspace& ws) { return ws.id == id; });
+    snapshot.agents.removeIf([&id](const model::Agent& agent) { return agent.workspaceId == id; });
     return snapshot;
 }
 
@@ -1728,7 +1728,7 @@ void TestConsoleView::generalPermissionMenuTogglesBackend()
     ConsoleView view;
     view.setAttachEnabled(false);
     view.setBackend(&backend);
-    herdr::Snapshot snapshot = makeSnapshot();
+    model::Snapshot snapshot = makeSnapshot();
     snapshot.agents[0].canWriteGeneral = true;
     view.setSnapshot(snapshot);
     QTreeWidget* tree = consoleTree(view);
@@ -1781,7 +1781,7 @@ void TestConsoleView::managerMenuTogglesBackend()
     ConsoleView managedView;
     managedView.setAttachEnabled(false);
     managedView.setBackend(&managedBackend);
-    herdr::Snapshot managed = makeSnapshot();
+    model::Snapshot managed = makeSnapshot();
     managed.agents[0].manager = true;
     managedView.setSnapshot(managed);
     QTreeWidget* managedTree = consoleTree(managedView);
@@ -1813,14 +1813,14 @@ void TestConsoleView::closingCurrentSpaceSelectsNeighbor()
 {
     ConsoleView view;
     view.setAttachEnabled(false);
-    const herdr::Snapshot all = spacesOf({QStringLiteral("s1"), QStringLiteral("s2"), QStringLiteral("s3")});
+    const model::Snapshot all = spacesOf({QStringLiteral("s1"), QStringLiteral("s2"), QStringLiteral("s3")});
     view.setSnapshot(all);
 
     view.selectWorkspace(QStringLiteral("s2"));
     view.setSnapshot(withoutSpace(all, QStringLiteral("s2")));
     QCOMPARE(view.currentWorkspaceId(), QStringLiteral("s1"));
 
-    const herdr::Snapshot two = withoutSpace(all, QStringLiteral("s2"));
+    const model::Snapshot two = withoutSpace(all, QStringLiteral("s2"));
     view.selectWorkspace(QStringLiteral("s1"));
     view.setSnapshot(withoutSpace(two, QStringLiteral("s1")));
     QCOMPARE(view.currentWorkspaceId(), QStringLiteral("s3"));
@@ -1876,7 +1876,7 @@ void TestConsoleView::consoleTerminalsSnapshot()
 
 void TestConsoleView::mcpSetupBarFollowsAgent()
 {
-    herdr::Snapshot snapshot = makeSnapshot(false);
+    model::Snapshot snapshot = makeSnapshot(false);
     ConsoleView view;
     view.setAttachEnabled(false);
     view.setSnapshot(snapshot);
@@ -1940,13 +1940,13 @@ void TestConsoleView::mcpSetupLaterHidesForSpace()
 
 namespace {
 
-herdr::Snapshot makeManyAgents(int count)
+model::Snapshot makeManyAgents(int count)
 {
-    herdr::Snapshot snapshot = makeSnapshot(false);
+    model::Snapshot snapshot = makeSnapshot(false);
     snapshot.agents.clear();
     for (int i = 1; i <= count; ++i) {
         snapshot.agents.append(makeAgent(QStringLiteral("w1:p%1").arg(i), QStringLiteral("w1"),
-                                         QStringLiteral("agent %1").arg(i), herdr::AgentStatus::Idle));
+                                         QStringLiteral("agent %1").arg(i), model::AgentStatus::Idle));
     }
     return snapshot;
 }
@@ -1979,7 +1979,7 @@ void TestConsoleView::tabScrollSurvivesStatusChange()
     QVERIFY(tabs->tabRect(0).right() < 0);
     const QRect firstBefore = tabs->tabRect(0);
 
-    view.setAgentStatus(QStringLiteral("w1:p3"), herdr::AgentStatus::Working);
+    view.setAgentStatus(QStringLiteral("w1:p3"), model::AgentStatus::Working);
     QCOMPARE(tabs->tabRect(0), firstBefore);
 }
 

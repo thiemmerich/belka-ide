@@ -1,15 +1,11 @@
 #pragma once
 
-#include <QByteArray>
-#include <QJsonObject>
 #include <QList>
 #include <QString>
 #include <QStringList>
-#include <QStringList>
+#include <QStringView>
 
-#include <optional>
-
-namespace belka::herdr {
+namespace belka::model {
 
 enum class AgentStatus { Idle, Working, Blocked, Done, Unknown };
 
@@ -52,23 +48,5 @@ struct Snapshot {
     const Agent* findAgent(const QString& paneId) const;
     QStringList agentPaneIds() const;
 };
-
-std::optional<Snapshot> parseSnapshotResponse(const QJsonObject& response, QString* error = nullptr);
-
-enum class EventKind { AgentStatusChanged, Structural, Other };
-
-struct Event {
-    EventKind kind = EventKind::Other;
-    QString name;
-    QString paneId;
-    QString workspaceId;
-    AgentStatus status = AgentStatus::Unknown;
-};
-
-QString normalizeEventName(const QString& rawName);
-Event parseEvent(const QJsonObject& message);
-
-QByteArray encodeRequest(const QString& id, const QString& method, const QJsonObject& params = {});
-QJsonObject makeSubscribeParams(const QStringList& agentPaneIds);
 
 }

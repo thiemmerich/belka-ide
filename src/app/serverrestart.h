@@ -1,7 +1,7 @@
 #pragma once
 
 #include "app/messagedialog.h"
-#include "herdr/herdrtypes.h"
+#include "model/modeltypes.h"
 
 #include <QString>
 
@@ -25,9 +25,9 @@ struct LiveTerminals {
 
 ServerNotice serverNotice(bool connected, bool restarting, bool outdated, const QString& serverVersion,
                           const QString& windowVersion);
-LiveTerminals liveTerminals(const herdr::Snapshot& snapshot);
+LiveTerminals liveTerminals(const model::Snapshot& snapshot);
 QString restartButtonText(int working);
-ConfirmRequest restartRequest(const herdr::Snapshot& snapshot, bool outdated, const QString& serverVersion,
+ConfirmRequest restartRequest(const model::Snapshot& snapshot, bool outdated, const QString& serverVersion,
                               const QString& windowVersion);
 void askRestartServer(QWidget* parent, backend::BelkaBackend* backend);
 

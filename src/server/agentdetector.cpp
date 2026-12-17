@@ -10,6 +10,7 @@
 #ifndef Q_OS_WIN
 #include <unistd.h>
 #endif
+#include <utility>
 
 #if defined(Q_OS_MACOS)
 #include <libproc.h>
@@ -234,6 +235,62 @@ QString agentForProcess(const QString& processName)
         {QStringLiteral("qwen"), QStringLiteral("qwen")},
     };
     return agents.value(processName);
+}
+
+namespace {
+
+struct BypassArgument {
+    QString flag;
+    QString value;
+};
+
+bool matchesBypass(const BypassArgument& rule, const QStringList& command, qsizetype index)
+{
+    const QString& argument = command.at(index);
+    const qsizetype equals = argument.indexOf(QLatin1Char('='));
+    const QString name = equals < 0 ? argument : argument.left(equals);
+    if (name != rule.flag)
+        return false;
+    if (rule.value.isEmpty())
+        return true;
+    if (equals >= 0)
+        return argument.mid(equals + 1) == rule.value;
+    return index + 1 < command.size() && command.at(index + 1) == rule.value;
+}
+
+}
+
+bool bypassFlagIn(const QStringList& command)
+{
+    static const QHash<QString, QList<BypassArgument>> rules = {
+        {QStringLiteral("claude"), {{QStringLiteral("--dangerously-skip-permissions"), {}},
+                                    {QStringLiteral("--permission-mode"), QStringLiteral("bypassPermissions")}}},
+        {QStringLiteral("codex"), {{QStringLiteral("--dangerously-bypass-approvals-and-sandbox"), {}},
+                                   {QStringLiteral("--yolo"), {}}}},
+        {QStringLiteral("gemini"), {{QStringLiteral("--yolo"), {}}, {QStringLiteral("-y"), {}},
+                                    {QStringLiteral("--approval-mode"), QStringLiteral("yolo")}}},
+        {QStringLiteral("qwen"), {{QStringLiteral("--yolo"), {}}, {QStringLiteral("-y"), {}},
+                                  {QStringLiteral("--approval-mode"), QStringLiteral("yolo")}}},
+        {QStringLiteral("cursor-agent"), {{QStringLiteral("--yolo"), {}}, {QStringLiteral("--force"), {}},
+                                          {QStringLiteral("-f"), {}}}},
+    };
+    if (command.isEmpty())
+        return false;
+    const QString agent = agentForProcess(baseNameOf(command.first()));
+    QList<BypassArgument> candidates;
+    if (agent.isEmpty()) {
+        for (const QList<BypassArgument>& agentRules : std::as_const(rules))
+            candidates += agentRules;
+    } else {
+        candidates = rules.value(agent);
+    }
+    for (qsizetype index = 0; index < command.size(); ++index) {
+        for (const BypassArgument& rule : std::as_const(candidates)) {
+            if (matchesBypass(rule, command, index))
+                return true;
+        }
+    }
+    return false;
 }
 
 protocol::Status claudeStatusFromScreen(const QStringList& screenLines, protocol::Status previous)
