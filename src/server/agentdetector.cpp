@@ -6,7 +6,10 @@
 #include <QRegularExpression>
 
 #include <cstring>
+
+#ifndef Q_OS_WIN
 #include <unistd.h>
+#endif
 
 #if defined(Q_OS_MACOS)
 #include <libproc.h>
@@ -21,6 +24,7 @@ namespace {
 constexpr int kReportWindowSeconds = 30;
 constexpr qint64 kGenericWorkingMs = 2000;
 
+#ifndef Q_OS_WIN
 QString readProcFile(const QString& path)
 {
     QFile file(path);
@@ -58,6 +62,8 @@ QStringList commandLineOf(pid_t pid)
     return raw.split(QLatin1Char('\0'), Qt::SkipEmptyParts);
 #endif
 }
+
+#endif
 
 int optionNumber(const QString& line)
 {
@@ -148,6 +154,10 @@ QStringList commandLineFromKernArgs(const QByteArray& buffer)
 
 QString foregroundCwd(int ptyMasterFd)
 {
+#ifdef Q_OS_WIN
+    Q_UNUSED(ptyMasterFd)
+    return {};
+#else
     const pid_t group = tcgetpgrp(ptyMasterFd);
     if (group <= 0)
         return {};
@@ -159,10 +169,15 @@ QString foregroundCwd(int ptyMasterFd)
 #else
     return QFile::symLinkTarget(QStringLiteral("/proc/%1/cwd").arg(group));
 #endif
+#endif
 }
 
 QString foregroundProcessName(int ptyMasterFd)
 {
+#ifdef Q_OS_WIN
+    Q_UNUSED(ptyMasterFd)
+    return {};
+#else
     const pid_t group = tcgetpgrp(ptyMasterFd);
     if (group <= 0)
         return {};
@@ -172,6 +187,7 @@ QString foregroundProcessName(int ptyMasterFd)
         return name;
     const QString agent = agentFromCommandLine(commandLineOf(group));
     return agent.isEmpty() ? name : agent;
+#endif
 }
 
 QString agentFromCommandLine(const QStringList& arguments)

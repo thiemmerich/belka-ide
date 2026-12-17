@@ -8,8 +8,23 @@
 #include <QTextStream>
 
 #include <cerrno>
-#include <csignal>
 #include <cstring>
+
+#ifdef Q_OS_WIN
+
+namespace belka::server {
+
+int runAttach(const QStringList&)
+{
+    QTextStream(stderr) << QStringLiteral("attach is not supported yet on Windows") << Qt::endl;
+    return 1;
+}
+
+}
+
+#else
+
+#include <csignal>
 #include <poll.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
@@ -267,3 +282,5 @@ int runAttach(const QStringList& arguments)
 }
 
 }
+
+#endif

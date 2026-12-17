@@ -8,9 +8,12 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QSettings>
+#include <QTextStream>
 #include <QTimer>
 
+#ifndef Q_OS_WIN
 #include <unistd.h>
+#endif
 
 #include <cstdio>
 #include <cstring>
@@ -43,6 +46,12 @@ QString executablePath(const char* argv0)
 
 int runMcp(int argc, char** argv)
 {
+#ifdef Q_OS_WIN
+    Q_UNUSED(argc)
+    Q_UNUSED(argv)
+    QTextStream(stderr) << QStringLiteral("belka-mcp is not supported yet on Windows") << Qt::endl;
+    return 1;
+#else
     const QString mcpPath = QFileInfo(executablePath(argv[0])).absolutePath() + QStringLiteral("/belka-mcp");
     const QByteArray mcpPathBytes = QFile::encodeName(mcpPath);
     std::vector<char*> arguments {const_cast<char*>(mcpPathBytes.constData())};
@@ -53,6 +62,7 @@ int runMcp(int argc, char** argv)
     execv(mcpPathBytes.constData(), arguments.data());
     std::perror("belka-mcp");
     return 1;
+#endif
 }
 
 }

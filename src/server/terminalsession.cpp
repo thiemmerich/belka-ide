@@ -3,7 +3,9 @@
 #include <QLocalSocket>
 #include <QRegularExpression>
 
+#ifndef Q_OS_WIN
 #include <unistd.h>
+#endif
 
 #include <utility>
 
@@ -161,7 +163,11 @@ QString TerminalSession::foregroundProcess() const
 
 bool TerminalSession::shellInForeground() const
 {
+#ifdef Q_OS_WIN
+    return false;
+#else
     return isRunning() && tcgetpgrp(m_pty->masterFd()) == m_pty->pid();
+#endif
 }
 
 QString TerminalSession::foregroundCwd() const
