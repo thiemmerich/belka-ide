@@ -39,7 +39,6 @@ jobs:
         with:
           version: "6.8.*"
           arch: win64_msvc2022_64
-          modules: qtsvg
       - name: Install dependencies (vcpkg)
         run: |
           & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install libgit2:x64-windows
