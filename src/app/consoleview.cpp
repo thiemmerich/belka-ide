@@ -17,6 +17,7 @@
 #include <QFrame>
 #include <QGuiApplication>
 #include <QClipboard>
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QKeyEvent>
@@ -184,17 +185,17 @@ QString statusName(herdr::AgentStatus status)
 {
     switch (status) {
     case herdr::AgentStatus::Working:
-        return QStringLiteral("trabalhando");
+        return QCoreApplication::translate("ConsoleView", "working");
     case herdr::AgentStatus::Blocked:
-        return QStringLiteral("bloqueado");
+        return QCoreApplication::translate("ConsoleView", "blocked");
     case herdr::AgentStatus::Done:
-        return QStringLiteral("concluído");
+        return QCoreApplication::translate("ConsoleView", "done");
     case herdr::AgentStatus::Idle:
-        return QStringLiteral("ocioso");
+        return QCoreApplication::translate("ConsoleView", "idle");
     case herdr::AgentStatus::Unknown:
         break;
     }
-    return QStringLiteral("desconhecido");
+    return QCoreApplication::translate("ConsoleView", "unknown");
 }
 
 QString statusGlyph(herdr::AgentStatus status)
@@ -263,16 +264,16 @@ QIcon statusDot(herdr::AgentStatus status)
 
 QString changesText(int changes)
 {
-    if (changes == 1)
-        return QStringLiteral("1 alteração");
-    return QStringLiteral("%1 alterações").arg(changes);
+    if (changes == 0)
+        return QCoreApplication::translate("ConsoleView", "0 changes");
+    return QCoreApplication::translate("ConsoleView", "%n change(s)", nullptr, changes);
 }
 
 QString filesText(int files)
 {
-    if (files == 1)
-        return QStringLiteral("1 arquivo alterado");
-    return QStringLiteral("%1 arquivos alterados").arg(files);
+    if (files == 0)
+        return QCoreApplication::translate("ConsoleView", "0 changed files");
+    return QCoreApplication::translate("ConsoleView", "%n changed file(s)", nullptr, files);
 }
 
 QString elided(const QFontMetrics& metrics, const QString& text, int width)
@@ -325,7 +326,7 @@ QToolButton* newSpaceButton()
     auto* button = new QToolButton;
     button->setObjectName(QStringLiteral("newSpaceButton"));
     button->setText(QStringLiteral("+"));
-    button->setToolTip(QStringLiteral("Novo space"));
+    button->setToolTip(QCoreApplication::translate("ConsoleView", "New space"));
     button->setFont(theme::monoFont(14));
     button->setFixedSize(24, 24);
     button->setCursor(Qt::PointingHandCursor);
@@ -527,7 +528,7 @@ private:
         painter->drawText(frame, Qt::AlignCenter, QStringLiteral("+"));
         const int left = frame.right() + 1 + kTextGap;
         painter->drawText(QRect(left, rect.top(), rect.right() - kRowPadding - left, rect.height()),
-                          Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("Criar agente"));
+                          Qt::AlignLeft | Qt::AlignVCenter, QCoreApplication::translate("ConsoleView", "Create agent"));
     }
 
     static void paintSpace(QPainter* painter, const QRect& rect, const QStyleOptionViewItem& option,
@@ -1029,7 +1030,7 @@ struct ConsoleView::Private {
     void addCreateRow(QTreeWidgetItem* space, const QString& ws)
     {
         auto* item = new QTreeWidgetItem(space);
-        item->setText(0, QStringLiteral("Criar agente"));
+        item->setText(0, QCoreApplication::translate("ConsoleView", "Create agent"));
         item->setData(0, kIdRole, ws);
         item->setData(0, kKindRole, static_cast<int>(RowKind::Create));
     }
@@ -1096,11 +1097,11 @@ struct ConsoleView::Private {
         const bool dead = !a->alive;
         QString state;
         if (dead)
-            state = QStringLiteral("parado");
+            state = QCoreApplication::translate("ConsoleView", "stopped");
         else if (waiting)
             state = statusName(a->status);
         item->setText(0, a->title);
-        item->setData(0, kLeadRole, a->manager ? a->title + QStringLiteral(" · manager") : a->title);
+        item->setData(0, kLeadRole, a->manager ? QCoreApplication::translate("ConsoleView", "%1 · manager").arg(a->title) : a->title);
         item->setData(0, kRestRole, state);
         item->setData(0, kDeadRole, dead);
         item->setData(0, kPlainRole, plain() && a->agent.isEmpty());
@@ -1222,19 +1223,19 @@ struct ConsoleView::Private {
         auto* menu = new QMenu(tree);
         applyMenuStyle(menu);
         menu->setAttribute(Qt::WA_DeleteOnClose);
-        QAction* rename = menu->addAction(space ? QStringLiteral("Renomear space") : QStringLiteral("Renomear agente"));
+        QAction* rename = menu->addAction(space ? QCoreApplication::translate("ConsoleView", "Rename space") : QCoreApplication::translate("ConsoleView", "Rename agent"));
         QObject::connect(rename, &QAction::triggered, tree, [this, space, id] { requestRename(space, id); });
         if (space && agentBackend && agentBackend->supportsSpaceConfig()) {
-            QAction* configure = menu->addAction(QStringLiteral("Configurar space…"));
+            QAction* configure = menu->addAction(QCoreApplication::translate("ConsoleView", "Configure space…"));
             QObject::connect(configure, &QAction::triggered, tree, [this, id] { emit q->configureSpaceRequested(id); });
         }
         if (space && agentBackend && agentBackend->supportsSpaceClose()) {
-            QAction* close = menu->addAction(QStringLiteral("Fechar space…"));
+            QAction* close = menu->addAction(QCoreApplication::translate("ConsoleView", "Close space…"));
             QObject::connect(close, &QAction::triggered, tree, [this, id] { emit q->closeSpaceRequested(id); });
         }
         if (!space && agentBackend && agentBackend->supportsNotes()) {
             const herdr::Agent* row = agent(id);
-            QAction* permission = menu->addAction(QStringLiteral("Pode escrever no quadro Geral"));
+            QAction* permission = menu->addAction(QCoreApplication::translate("ConsoleView", "Can write to the General board"));
             permission->setCheckable(true);
             permission->setChecked(row && row->canWriteGeneral);
             QObject::connect(permission, &QAction::triggered, tree,
@@ -1243,22 +1244,22 @@ struct ConsoleView::Private {
         if (!space && agentBackend && agentBackend->supportsAgentManager()) {
             const herdr::Agent* row = agent(id);
             const bool manager = row && row->manager;
-            QAction* managerAction = menu->addAction(manager ? QStringLiteral("Desmarcar manager")
-                                                             : QStringLiteral("Marcar como manager do space"));
+            QAction* managerAction = menu->addAction(manager ? QCoreApplication::translate("ConsoleView", "Unmark manager")
+                                                             : QCoreApplication::translate("ConsoleView", "Mark as space manager"));
             QObject::connect(managerAction, &QAction::triggered, tree,
                              [this, id, manager] { setManager(id, !manager); });
         }
         if (!space && agentBackend && agentBackend->supportsAgentManager()) {
             const herdr::Agent* row = agent(id);
             if (row && !row->agentCommand.isEmpty()) {
-                QAction* saved = menu->addAction(QStringLiteral("Comando do agente: %1").arg(row->agentCommand));
+                QAction* saved = menu->addAction(QCoreApplication::translate("ConsoleView", "Agent command: %1").arg(row->agentCommand));
                 saved->setEnabled(false);
-                QAction* forget = menu->addAction(QStringLiteral("Esquecer comando do agente"));
+                QAction* forget = menu->addAction(QCoreApplication::translate("ConsoleView", "Forget agent command"));
                 QObject::connect(forget, &QAction::triggered, tree, [this, id] { forgetAgentCommand(id); });
             }
         }
         if (!space && plain()) {
-            QAction* close = menu->addAction(QStringLiteral("Fechar terminal"));
+            QAction* close = menu->addAction(QCoreApplication::translate("ConsoleView", "Close terminal"));
             QObject::connect(close, &QAction::triggered, tree, [this, id] { closeTerminal(id); });
         }
         menu->popup(tree->viewport()->mapToGlobal(pos));
@@ -1271,7 +1272,7 @@ struct ConsoleView::Private {
         const QPointer<ConsoleView> owner(q);
         agentBackend->forgetAgentCommand(pane, [owner](bool ok, const QString&, const QString& error) {
             if (!ok && owner)
-                showNotice(owner, QStringLiteral("Comando do agente"), error, DialogTone::Warning);
+                showNotice(owner, QCoreApplication::translate("ConsoleView", "Agent command"), error, DialogTone::Warning);
         });
     }
 
@@ -1282,7 +1283,7 @@ struct ConsoleView::Private {
         const QPointer<ConsoleView> owner(q);
         agentBackend->setTerminalManager(pane, manager, [owner](bool ok, const QString&, const QString& error) {
             if (!ok && owner)
-                showNotice(owner, QStringLiteral("Manager do space"), error, DialogTone::Warning);
+                showNotice(owner, QCoreApplication::translate("ConsoleView", "Space manager"), error, DialogTone::Warning);
         });
     }
 
@@ -1293,7 +1294,7 @@ struct ConsoleView::Private {
         const QPointer<ConsoleView> owner(q);
         agentBackend->setTerminalPermissions(pane, canWrite, [owner](bool ok, const QString&, const QString& error) {
             if (!ok && owner)
-                showNotice(owner, QStringLiteral("Quadro Geral"), error, DialogTone::Warning);
+                showNotice(owner, QCoreApplication::translate("ConsoleView", "General board"), error, DialogTone::Warning);
         });
     }
 
@@ -1317,14 +1318,14 @@ struct ConsoleView::Private {
             const bool shell = plain() && a.agent.isEmpty();
             const int look = shell ? 1000 + !a.alive : static_cast<int>(a.status);
             entries.append({a.paneId, shell ? terminalIcon(!a.alive) : statusDot(a.status), look,
-                            a.alive ? a.title : a.title + QStringLiteral(" · parado"), !a.alive, true, {}});
+                            a.alive ? a.title : QCoreApplication::translate("ConsoleView", "%1 · stopped").arg(a.title), !a.alive, true, {}});
         }
         const bool shellEntry = !plain() && !workspaceId.isEmpty();
         if (shellEntry)
-            entries.append({QString(), {}, kNoIcon, QStringLiteral("Shell local"), false, true, {}});
+            entries.append({QString(), {}, kNoIcon, QCoreApplication::translate("ConsoleView", "Local shell"), false, true, {}});
         if (!paneId.isEmpty() || shellEntry)
-            entries.append({QStringLiteral("+"), {}, kPlusLook, QStringLiteral("+ Terminal"), false,
-                            !workspaceId.isEmpty(), QStringLiteral("Novo terminal neste space")});
+            entries.append({QStringLiteral("+"), {}, kPlusLook, QCoreApplication::translate("ConsoleView", "+ Terminal"), false,
+                            !workspaceId.isEmpty(), QCoreApplication::translate("ConsoleView", "New terminal in this space")});
         return entries;
     }
 
@@ -1423,7 +1424,7 @@ struct ConsoleView::Private {
         mcpBar->setVisible(showMcp);
         const bool install = mcp::installNeeded();
         mcpText->setText(install ? mcp::installNoticeText() + QLatin1Char(' ') + mcp::installCommandText()
-                                 : QStringLiteral("Configurar MCP pelo agente: ainda não está ligado à Belka."));
+                                 : QCoreApplication::translate("ConsoleView", "Set up MCP through the agent: not connected to Belka yet."));
         mcpSend->setVisible(!install);
         mcpSend->setEnabled(current && current->status != herdr::AgentStatus::Blocked);
 
@@ -1437,10 +1438,10 @@ struct ConsoleView::Private {
         reviewLabel->setVisible(changes > 0);
         reviewButton->setVisible(changes > 0);
         if (changes > 0)
-            reviewLabel->setText(filesText(changes) + QStringLiteral(" em ") + worktreePaths.value(paneId));
+            reviewLabel->setText(QCoreApplication::translate("ConsoleView", "%1 in %2").arg(filesText(changes), worktreePaths.value(paneId)));
         activityButton->setVisible(activitySupported);
-        activityButton->setText(activities > 0 ? QStringLiteral("Ver atividades (%1)").arg(activities)
-                                               : QStringLiteral("Ver atividades"));
+        activityButton->setText(activities > 0 ? QCoreApplication::translate("ConsoleView", "View activities (%1)").arg(activities)
+                                               : QCoreApplication::translate("ConsoleView", "View activities"));
     }
 
     QWidget* agentView(const QString& pane)
@@ -1453,7 +1454,7 @@ struct ConsoleView::Private {
         const QStringList command = attachCommand ? attachCommand(pane) : QStringList();
         QWidget* view = attachEnabled && !command.isEmpty()
             ? makeTerminal(command.first(), command.mid(1), QString())
-            : makePlaceholder(QStringLiteral("attach desligado: ") + pane);
+            : makePlaceholder(QCoreApplication::translate("ConsoleView", "attach off: %1").arg(pane));
         agentViews.insert(pane, view);
         views->addWidget(view);
         return view;
@@ -1470,7 +1471,7 @@ struct ConsoleView::Private {
 
         QWidget* view = attachEnabled
             ? makeTerminal(qEnvironmentVariable("SHELL", QStringLiteral("/bin/bash")), {}, firstCwdOf(ws))
-            : makePlaceholder(QStringLiteral("shell desligado: ") + ws);
+            : makePlaceholder(QCoreApplication::translate("ConsoleView", "shell off: %1").arg(ws));
         shellViews.insert(ws, view);
         views->addWidget(view);
         return view;
@@ -1484,13 +1485,13 @@ struct ConsoleView::Private {
         auto* layout = new QVBoxLayout(noSpaces);
         layout->setContentsMargins(24, 24, 24, 24);
         layout->setSpacing(10);
-        auto* title = new QLabel(QStringLiteral("Nenhum space ainda"));
+        auto* title = new QLabel(QCoreApplication::translate("ConsoleView", "No space yet"));
         title->setObjectName(QStringLiteral("emptyTitle"));
         title->setAlignment(Qt::AlignCenter);
-        auto* hint = new QLabel(QStringLiteral("Um space agrupa os terminais de um projeto."));
+        auto* hint = new QLabel(QCoreApplication::translate("ConsoleView", "A space groups the terminals of a project."));
         hint->setObjectName(QStringLiteral("emptyText"));
         hint->setAlignment(Qt::AlignCenter);
-        auto* create = new QPushButton(QStringLiteral("Criar space"));
+        auto* create = new QPushButton(QCoreApplication::translate("ConsoleView", "Create space"));
         create->setObjectName(QStringLiteral("createSpaceButton"));
         create->setCursor(Qt::PointingHandCursor);
         layout->addStretch(1);
@@ -1511,10 +1512,10 @@ struct ConsoleView::Private {
         auto* layout = new QVBoxLayout(noTerminals);
         layout->setContentsMargins(24, 24, 24, 24);
         layout->setSpacing(10);
-        auto* title = new QLabel(QStringLiteral("Nenhum terminal neste space"));
+        auto* title = new QLabel(QCoreApplication::translate("ConsoleView", "No terminal in this space"));
         title->setObjectName(QStringLiteral("emptyTitle"));
         title->setAlignment(Qt::AlignCenter);
-        auto* add = new QPushButton(QStringLiteral("Novo terminal"));
+        auto* add = new QPushButton(QCoreApplication::translate("ConsoleView", "New terminal"));
         add->setObjectName(QStringLiteral("newTerminalButton"));
         add->setCursor(Qt::PointingHandCursor);
         layout->addStretch(1);
@@ -1534,17 +1535,17 @@ struct ConsoleView::Private {
         auto* layout = new QVBoxLayout(view);
         layout->setContentsMargins(24, 24, 24, 24);
         layout->setSpacing(10);
-        auto* title = new QLabel(QStringLiteral("Este terminal parou."));
+        auto* title = new QLabel(QCoreApplication::translate("ConsoleView", "This terminal stopped."));
         title->setObjectName(QStringLiteral("emptyTitle"));
         title->setAlignment(Qt::AlignCenter);
         auto* message = new QLabel;
         message->setObjectName(QStringLiteral("emptyText"));
         message->setAlignment(Qt::AlignCenter);
         message->setWordWrap(true);
-        auto* reopen = new QPushButton(QStringLiteral("Reabrir"));
+        auto* reopen = new QPushButton(QCoreApplication::translate("ConsoleView", "Reopen"));
         reopen->setObjectName(QStringLiteral("reopenButton"));
         reopen->setCursor(Qt::PointingHandCursor);
-        auto* resume = new QPushButton(QStringLiteral("Retomar sessão do Claude"));
+        auto* resume = new QPushButton(QCoreApplication::translate("ConsoleView", "Resume Claude session"));
         resume->setObjectName(QStringLiteral("deadResume"));
         resume->setCursor(Qt::PointingHandCursor);
         layout->addStretch(1);
@@ -1580,16 +1581,16 @@ struct ConsoleView::Private {
         if (!agentBackend)
             return;
         ConfirmRequest request;
-        request.title = QStringLiteral("Fechar terminal");
-        request.text = QStringLiteral("O processo será encerrado.");
-        request.confirmText = QStringLiteral("Fechar terminal");
+        request.title = QCoreApplication::translate("ConsoleView", "Close terminal");
+        request.text = QCoreApplication::translate("ConsoleView", "The process will be stopped.");
+        request.confirmText = QCoreApplication::translate("ConsoleView", "Close terminal");
         request.tone = DialogTone::Danger;
         if (!askConfirmation(q, request))
             return;
         const QPointer<ConsoleView> owner(q);
         agentBackend->closeTerminal(pane, [owner](bool ok, const QString&, const QString& error) {
             if (!ok && owner)
-                showNotice(owner, QStringLiteral("Fechar terminal"), error, DialogTone::Warning);
+                showNotice(owner, QCoreApplication::translate("ConsoleView", "Close terminal"), error, DialogTone::Warning);
         });
     }
 
@@ -1648,7 +1649,7 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     auto* islandHeader = styledWidget(QStringLiteral("consoleHeader"));
     auto* headerLayout = new QHBoxLayout(islandHeader);
     headerLayout->setContentsMargins(12, 8, 6, 8);
-    auto* islandTitle = new QLabel(QStringLiteral("Spaces"));
+    auto* islandTitle = new QLabel(tr("Spaces"));
     islandTitle->setObjectName(QStringLiteral("islandTitle"));
     headerLayout->addWidget(islandTitle);
     headerLayout->addStretch();
@@ -1685,7 +1686,7 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     auto* stripLayout = new QVBoxLayout(d->collapsedStrip);
     stripLayout->setContentsMargins(2, 3, 1, 0);
     stripLayout->setSpacing(0);
-    auto* expandButton = toggleButton(icons::Icon::SidebarExpand, QStringLiteral("Mostrar lista (Ctrl+Shift+B)"));
+    auto* expandButton = toggleButton(icons::Icon::SidebarExpand, tr("Show list (Ctrl+Shift+B)"));
     stripLayout->addWidget(expandButton);
     stripLayout->addStretch();
 
@@ -1716,15 +1717,15 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     d->plusButton = new QToolButton;
     d->plusButton->setObjectName(QStringLiteral("tabStripPlus"));
     d->plusButton->setFont(theme::monoFont(10));
-    d->plusButton->setText(QStringLiteral("+ Terminal"));
-    d->plusButton->setToolTip(QStringLiteral("Novo terminal neste space"));
+    d->plusButton->setText(tr("+ Terminal"));
+    d->plusButton->setToolTip(tr("New terminal in this space"));
     d->plusButton->setCursor(Qt::PointingHandCursor);
     d->plusButton->setVisible(false);
     tabStripLayout->addWidget(d->plusButton);
     tabStripLayout->addStretch();
     mainLayout->addWidget(d->tabStrip);
 
-    d->blockedBanner = new QLabel(QStringLiteral("Agente aguardando permissão. Responda no próprio terminal."));
+    d->blockedBanner = new QLabel(tr("Agent waiting for permission. Answer in its own terminal."));
     d->blockedBanner->setObjectName(QStringLiteral("blockedBanner"));
     d->blockedBanner->setVisible(false);
     mainLayout->addWidget(d->blockedBanner);
@@ -1733,13 +1734,12 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     auto* shellBannerLayout = new QHBoxLayout(d->shellBanner);
     shellBannerLayout->setContentsMargins(0, 0, 4, 0);
     shellBannerLayout->setSpacing(0);
-    auto* shellBannerText = new QLabel(QStringLiteral(
-        "Shell local: o que rodar aqui não fica no servidor e fecha com a Belka. Para um agente, use o +."));
+    auto* shellBannerText = new QLabel(tr("Local shell: what runs here is not kept on the server and closes with Belka. For an agent, use the +."));
     shellBannerText->setObjectName(QStringLiteral("shellBannerText"));
     d->shellBannerClose = new QToolButton;
     d->shellBannerClose->setObjectName(QStringLiteral("shellBannerClose"));
     d->shellBannerClose->setText(QStringLiteral("x"));
-    d->shellBannerClose->setToolTip(QStringLiteral("Esconder até reiniciar a Belka"));
+    d->shellBannerClose->setToolTip(tr("Hide until Belka restarts"));
     shellBannerLayout->addWidget(shellBannerText, 1);
     shellBannerLayout->addWidget(d->shellBannerClose);
     d->shellBanner->setVisible(false);
@@ -1755,10 +1755,10 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     d->reviewLabel = new QLabel;
     d->reviewLabel->setObjectName(QStringLiteral("reviewLabel"));
     d->reviewLabel->setFont(theme::monoFont(10));
-    d->reviewButton = new QPushButton(QStringLiteral("Revisar alterações"));
+    d->reviewButton = new QPushButton(tr("Review changes"));
     d->reviewButton->setObjectName(QStringLiteral("reviewButton"));
     d->reviewButton->setFont(theme::monoFont(10));
-    d->activityButton = new QPushButton(QStringLiteral("Ver atividades"));
+    d->activityButton = new QPushButton(tr("View activities"));
     d->activityButton->setObjectName(QStringLiteral("activityButton"));
     d->activityButton->setFont(theme::monoFont(10));
     d->activityButton->setCursor(Qt::PointingHandCursor);
@@ -1782,15 +1782,15 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
         .arg(theme::accent().name(), theme::accentText().name(), theme::accentHover().name()));
     auto* mcpLayout = new QHBoxLayout(d->mcpBar);
     mcpLayout->setContentsMargins(12, 6, 12, 6);
-    d->mcpText = new QLabel(QStringLiteral("Configurar MCP pelo agente: ainda não está ligado à Belka."));
+    d->mcpText = new QLabel(tr("Set up MCP through the agent: not connected to Belka yet."));
     d->mcpText->setWordWrap(true);
-    d->mcpSend = new QPushButton(QStringLiteral("Enviar ao agente"));
+    d->mcpSend = new QPushButton(tr("Send to agent"));
     d->mcpSend->setObjectName(QStringLiteral("mcpSetupSend"));
     d->mcpSend->setCursor(Qt::PointingHandCursor);
-    d->mcpCopy = new QPushButton(QStringLiteral("Copiar"));
+    d->mcpCopy = new QPushButton(tr("Copy"));
     d->mcpCopy->setObjectName(QStringLiteral("mcpSetupCopy"));
     d->mcpCopy->setCursor(Qt::PointingHandCursor);
-    d->mcpLater = new QPushButton(QStringLiteral("Agora não"));
+    d->mcpLater = new QPushButton(tr("Not now"));
     d->mcpLater->setObjectName(QStringLiteral("mcpSetupLater"));
     d->mcpLater->setCursor(Qt::PointingHandCursor);
     mcpLayout->addWidget(d->mcpText, 1);
