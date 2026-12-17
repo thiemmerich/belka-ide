@@ -57,7 +57,7 @@ void TstReviewUi::popoverSubmitsComment()
 
     QSignalSpy spy(&popover, &CommentPopover::submitted);
     popover.setText(QStringLiteral("ok"));
-    QPushButton* submit = findButton(&popover, QStringLiteral("Adicionar à revisão"));
+    QPushButton* submit = findButton(&popover, QStringLiteral("Add to review"));
     QVERIFY(submit);
     QVERIFY(submit->isEnabled());
     submit->click();
@@ -74,7 +74,7 @@ void TstReviewUi::popoverDisablesSubmitWhenEmpty()
     CommentPopover popover;
     popover.open(QStringLiteral("src/a.cpp"), 0, {}, QPoint(0, 0));
 
-    QPushButton* submit = findButton(&popover, QStringLiteral("Adicionar à revisão"));
+    QPushButton* submit = findButton(&popover, QStringLiteral("Add to review"));
     QVERIFY(submit);
     QVERIFY(!submit->isEnabled());
 

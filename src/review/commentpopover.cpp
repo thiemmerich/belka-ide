@@ -46,8 +46,8 @@ CommentPopover::CommentPopover(QWidget* parent)
     d->editor = new QPlainTextEdit(this);
     d->editor->setFixedHeight(110);
 
-    d->cancelButton = new QPushButton(tr("Cancelar"), this);
-    d->submitButton = new QPushButton(tr("Adicionar à revisão"), this);
+    d->cancelButton = new QPushButton(tr("Cancel"), this);
+    d->submitButton = new QPushButton(tr("Add to review"), this);
     d->submitButton->setObjectName(QStringLiteral("submit"));
 
     auto* buttons = new QHBoxLayout;
