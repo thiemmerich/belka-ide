@@ -24,6 +24,7 @@ private slots:
     void deviceStatusReportGoesToPty();
     void titleFromOsc();
     void privateModeSplitAcrossFeeds();
+    void focusReportingIsReproduced();
 };
 
 void TstTerminalScreen::plainTextAndCursor()
@@ -122,6 +123,16 @@ void TstTerminalScreen::privateModeSplitAcrossFeeds()
 
     screen.feed("\x1b[?1l");
     QVERIFY(!screen.redraw().contains("\x1b[?1h"));
+}
+
+void TstTerminalScreen::focusReportingIsReproduced()
+{
+    TerminalScreen screen(QSize(20, 5));
+    screen.feed("\x1b[?1004;2004h");
+    QVERIFY(screen.redraw().contains("\x1b[?1004h"));
+
+    screen.feed("\x1b[?1004l");
+    QVERIFY(!screen.redraw().contains("\x1b[?1004h"));
 }
 
 QTEST_GUILESS_MAIN(TstTerminalScreen)
