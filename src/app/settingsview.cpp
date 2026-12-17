@@ -67,8 +67,8 @@ constexpr int kSectionsWidth = 200;
 constexpr int kSnippetMaxLines = 14;
 constexpr int kInstructionsPreviewHeight = 210;
 constexpr auto kInstructionsTargetKey = "agents/instructionsTarget";
-constexpr auto kSpaceTargetLabel = "AGENTS.md na pasta do space atual";
-constexpr auto kOtherTargetLabel = "Outro arquivo…";
+constexpr auto kSpaceTargetLabel = QT_TRANSLATE_NOOP("belka::app::SettingsView", "AGENTS.md in the current space folder");
+constexpr auto kOtherTargetLabel = QT_TRANSLATE_NOOP("belka::app::SettingsView", "Other file…");
 constexpr auto kSpaceTargetData = "space";
 constexpr auto kOtherTargetData = "other";
 constexpr int kSnippetPadding = 28;
@@ -216,7 +216,7 @@ QWidget* snippetBlock(const QString& description, const QString& text, QWidget* 
 
     auto* row = new QHBoxLayout;
     row->addStretch(1);
-    auto* copy = new QPushButton(QStringLiteral("Copiar"), block);
+    auto* copy = new QPushButton(QCoreApplication::translate("belka::app::SettingsView", "Copy"), block);
     copy->setCursor(Qt::PointingHandCursor);
     QObject::connect(copy, &QPushButton::clicked, copy, [text] { QGuiApplication::clipboard()->setText(text); });
     row->addWidget(copy);
@@ -281,10 +281,10 @@ void fetchHerdrSnapshot(QObject* parent, std::function<void(const std::optional<
 
 void importFromHerdr(QWidget* dialog, backend::AgentBackend* source, QPushButton* button)
 {
-    const QString title = QStringLiteral("Importar do herdr");
+    const QString title = QCoreApplication::translate("belka::app::SettingsView", "Import from herdr");
     const QString idle = button->text();
     button->setEnabled(false);
-    button->setText(QStringLiteral("Lendo o herdr…"));
+    button->setText(QCoreApplication::translate("belka::app::SettingsView", "Reading herdr…"));
 
     QPointer<QWidget> guard(dialog);
     QPointer<QPushButton> buttonGuard(button);
@@ -297,7 +297,7 @@ void importFromHerdr(QWidget* dialog, backend::AgentBackend* source, QPushButton
             return;
         }
         if (!snapshot) {
-            showNotice(guard, title, QStringLiteral("herdr não encontrado ou parado: nada a importar."));
+            showNotice(guard, title, QCoreApplication::translate("belka::app::SettingsView", "herdr not found or stopped: nothing to import."));
             return;
         }
         ImportDialog importer(*snapshot, source, guard);
@@ -363,7 +363,7 @@ QIcon swatchIcon(const QColor& color)
 
 QPushButton* makeSwatch(const char* text, theme::Accent choice, QWidget* parent)
 {
-    auto* button = new QPushButton(QString::fromUtf8(text), parent);
+    auto* button = new QPushButton(QCoreApplication::translate("belka::app::SettingsView", text), parent);
     button->setCheckable(true);
     button->setCursor(Qt::PointingHandCursor);
     button->setIcon(swatchIcon(theme::accentColor(choice)));
@@ -409,7 +409,7 @@ void SettingsView::build()
                       .arg(theme::sidebarSelection.name())
                       .arg(theme::separator.name()));
 
-    auto* sidebarTitle = new QLabel(QStringLiteral("Configurações"));
+    auto* sidebarTitle = new QLabel(tr("Settings"));
     sidebarTitle->setObjectName(QStringLiteral("islandTitle"));
     auto* sidebar = new QWidget;
     auto* sideLayout = new QVBoxLayout(sidebar);
@@ -421,9 +421,9 @@ void SettingsView::build()
     m_sections = new QListWidget;
     m_sections->setObjectName(QStringLiteral("settingsSections"));
     m_sections->setFrameShape(QFrame::NoFrame);
-    m_sections->addItem(QStringLiteral("Aparência"));
-    m_sections->addItem(QStringLiteral("Servidor de terminais"));
-    m_sections->addItem(QStringLiteral("Agentes e MCP"));
+    m_sections->addItem(tr("Appearance"));
+    m_sections->addItem(tr("Terminal server"));
+    m_sections->addItem(tr("Agents and MCP"));
     sideLayout->addWidget(m_sections, 1);
 
     auto* leftIsland = new Island(sidebar);
@@ -484,14 +484,14 @@ void SettingsView::refreshServerInfo()
         return;
     }
 
-    QString version = belka->serverVersion().isEmpty() ? QStringLiteral("desconhecida") : belka->serverVersion();
+    QString version = belka->serverVersion().isEmpty() ? tr("unknown") : belka->serverVersion();
     if (belka->outdated()) {
-        version += QStringLiteral(" <span style='color:#E5A23B'>\u25CF</span> anterior a esta janela");
+        version += tr(" <span style='color:#E5A23B'>\u25CF</span> older than this window");
     }
     m_serverVersion->setText(version);
 
     const LiveTerminals live = liveTerminals(belka->snapshot());
-    m_serverLive->setText(QStringLiteral("%1 (%2 trabalhando)").arg(live.alive).arg(live.working));
+    m_serverLive->setText(tr("%1 (%2 working)").arg(live.alive).arg(live.working));
     m_restart->setEnabled(!belka->isRestarting());
 }
 
@@ -525,7 +525,7 @@ QWidget* SettingsView::buildAppearancePage()
 
     auto* fontCard = grid->addCard(false);
     auto* row = new QHBoxLayout;
-    auto* label = new QLabel(QStringLiteral("Tamanho da fonte"), page);
+    auto* label = new QLabel(tr("Font size"), page);
     label->setStyleSheet(QStringLiteral("color: #C8CCD4;"));
     row->addWidget(label, 1);
 
@@ -539,12 +539,12 @@ QWidget* SettingsView::buildAppearancePage()
         const char* text;
         theme::FontSize size;
     } options[] = {
-        {"Pequeno", theme::FontSize::Small},
-        {"Médio", theme::FontSize::Medium},
-        {"Grande", theme::FontSize::Large},
+        {QT_TR_NOOP("Small"), theme::FontSize::Small},
+        {QT_TR_NOOP("Medium"), theme::FontSize::Medium},
+        {QT_TR_NOOP("Large"), theme::FontSize::Large},
     };
     for (const auto& option : options) {
-        QPushButton* button = makeSegment(QString::fromUtf8(option.text), segmented);
+        QPushButton* button = makeSegment(tr(option.text), segmented);
         button->setChecked(theme::fontSize() == option.size);
         const theme::FontSize size = option.size;
         connect(button, &QPushButton::clicked, this, [size] { theme::setFontSize(size); });
@@ -566,14 +566,14 @@ QWidget* SettingsView::buildAppearancePage()
     });
 
     auto* splashCard = grid->addCard(false);
-    auto* splash = new QCheckBox(QStringLiteral("Mostrar tela de abertura"), page);
+    auto* splash = new QCheckBox(tr("Show splash screen"), page);
     splash->setStyleSheet(QStringLiteral("color: #C8CCD4;"));
     splash->setChecked(splashEnabled());
     connect(splash, &QCheckBox::toggled, this, [](bool checked) { setSplashEnabled(checked); });
     splashCard->addWidget(splash);
     auto* accentCard = grid->addCard(false);
     auto* accentRow = new QHBoxLayout;
-    auto* accentLabel = new QLabel(QStringLiteral("Cor de destaque"), page);
+    auto* accentLabel = new QLabel(tr("Accent color"), page);
     accentLabel->setStyleSheet(QStringLiteral("color: #C8CCD4;"));
     accentRow->addWidget(accentLabel, 1);
 
@@ -587,10 +587,10 @@ QWidget* SettingsView::buildAppearancePage()
         const char* text;
         theme::Accent choice;
     } accents[] = {
-        {"Amarelo (padrão)", theme::Accent::Yellow},
-        {"Azul", theme::Accent::Blue},
-        {"Laranja", theme::Accent::Orange},
-        {"Vermelho", theme::Accent::Red},
+        {QT_TR_NOOP("Yellow (default)"), theme::Accent::Yellow},
+        {QT_TR_NOOP("Blue"), theme::Accent::Blue},
+        {QT_TR_NOOP("Orange"), theme::Accent::Orange},
+        {QT_TR_NOOP("Red"), theme::Accent::Red},
     };
     for (const auto& option : accents) {
         QPushButton* swatch = makeSwatch(option.text, option.choice, swatches);
@@ -627,7 +627,7 @@ QWidget* SettingsView::buildAppearancePage()
     };
     const QString storedLanguage = language::storedSetting();
     for (const auto& option : languageOptions) {
-        QPushButton* button = makeSegment(QCoreApplication::translate("SettingsView", option.text), languages);
+        QPushButton* button = makeSegment(QCoreApplication::translate("belka::app::SettingsView", option.text), languages);
         button->setChecked(storedLanguage == QLatin1String(option.value)
                            || (option.value == QLatin1String("system") && storedLanguage != QLatin1String("pt_BR")
                                && storedLanguage != QLatin1String("en")));
@@ -670,22 +670,22 @@ QWidget* SettingsView::buildServerPage()
         info->addWidget(keyLabel, row, 0);
         info->addWidget(value, row, 1);
     };
-    addInfoRow(0, QStringLiteral("Versão em execução"), m_serverVersion);
-    addInfoRow(1, QStringLiteral("Versão desta janela"), m_serverWindow);
-    addInfoRow(2, QStringLiteral("Terminais vivos"), m_serverLive);
-    addInfoRow(3, QStringLiteral("Socket"), m_serverSocket);
+    addInfoRow(0, tr("Running version"), m_serverVersion);
+    addInfoRow(1, tr("This window's version"), m_serverWindow);
+    addInfoRow(2, tr("Live terminals"), m_serverLive);
+    addInfoRow(3, tr("Socket"), m_serverSocket);
     info->setColumnStretch(1, 1);
     card->addLayout(info);
 
     auto* restartRow = new QHBoxLayout;
-    m_restart = new QPushButton(QStringLiteral("Reiniciar servidor…"), page);
+    m_restart = new QPushButton(tr("Restart server…"), page);
     m_restart->setCursor(Qt::PointingHandCursor);
     connect(m_restart, &QPushButton::clicked, this, [this] {
         if (auto* belka = qobject_cast<backend::BelkaBackend*>(m_backend))
             askRestartServer(this, belka);
     });
     restartRow->addWidget(m_restart);
-    auto* restartHint = new QLabel(QStringLiteral("Encerra os terminais abertos; os agentes podem ser retomados depois."), page);
+    auto* restartHint = new QLabel(tr("Stops the open terminals; agents can be resumed later."), page);
     restartHint->setStyleSheet(QStringLiteral("color: #7F8691;"));
     restartRow->addWidget(restartHint);
     restartRow->addStretch(1);
@@ -699,7 +699,7 @@ QWidget* SettingsView::buildServerPage()
     refreshServerInfo();
 
     auto* serverRow = new QHBoxLayout;
-    m_importButton = new QPushButton(QStringLiteral("Importar do herdr…"), page);
+    m_importButton = new QPushButton(tr("Import from herdr…"), page);
     m_importButton->setCursor(Qt::PointingHandCursor);
     m_importButton->setVisible(m_backend != nullptr);
     m_importButton->setEnabled(m_backend && m_backend->isConnected());
@@ -712,7 +712,7 @@ QWidget* SettingsView::buildServerPage()
     });
     serverRow->addWidget(m_importButton);
 
-    m_shutdown = new QPushButton(QStringLiteral("Encerrar servidor"), page);
+    m_shutdown = new QPushButton(tr("Stop server"), page);
     m_shutdown->setCursor(Qt::PointingHandCursor);
     m_shutdown->setVisible(m_backend != nullptr);
     connect(m_shutdown, &QPushButton::clicked, this, [this] { confirmShutdown(); });
@@ -746,12 +746,12 @@ QWidget* SettingsView::buildAgentsPage()
     m_mcpLine->setTextInteractionFlags(Qt::TextSelectableByMouse);
     statusCard->addWidget(m_mcpLine);
 
-    m_mcpMissing = new QLabel(QStringLiteral("belka-mcp ainda não instalado"), page);
+    m_mcpMissing = new QLabel(tr("belka-mcp is not installed yet"), page);
     m_mcpMissing->setStyleSheet(QStringLiteral("color: #E5A23B;"));
     statusCard->addWidget(m_mcpMissing);
     refreshMcpStatus();
 
-    auto* agentsTitle = new QLabel(QStringLiteral("Agentes do space e MCP"), page);
+    auto* agentsTitle = new QLabel(tr("Agents in the space and MCP"), page);
     agentsTitle->setStyleSheet(QStringLiteral("color: #DFE1E5; font-weight: bold;"));
     statusCard->addWidget(agentsTitle);
     m_agentRows = new QWidget(page);
@@ -782,10 +782,9 @@ QWidget* SettingsView::buildAgentsPage()
         panelLayout->addWidget(content);
     };
     addPage(QStringLiteral("Claude Code"), buildClaudeTab(panel));
-    addPage(QStringLiteral("Codex"), mcpSnippetBlock(QStringLiteral("Cole este trecho em ~/.codex/config.toml:"),
+    addPage(QStringLiteral("Codex"), mcpSnippetBlock(tr("Paste this snippet into ~/.codex/config.toml:"),
                                                   mcp::codexSnippet(launcher), panel));
-    addPage(QStringLiteral("Gemini"), mcpSnippetBlock(QStringLiteral("Cole este trecho em ~/.gemini/settings.json. Se o arquivo já "
-                                                                  "tiver mcpServers, acrescente só o belka dentro dele."),
+    addPage(QStringLiteral("Gemini"), mcpSnippetBlock(tr("Paste this snippet into ~/.gemini/settings.json. If the file already has mcpServers, add only belka inside it."),
                                                    mcp::geminiSnippet(launcher), panel));
     const auto showPage = [pages](int index) {
         for (int i = 0; i < pages.size(); ++i)
@@ -797,21 +796,17 @@ QWidget* SettingsView::buildAgentsPage()
     snippetCard->addWidget(panel);
 
     auto* hooksCard = grid->addCard(true);
-    auto* hooksTitle = new QLabel(QStringLiteral("Hooks do Claude Code (opcional)"), page);
+    auto* hooksTitle = new QLabel(tr("Claude Code hooks (optional)"), page);
     hooksTitle->setStyleSheet(QStringLiteral("color: #DFE1E5; font-weight: bold;"));
     hooksCard->addWidget(hooksTitle);
-    hooksCard->addWidget(snippetBlock(QStringLiteral("Sem hooks, a Belka lê a tela do terminal. Com estes, o Claude Code "
-                                                     "avisa a Belka quando pede permissão, termina ou volta a trabalhar. "
-                                                     "Cole em ~/.claude/settings.json; a Belka não edita arquivos seus."),
+    hooksCard->addWidget(snippetBlock(tr("Without hooks, Belka reads the terminal screen. With these, Claude Code tells Belka when it asks for permission, finishes or starts working again. Paste into ~/.claude/settings.json; Belka does not edit your files."),
                                       mcp::hooksSnippet(), page));
 
     auto* instructionsCard = grid->addCard(true);
-    auto* instructionsTitle = new QLabel(QStringLiteral("Instruções para os agentes"), page);
+    auto* instructionsTitle = new QLabel(tr("Agent instructions"), page);
     instructionsTitle->setStyleSheet(QStringLiteral("color: #DFE1E5; font-weight: bold;"));
     instructionsCard->addWidget(instructionsTitle);
-    auto* instructionsHelp = new QLabel(QStringLiteral(
-        "Um bloco curto que diz ao agente como usar a Belka: worktree, atividades e quadro. Grave-o no arquivo "
-        "que o agente lê ao começar. A Belka só muda o trecho entre os marcadores e deixa o resto como está."),
+    auto* instructionsHelp = new QLabel(tr("A short block that tells the agent how to use Belka: worktree, activities and board. Write it to the file the agent reads when it starts. Belka only changes the part between the markers and leaves the rest as it is."),
         page);
     instructionsHelp->setWordWrap(true);
     instructionsCard->addWidget(instructionsHelp);
@@ -819,7 +814,7 @@ QWidget* SettingsView::buildAgentsPage()
     preview->setLineWrapMode(QPlainTextEdit::WidgetWidth);
     preview->setFixedHeight(kInstructionsPreviewHeight);
     instructionsCard->addWidget(preview);
-    auto* copyInstructions = new QPushButton(QStringLiteral("Copiar"), page);
+    auto* copyInstructions = new QPushButton(tr("Copy"), page);
     copyInstructions->setCursor(Qt::PointingHandCursor);
     connect(copyInstructions, &QPushButton::clicked, this,
             [] { QGuiApplication::clipboard()->setText(agentinstructions::instructionsText()); });
@@ -833,8 +828,8 @@ QWidget* SettingsView::buildAgentsPage()
     m_instructionsTarget->setEditable(true);
     m_instructionsTarget->addItem(QStringLiteral("~/.codex/AGENTS.md"));
     m_instructionsTarget->addItem(QStringLiteral("~/.claude/CLAUDE.md"));
-    m_instructionsTarget->addItem(QLatin1String(kSpaceTargetLabel), QLatin1String(kSpaceTargetData));
-    m_instructionsTarget->addItem(QLatin1String(kOtherTargetLabel), QLatin1String(kOtherTargetData));
+    m_instructionsTarget->addItem(QCoreApplication::translate("belka::app::SettingsView", kSpaceTargetLabel), QLatin1String(kSpaceTargetData));
+    m_instructionsTarget->addItem(QCoreApplication::translate("belka::app::SettingsView", kOtherTargetLabel), QLatin1String(kOtherTargetData));
     QSettings stored(QStringLiteral("belka"), QStringLiteral("belka-ide"));
     const QString lastTarget = stored.value(QLatin1String(kInstructionsTargetKey)).toString();
     const int lastIndex = m_instructionsTarget->findText(lastTarget);
@@ -848,10 +843,10 @@ QWidget* SettingsView::buildAgentsPage()
     targetRow->addWidget(m_instructionsState);
     instructionsCard->addLayout(targetRow);
 
-    m_instructionsRemove = new QPushButton(QStringLiteral("Remover"), page);
+    m_instructionsRemove = new QPushButton(tr("Remove"), page);
     m_instructionsRemove->setObjectName(QStringLiteral("instructionsRemove"));
     m_instructionsRemove->setCursor(Qt::PointingHandCursor);
-    m_instructionsInstall = new QPushButton(QStringLiteral("Instalar"), page);
+    m_instructionsInstall = new QPushButton(tr("Install"), page);
     m_instructionsInstall->setObjectName(QStringLiteral("instructionsInstall"));
     m_instructionsInstall->setCursor(Qt::PointingHandCursor);
     auto* buttonRow = new QHBoxLayout;
@@ -869,8 +864,7 @@ QWidget* SettingsView::buildAgentsPage()
     connect(m_instructionsTarget, &QComboBox::currentIndexChanged, this, [this] { refreshInstructions(); });
     refreshInstructions();
 
-    auto* note = new QLabel(QStringLiteral("O MCP da Belka só funciona dentro de um terminal da Belka, e cada agente "
-                                           "só vê o quadro do próprio space."),
+    auto* note = new QLabel(tr("Belka's MCP only works inside a Belka terminal, and each agent only sees the board of its own space."),
                             page);
     note->setProperty("dim", true);
     note->setWordWrap(true);
@@ -881,8 +875,7 @@ QWidget* SettingsView::buildAgentsPage()
 
 QWidget* SettingsView::buildClaudeTab(QWidget* parent)
 {
-    return mcpSnippetBlock(QStringLiteral("Rode este comando uma vez, ou peça ao agente pela lista acima. Ele vale "
-                                       "para todos os seus projetos."),
+    return mcpSnippetBlock(tr("Run this command once, or ask the agent using the list above. It applies to all your projects."),
                         mcp::claudeAddCommandText(mcp::launcher()), parent);
 }
 
@@ -891,8 +884,8 @@ void SettingsView::refreshServerStatus()
     if (!m_serverStatus)
         return;
     const bool connected = m_backend && m_backend->name() == QLatin1String("belka") && m_backend->isConnected();
-    m_serverStatus->setText(connected ? QStringLiteral("Servidor da Belka: conectado")
-                                      : QStringLiteral("Servidor da Belka: desconectado"));
+    m_serverStatus->setText(connected ? tr("Belka server: connected")
+                                      : tr("Belka server: disconnected"));
     m_serverStatus->setStyleSheet(connected ? QStringLiteral("color: #73BD79;")
                                             : QStringLiteral("color: #8A919C;"));
 }
@@ -900,12 +893,12 @@ void SettingsView::refreshServerStatus()
 void SettingsView::refreshMcpStatus()
 {
     if (mcp::installNeeded()) {
-        m_mcpLine->setText(QStringLiteral("MCP: ainda não instalado pelo install.sh"));
+        m_mcpLine->setText(tr("MCP: not installed by install.sh yet"));
         m_mcpMissing->setVisible(true);
         return;
     }
     const mcp::Launcher launcher = mcp::launcher();
-    m_mcpLine->setText(QStringLiteral("MCP: %1").arg(mcp::commandText(launcher)));
+    m_mcpLine->setText(tr("MCP: %1").arg(mcp::commandText(launcher)));
     m_mcpMissing->setVisible(!mcp::isInstalled(launcher));
 }
 
@@ -919,7 +912,7 @@ void SettingsView::refreshAgents()
         delete item;
     }
     if (!m_backend) {
-        rows->addWidget(new QLabel(QStringLiteral("Sem servidor da Belka."), m_agentRows));
+        rows->addWidget(new QLabel(tr("No Belka server."), m_agentRows));
         return;
     }
 
@@ -938,15 +931,15 @@ void SettingsView::refreshAgents()
         auto* line = new QHBoxLayout(row);
         line->setContentsMargins(0, 0, 0, 0);
         auto* name = new QLabel(QStringLiteral("%1 · %2").arg(space, agent.agent), row);
-        auto* state = new QLabel(agent.mcpConnected ? QStringLiteral("MCP conectado")
-                                                    : QStringLiteral("MCP não conectado"),
+        auto* state = new QLabel(agent.mcpConnected ? tr("MCP connected")
+                                                    : tr("MCP not connected"),
                                  row);
         state->setStyleSheet(agent.mcpConnected ? QStringLiteral("color: #73BD79;")
                                                 : QStringLiteral("color: #E5A23B;"));
         line->addWidget(name, 1);
         line->addWidget(state);
         if (!agent.mcpConnected) {
-            auto* send = new QPushButton(QStringLiteral("Enviar ao agente"), row);
+            auto* send = new QPushButton(tr("Send to agent"), row);
             send->setCursor(Qt::PointingHandCursor);
             send->setEnabled(agent.status != herdr::AgentStatus::Blocked);
             const QString paneId = agent.paneId;
@@ -957,7 +950,7 @@ void SettingsView::refreshAgents()
         ++shown;
     }
     if (shown == 0)
-        rows->addWidget(new QLabel(QStringLiteral("Nenhum agente aberto. Os agentes do space aparecem aqui."), m_agentRows));
+        rows->addWidget(new QLabel(tr("No agent is open. The agents in the space appear here."), m_agentRows));
 }
 
 void SettingsView::setSpaceFolder(const QString& folder)
@@ -998,21 +991,21 @@ void SettingsView::refreshInstructions()
     QString color;
     switch (state) {
     case agentinstructions::BlockState::Installed:
-        text = QStringLiteral("instalado");
+        text = tr("installed");
         color = QStringLiteral("#73BD79");
         break;
     case agentinstructions::BlockState::Outdated:
-        text = QStringLiteral("desatualizado");
+        text = tr("outdated");
         color = QStringLiteral("#E5A23B");
         break;
     case agentinstructions::BlockState::NotInstalled:
-        text = hasPath ? QStringLiteral("não instalado") : QStringLiteral("escolha o destino");
+        text = hasPath ? tr("not installed") : tr("choose a target");
         color = QStringLiteral("#8A919C");
         break;
     }
     if (!hasPath && m_instructionsTarget->currentIndex() >= 0
         && m_instructionsTarget->itemData(m_instructionsTarget->currentIndex()).toString() == QLatin1String(kSpaceTargetData))
-        text = QStringLiteral("escolha um space na Console");
+        text = tr("choose a space in the Console");
     m_instructionsState->setText(text);
     m_instructionsState->setStyleSheet(QStringLiteral("color: %1;").arg(color));
 }
@@ -1023,7 +1016,7 @@ void SettingsView::installInstructions()
     if (path.isEmpty())
         return;
     const QString next = agentinstructions::installBlock(agentinstructions::readFile(path));
-    if (!confirmInstructions(QStringLiteral("Gravar as instruções da Belka em %1?"), path,
+    if (!confirmInstructions(tr("Write Belka's instructions to %1?"), path,
                              agentinstructions::blockText()))
         return;
     writeInstructions(path, next);
@@ -1037,7 +1030,7 @@ void SettingsView::removeInstructions()
     const QString current = agentinstructions::readFile(path);
     if (agentinstructions::blockState(current) == agentinstructions::BlockState::NotInstalled)
         return;
-    if (!confirmInstructions(QStringLiteral("Remover o bloco da Belka de %1?"), path,
+    if (!confirmInstructions(tr("Remove Belka's block from %1?"), path,
                              agentinstructions::blockText()))
         return;
     writeInstructions(path, agentinstructions::removeBlock(current));
@@ -1047,7 +1040,7 @@ void SettingsView::writeInstructions(const QString& path, const QString& content
 {
     QString error;
     if (!agentinstructions::writeFile(path, content, &error)) {
-        showNotice(this, QStringLiteral("Instruções para os agentes"), error, DialogTone::Warning);
+        showNotice(this, tr("Agent instructions"), error, DialogTone::Warning);
         return;
     }
     QSettings stored(QStringLiteral("belka"), QStringLiteral("belka-ide"));
@@ -1058,30 +1051,30 @@ void SettingsView::writeInstructions(const QString& path, const QString& content
 bool SettingsView::confirmInstructions(const QString& question, const QString& path, const QString& preview)
 {
     ConfirmRequest request;
-    request.title = QStringLiteral("Instruções para os agentes");
+    request.title = tr("Agent instructions");
     request.text = question.arg(path);
-    request.informative = QStringLiteral("Só o trecho entre os marcadores da Belka muda. O resto do arquivo fica como está.");
+    request.informative = tr("Only the part between Belka's markers changes. The rest of the file stays as it is.");
     request.detail = preview;
-    request.confirmText = QStringLiteral("Confirmar");
+    request.confirmText = tr("Confirm");
     request.tone = DialogTone::Warning;
     return askConfirmation(this, request);
 }
 
 void SettingsView::chooseOtherInstructionsFile()
 {
-    const QString chosen = QFileDialog::getSaveFileName(this, QStringLiteral("Escolher o arquivo de instruções"),
+    const QString chosen = QFileDialog::getSaveFileName(this, tr("Choose the instructions file"),
                                                         QDir::homePath() + QStringLiteral("/AGENTS.md"),
-                                                        QStringLiteral("Markdown (*.md);;Todos os arquivos (*)"));
+                                                        tr("Markdown (*.md);;All files (*)"));
     if (!chosen.isEmpty())
         m_instructionsTarget->setEditText(chosen);
 }
 
 void SettingsView::confirmShutdown()
 {
-    const QString title = QStringLiteral("Encerrar servidor");
+    const QString title = tr("Stop server");
     ConfirmRequest request;
     request.title = title;
-    request.text = QStringLiteral("Todos os terminais do servidor serão encerrados.");
+    request.text = tr("All server terminals will be closed.");
     request.confirmText = title;
     request.tone = DialogTone::Danger;
     if (!askConfirmation(this, request))

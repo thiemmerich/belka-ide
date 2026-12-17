@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QColor>
+#include <QCoreApplication>
 #include <QList>
 #include <QString>
 
@@ -28,7 +29,7 @@ struct ConfirmRequest {
     QString informative;
     QString detail;
     QString confirmText;
-    QString cancelText = QStringLiteral("Cancelar");
+    QString cancelText = QCoreApplication::translate("MessageDialog", "Cancel");
     DialogTone tone = DialogTone::Neutral;
     QString listHeading;
     QList<ConfirmRow> rows;

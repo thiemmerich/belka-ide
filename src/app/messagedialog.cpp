@@ -2,6 +2,7 @@
 
 #include "app/dialogframe.h"
 #include "theme/theme.h"
+#include <QCoreApplication>
 
 #include <QColor>
 #include <QDialog>
@@ -165,7 +166,7 @@ void showNotice(QWidget* parent, const QString& title, const QString& text, Dial
     ConfirmRequest request;
     request.title = title;
     request.text = text;
-    request.confirmText = QStringLiteral("Fechar");
+    request.confirmText = QCoreApplication::translate("MessageDialog", "Close");
     request.cancelText.clear();
     request.tone = tone;
     std::unique_ptr<QDialog> dialog(makeConfirmDialog(parent, request));

@@ -3,6 +3,7 @@
 #include "theme/theme.h"
 
 #include <QAbstractButton>
+#include <QCoreApplication>
 #include <QDialog>
 #include <QIcon>
 #include <QHBoxLayout>
@@ -105,7 +106,7 @@ QWidget* dialogFooter(QDialog* dialog, const QString& confirmText)
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(8);
     row->addStretch(1);
-    auto* cancel = new QPushButton(QStringLiteral("Cancelar"), footer);
+    auto* cancel = new QPushButton(QCoreApplication::translate("DialogFrame", "Cancel"), footer);
     auto* confirm = new QPushButton(confirmText, footer);
     confirm->setObjectName(QStringLiteral("primary"));
     confirm->setDefault(true);
