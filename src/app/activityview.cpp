@@ -7,6 +7,7 @@
 
 #include <QButtonGroup>
 #include <QClipboard>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QFrame>
 #include <QGuiApplication>
@@ -37,10 +38,25 @@ constexpr int kToastMs = 6000;
 constexpr int kDotSize = 8;
 constexpr int kCircleSize = 14;
 constexpr const char* kUserAuthor = "user";
-constexpr auto kNeedsServer = "A Atividade precisa do servidor da Belka.";
-constexpr auto kEmptyText = "Nenhuma atividade em andamento.";
-constexpr auto kBlockedText = "Esperando a sua resposta no terminal.";
-constexpr auto kNoCurrentText = "sem atividade";
+QString needsServerText()
+{
+    return QCoreApplication::translate("belka::app::ActivityView", "Activity needs the Belka server.");
+}
+
+QString emptyText()
+{
+    return QCoreApplication::translate("belka::app::ActivityView", "No activity in progress.");
+}
+
+QString blockedText()
+{
+    return QCoreApplication::translate("belka::app::ActivityView", "Waiting for your answer in the terminal.");
+}
+
+QString noCurrentText()
+{
+    return QCoreApplication::translate("belka::app::ActivityView", "no activity");
+}
 
 class InteractiveFrame : public QFrame {
 public:
@@ -184,13 +200,13 @@ QString toneOf(herdr::AgentStatus status)
 QString stateText(herdr::AgentStatus status)
 {
     switch (status) {
-    case herdr::AgentStatus::Working: return QStringLiteral("trabalhando");
-    case herdr::AgentStatus::Blocked: return QStringLiteral("bloqueado");
-    case herdr::AgentStatus::Done: return QStringLiteral("concluído");
+    case herdr::AgentStatus::Working: return QCoreApplication::translate("belka::app::ActivityView", "working");
+    case herdr::AgentStatus::Blocked: return QCoreApplication::translate("belka::app::ActivityView", "blocked");
+    case herdr::AgentStatus::Done: return QCoreApplication::translate("belka::app::ActivityView", "done");
     case herdr::AgentStatus::Idle:
-    case herdr::AgentStatus::Unknown: return QStringLiteral("ocioso");
+    case herdr::AgentStatus::Unknown: return QCoreApplication::translate("belka::app::ActivityView", "idle");
     }
-    return QStringLiteral("ocioso");
+    return QCoreApplication::translate("belka::app::ActivityView", "idle");
 }
 
 QString dotStyle(const QColor& color)
@@ -235,9 +251,18 @@ QToolButton* makeChip(const QString& text, const QString& objectName, QWidget* p
     return chip;
 }
 
-QString numbered(int count, const QString& singular, const QString& plural)
+QString activityCountText(int count)
 {
-    return QStringLiteral("%1 %2").arg(count).arg(count == 1 ? singular : plural);
+    if (count == 0)
+        return QCoreApplication::translate("belka::app::ActivityView", "0 activities");
+    return QCoreApplication::translate("belka::app::ActivityView", "%n activity(ies)", nullptr, count);
+}
+
+QString agentCountText(int count)
+{
+    if (count == 0)
+        return QCoreApplication::translate("belka::app::ActivityView", "0 agents");
+    return QCoreApplication::translate("belka::app::ActivityView", "%n agent(s)", nullptr, count);
 }
 
 QString agentName(const herdr::Agent& agent)
@@ -263,8 +288,8 @@ QString shortPath(const QString& path)
 QString changedText(int files)
 {
     if (files <= 0)
-        return QStringLiteral("sem alterações");
-    return files == 1 ? QStringLiteral("1 arquivo alterado") : QStringLiteral("%1 arquivos alterados").arg(files);
+        return QCoreApplication::translate("belka::app::ActivityView", "no changes");
+    return QCoreApplication::translate("belka::app::ActivityView", "%n file(s) changed", nullptr, files);
 }
 
 QDateTime createdAt(const protocol::Activity& activity)
@@ -305,12 +330,12 @@ QString relativeText(const QDateTime& when)
         return {};
     const qint64 seconds = when.secsTo(QDateTime::currentDateTime());
     if (seconds < 60)
-        return QStringLiteral("agora");
+        return QCoreApplication::translate("belka::app::ActivityView", "now");
     if (seconds < 3600)
-        return QStringLiteral("há %1 min").arg(seconds / 60);
+        return QCoreApplication::translate("belka::app::ActivityView", "%1 min ago").arg(seconds / 60);
     if (seconds < 86400)
-        return QStringLiteral("há %1 h").arg(seconds / 3600);
-    return QStringLiteral("há %1 d").arg(seconds / 86400);
+        return QCoreApplication::translate("belka::app::ActivityView", "%1 h ago").arg(seconds / 3600);
+    return QCoreApplication::translate("belka::app::ActivityView", "%1 d ago").arg(seconds / 86400);
 }
 
 QString currentText(const QList<protocol::Activity>& items)
@@ -319,7 +344,7 @@ QString currentText(const QList<protocol::Activity>& items)
         if (item.current)
             return item.text;
     }
-    return QString::fromUtf8(kNoCurrentText);
+    return noCurrentText();
 }
 
 QSet<QString> paneSet(const herdr::Snapshot& snapshot, const QString& workspaceId)
@@ -351,7 +376,7 @@ void fillCard(CardView& card, const herdr::Agent& agent, const QList<protocol::A
     card.meta->setText(meta.join(QStringLiteral(" · ")));
     card.meta->setVisible(!meta.isEmpty());
 
-    card.review->setText(changed > 0 ? QStringLiteral("Revisar (%1)").arg(changed) : QStringLiteral("Revisar"));
+    card.review->setText(changed > 0 ? QCoreApplication::translate("belka::app::ActivityView", "Review (%1)").arg(changed) : QCoreApplication::translate("belka::app::ActivityView", "Review"));
     card.review->setEnabled(changed > 0);
     card.blocked->setVisible(agent.status == herdr::AgentStatus::Blocked);
 
@@ -439,7 +464,7 @@ void ActivityView::buildUi()
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
-    d->unsupported = new QLabel(QString::fromUtf8(kNeedsServer));
+    d->unsupported = new QLabel(needsServerText());
     d->unsupported->setObjectName(QStringLiteral("activityUnsupported"));
     d->unsupported->setAlignment(Qt::AlignCenter);
     d->unsupported->setWordWrap(true);
@@ -459,7 +484,7 @@ void ActivityView::buildUi()
     leftHead->setObjectName(QStringLiteral("activityIslandHead"));
     auto* leftHeadLayout = new QHBoxLayout(leftHead);
     leftHeadLayout->setContentsMargins(14, 10, 14, 10);
-    auto* leftTitle = new QLabel(QStringLiteral("Atividade"));
+    auto* leftTitle = new QLabel(tr("Activity"));
     leftTitle->setObjectName(QStringLiteral("activityHeadTitle"));
     d->leftSub = new QLabel;
     d->leftSub->setObjectName(QStringLiteral("activityMuted"));
@@ -477,8 +502,8 @@ void ActivityView::buildUi()
     auto* filterRow = new QHBoxLayout;
     filterRow->setContentsMargins(14, 8, 14, 10);
     filterRow->setSpacing(6);
-    d->filterAll = makeChip(QStringLiteral("Todos"), QStringLiteral("activityFilterAll"), left);
-    d->filterActive = makeChip(QStringLiteral("Com atividade"), QStringLiteral("activityFilterActive"), left);
+    d->filterAll = makeChip(tr("All"), QStringLiteral("activityFilterAll"), left);
+    d->filterActive = makeChip(tr("With activity"), QStringLiteral("activityFilterActive"), left);
     auto* group = new QButtonGroup(this);
     group->setExclusive(true);
     group->addButton(d->filterAll);
@@ -532,7 +557,7 @@ void ActivityView::buildUi()
     auto* toastDot = new QLabel;
     toastDot->setObjectName(QStringLiteral("activityToastDot"));
     toastDot->setFixedSize(kDotSize, kDotSize);
-    d->undoButton = new QPushButton(QStringLiteral("Desfazer"));
+    d->undoButton = new QPushButton(tr("Undo"));
     d->undoButton->setObjectName(QStringLiteral("activityUndo"));
     d->undoButton->setFlat(true);
     connect(d->undoButton, &QPushButton::clicked, this, [this] { undoDone(); });
@@ -582,7 +607,7 @@ void ActivityView::connectBackend()
                 removeActivity(activityId);
                 if (byTerminalId.isEmpty())
                     return;
-                const QString message = QStringLiteral("%1 concluiu: %2").arg(agentLabel(d->snapshot, byTerminalId), text);
+                const QString message = tr("%1 completed: %2").arg(agentLabel(d->snapshot, byTerminalId), text);
                 emit agentActivityDone(message);
                 if (d->active) {
                     showToast(message, false);
@@ -622,7 +647,7 @@ void ActivityView::applyActivities(const QList<protocol::Activity>& activities)
     rebuild();
     updateCount();
     if (d->active)
-        emit statusMessage(numbered(d->activities.size(), QStringLiteral("atividade"), QStringLiteral("atividades")));
+        emit statusMessage(activityCountText(d->activities.size()));
 }
 
 void ActivityView::upsertActivity(const protocol::Activity& activity)
@@ -696,7 +721,7 @@ void ActivityView::setActive(bool active)
     if (!active)
         return;
     if (!d->supported)
-        emit statusMessage(QString::fromUtf8(kNeedsServer));
+        emit statusMessage(needsServerText());
     if (d->pendingToastCount > 0) {
         const int others = d->pendingToastCount - 1;
         showToast(others > 0 ? QStringLiteral("%1 (+%2)").arg(d->pendingToast).arg(others) : d->pendingToast, false);
@@ -820,7 +845,7 @@ void ActivityView::ensureCard(const QString& paneId)
     card.state->setObjectName(QStringLiteral("activityState"));
     card.meta = new QLabel(head);
     card.meta->setObjectName(QStringLiteral("activityMuted"));
-    card.terminal = new QPushButton(QStringLiteral("Terminal"), head);
+    card.terminal = new QPushButton(tr("Terminal"), head);
     card.terminal->setObjectName(QStringLiteral("activityTerminal"));
     card.review = new QPushButton(head);
     card.review->setObjectName(QStringLiteral("activityReview"));
@@ -833,7 +858,7 @@ void ActivityView::ensureCard(const QString& paneId)
     headLayout->addWidget(card.review);
     column->addWidget(head);
 
-    card.blocked = new QLabel(QString::fromUtf8(kBlockedText), card.frame);
+    card.blocked = new QLabel(blockedText(), card.frame);
     card.blocked->setObjectName(QStringLiteral("activityBlocked"));
     column->addWidget(card.blocked);
 
@@ -843,7 +868,7 @@ void ActivityView::ensureCard(const QString& paneId)
     card.rows->setSpacing(0);
     column->addWidget(body);
 
-    card.empty = new QLabel(QString::fromUtf8(kEmptyText), card.frame);
+    card.empty = new QLabel(emptyText(), card.frame);
     card.empty->setObjectName(QStringLiteral("activityEmpty"));
     column->addWidget(card.empty);
 
@@ -853,24 +878,24 @@ void ActivityView::ensureCard(const QString& paneId)
     promptColumn->setSpacing(6);
     auto* promptRow = new QHBoxLayout;
     promptRow->setSpacing(8);
-    auto* promptText = new QLabel(QStringLiteral("Este agente ainda não registrou atividades."), card.prompt);
+    auto* promptText = new QLabel(tr("This agent has not recorded any activity yet."), card.prompt);
     promptText->setObjectName(QStringLiteral("activityPromptText"));
-    card.sendPrompt = new QPushButton(QStringLiteral("Enviar ao agente"), card.prompt);
+    card.sendPrompt = new QPushButton(tr("Send to agent"), card.prompt);
     card.sendPrompt->setObjectName(QStringLiteral("activityPromptSend"));
-    card.copyPrompt = new QPushButton(QStringLiteral("Copiar"), card.prompt);
+    card.copyPrompt = new QPushButton(tr("Copy"), card.prompt);
     card.copyPrompt->setObjectName(QStringLiteral("activityPromptCopy"));
     promptRow->addWidget(promptText, 1);
     promptRow->addWidget(card.sendPrompt);
     promptRow->addWidget(card.copyPrompt);
     promptColumn->addLayout(promptRow);
-    card.promptHint = new QLabel(QStringLiteral("Agente aguardando permissão: responda no terminal dele"), card.prompt);
+    card.promptHint = new QLabel(tr("Agent waiting for permission: answer in its terminal"), card.prompt);
     card.promptHint->setObjectName(QStringLiteral("activityPromptHint"));
     promptColumn->addWidget(card.promptHint);
     column->addWidget(card.prompt);
 
     card.add = new QLineEdit(card.frame);
     card.add->setObjectName(QStringLiteral("activityAdd"));
-    card.add->setPlaceholderText(QStringLiteral("+ Adicionar atividade"));
+    card.add->setPlaceholderText(tr("+ Add activity"));
     auto* addRow = new QHBoxLayout;
     addRow->setContentsMargins(14, 6, 14, 12);
     addRow->addWidget(card.add);
@@ -913,7 +938,7 @@ QWidget* ActivityView::makeRow(const protocol::Activity& activity, QWidget* pare
     repolish(text);
 
     const bool byPerson = activity.author.isEmpty() || activity.author == QLatin1String(kUserAuthor);
-    auto* by = new QLabel(byPerson ? QStringLiteral("pessoa") : QStringLiteral("agente"), row);
+    auto* by = new QLabel(byPerson ? tr("person") : tr("agent"), row);
     by->setObjectName(QStringLiteral("activityBy"));
 
     auto* when = new QLabel(relativeText(createdAt(activity)), row);
@@ -985,10 +1010,9 @@ QWidget* ActivityView::makeAgentRow(const herdr::Agent& agent, const QList<proto
 void ActivityView::updateHeaders()
 {
     const herdr::Snapshot& snapshot = d->snapshot;
-    d->leftSub->setText(numbered(snapshot.agentsIn(d->workspaceId).size(), QStringLiteral("agente"),
-                                 QStringLiteral("agentes")));
+    d->leftSub->setText(agentCountText(snapshot.agentsIn(d->workspaceId).size()));
 
-    QString title = QStringLiteral("Nenhum space");
+    QString title = tr("No space");
     for (const herdr::Workspace& workspace : snapshot.workspaces) {
         if (workspace.id == d->workspaceId)
             title = workspace.label.isEmpty() ? workspace.id : workspace.label;
@@ -998,9 +1022,7 @@ void ActivityView::updateHeaders()
     QSet<QString> owners;
     for (const protocol::Activity& activity : std::as_const(d->activities))
         owners.insert(activity.terminalId);
-    d->spaceSub->setText(numbered(d->activities.size(), QStringLiteral("atividade"), QStringLiteral("atividades"))
-                         + QStringLiteral(" em ")
-                         + numbered(owners.size(), QStringLiteral("agente"), QStringLiteral("agentes")));
+    d->spaceSub->setText(tr("%1 in %2").arg(activityCountText(d->activities.size()), agentCountText(owners.size())));
 }
 
 void ActivityView::showToast(const QString& text, bool withUndo)
@@ -1052,7 +1074,7 @@ void ActivityView::doneActivity(const QString& activityId)
         const QString text = found == self->d->activities.end() ? QString() : found->text;
         self->removeActivity(activityId);
         self->d->undoToken = undoToken;
-        self->showToast(QStringLiteral("Atividade concluída: %1").arg(text), true);
+        self->showToast(tr("Activity completed: %1").arg(text), true);
     });
 }
 
