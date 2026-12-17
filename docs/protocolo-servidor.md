@@ -139,12 +139,14 @@ Decidido em 16/12/2026: um agente só fala com agentes do próprio space. É uma
 
 Decidido em 17/12/2026 (brief 177): o `belka-mcp` ensina a coordenação. As instructions do `initialize` trazem as regras (post-its, atividades, worktrees, reporte entre sessões, limites e workers sem memória), e a pessoa não precisa de nada no CLAUDE.md. O BELKA.md do autor deixa de ser necessário.
 
-- `list_agents`: `state.snapshot`, filtrado pelo space da conexão. Uma linha por terminal: `[id] nome · estado · agente · vivo ou parado`, com `(você)` no próprio. Sem a tela. As ferramentas que miram um agente aceitam o nome ou o id; nome repetido no space é recusado e pede o id. O `cwd` do `open_agent` é resolvido contra a pasta do agente, como no `set_worktree`.
+Os textos que o MCP devolve ao agente (instructions, descrições das ferramentas, respostas e recusas) são em inglês fixo, independentes do idioma da janela (`docs/plano-i18n.md`, seção 4). As linhas usam `queue: N`, `assignee`, `author`, `current`, `alive`, `stopped` e `N min ago`. Os valores de estado (`ocioso`, `trabalhando`, `bloqueado`, `concluído`, `desconhecido`) não mudam. Agentes já abertos só leem as instructions novas na próxima sessão.
+
+- `list_agents`: `state.snapshot`, filtrado pelo space da conexão. Uma linha por terminal: `[id] nome · estado · agente · alive ou stopped`, com `(you)` no próprio. Sem a tela. As ferramentas que miram um agente aceitam o nome ou o id; nome repetido no space é recusado e pede o id. O `cwd` do `open_agent` é resolvido contra a pasta do agente, como no `set_worktree`.
 - `read_agent {name, lines?: 30}`: `terminal.read` com `lines` limitado a 200. O nome é resolvido só entre os terminais do próprio space.
-- `prompt_agent {name, text}`: `agent.prompt`. `agent_blocked` vira a frase "o agente está num diálogo de permissão: quem responde é a pessoa".
-- Nome inexistente ou de outro space: "Agente não encontrado neste space: <nome>", sem revelar outros spaces e sem chamar o servidor para ler ou digitar.
+- `prompt_agent {name, text}`: `agent.prompt`. `agent_blocked` vira a frase "The agent is in a permission dialog: the person answers it.".
+- Nome inexistente ou de outro space: "Agent not found in this space: <nome>", sem revelar outros spaces e sem chamar o servidor para ler ou digitar.
 - `open_agent {name, cwd?, command?}`: `terminal.create` no próprio space, com `command` padrão `["claude"]`. Só o manager; nome repetido no space é recusado antes de chamar o servidor.
-- `start_agent {name}`, `stop_agent {name}`, `clear_agent {name}`: `agent.start`, `agent.stop` e `agent.clear`. Só o manager. `agent_busy` vira "O agente está trabalhando: espere ele terminar."
+- `start_agent {name}`, `stop_agent {name}`, `clear_agent {name}`: `agent.start`, `agent.stop` e `agent.clear`. Só o manager. `agent_busy` vira "The agent is working: wait for it to finish."
 - `list_agents` marca `(manager)` no terminal manager do space.
 
 ## Manager do space
