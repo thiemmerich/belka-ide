@@ -601,225 +601,225 @@
     <name>belka::app::ConsoleView</name>
     <message>
         <source>working</source>
-        <translation type="unfinished">working</translation>
+        <translation>working</translation>
     </message>
     <message>
         <source>blocked</source>
-        <translation type="unfinished">blocked</translation>
+        <translation>blocked</translation>
     </message>
     <message>
         <source>done</source>
-        <translation type="unfinished">done</translation>
+        <translation>done</translation>
     </message>
     <message>
         <source>idle</source>
-        <translation type="unfinished">idle</translation>
+        <translation>idle</translation>
     </message>
     <message>
         <source>unknown</source>
-        <translation type="unfinished">unknown</translation>
+        <translation>unknown</translation>
     </message>
     <message>
         <source>0 changes</source>
-        <translation type="unfinished"></translation>
+        <translation>0 changes</translation>
     </message>
     <message numerus="yes">
         <source>%n change(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n change</numerusform>
+            <numerusform>%n changes</numerusform>
         </translation>
     </message>
     <message>
         <source>0 changed files</source>
-        <translation type="unfinished"></translation>
+        <translation>0 changed files</translation>
     </message>
     <message numerus="yes">
         <source>%n changed file(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n changed file</numerusform>
+            <numerusform>%n changed files</numerusform>
         </translation>
     </message>
     <message>
         <source>New space</source>
-        <translation type="unfinished">New space</translation>
+        <translation>New space</translation>
     </message>
     <message>
         <source>Create agent</source>
-        <translation type="unfinished"></translation>
+        <translation>Create agent</translation>
     </message>
     <message>
         <source>stopped</source>
-        <translation type="unfinished"></translation>
+        <translation>stopped</translation>
     </message>
     <message>
         <source>%1 · manager</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 · manager</translation>
     </message>
     <message>
         <source>Rename space</source>
-        <translation type="unfinished">Rename space</translation>
+        <translation>Rename space</translation>
     </message>
     <message>
         <source>Rename agent</source>
-        <translation type="unfinished">Rename agent</translation>
+        <translation>Rename agent</translation>
     </message>
     <message>
         <source>Configure space…</source>
-        <translation type="unfinished"></translation>
+        <translation>Configure space…</translation>
     </message>
     <message>
         <source>Close space…</source>
-        <translation type="unfinished"></translation>
+        <translation>Close space…</translation>
     </message>
     <message>
         <source>Can write to the General board</source>
-        <translation type="unfinished"></translation>
+        <translation>Can write to the General board</translation>
     </message>
     <message>
         <source>Unmark manager</source>
-        <translation type="unfinished"></translation>
+        <translation>Unmark manager</translation>
     </message>
     <message>
         <source>Mark as space manager</source>
-        <translation type="unfinished"></translation>
+        <translation>Mark as space manager</translation>
     </message>
     <message>
         <source>Agent command: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Agent command: %1</translation>
     </message>
     <message>
         <source>Forget agent command</source>
-        <translation type="unfinished"></translation>
+        <translation>Forget agent command</translation>
     </message>
     <message>
         <source>Close terminal</source>
-        <translation type="unfinished"></translation>
+        <translation>Close terminal</translation>
     </message>
     <message>
         <source>Agent command</source>
-        <translation type="unfinished"></translation>
+        <translation>Agent command</translation>
     </message>
     <message>
         <source>Space manager</source>
-        <translation type="unfinished"></translation>
+        <translation>Space manager</translation>
     </message>
     <message>
         <source>General board</source>
-        <translation type="unfinished"></translation>
+        <translation>General board</translation>
     </message>
     <message>
         <source>%1 · stopped</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 · stopped</translation>
     </message>
     <message>
         <source>Local shell</source>
-        <translation type="unfinished"></translation>
+        <translation>Local shell</translation>
     </message>
     <message>
         <source>+ Terminal</source>
-        <translation type="unfinished"></translation>
+        <translation>+ Terminal</translation>
     </message>
     <message>
         <source>New terminal in this space</source>
-        <translation type="unfinished"></translation>
+        <translation>New terminal in this space</translation>
     </message>
     <message>
         <source>Set up MCP through the agent: not connected to Belka yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>Set up MCP through the agent: not connected to Belka yet.</translation>
     </message>
     <message>
         <source>%1 in %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 in %2</translation>
     </message>
     <message>
         <source>View activities (%1)</source>
-        <translation type="unfinished"></translation>
+        <translation>View activities (%1)</translation>
     </message>
     <message>
         <source>View activities</source>
-        <translation type="unfinished"></translation>
+        <translation>View activities</translation>
     </message>
     <message>
         <source>attach off: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>attach off: %1</translation>
     </message>
     <message>
         <source>shell off: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>shell off: %1</translation>
     </message>
     <message>
         <source>No space yet</source>
-        <translation type="unfinished"></translation>
+        <translation>No space yet</translation>
     </message>
     <message>
         <source>A space groups the terminals of a project.</source>
-        <translation type="unfinished"></translation>
+        <translation>A space groups the terminals of a project.</translation>
     </message>
     <message>
         <source>Create space</source>
-        <translation type="unfinished"></translation>
+        <translation>Create space</translation>
     </message>
     <message>
         <source>No terminal in this space</source>
-        <translation type="unfinished"></translation>
+        <translation>No terminal in this space</translation>
     </message>
     <message>
         <source>New terminal</source>
-        <translation type="unfinished"></translation>
+        <translation>New terminal</translation>
     </message>
     <message>
         <source>This terminal stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>This terminal stopped.</translation>
     </message>
     <message>
         <source>Reopen</source>
-        <translation type="unfinished"></translation>
+        <translation>Reopen</translation>
     </message>
     <message>
         <source>Resume Claude session</source>
-        <translation type="unfinished"></translation>
+        <translation>Resume Claude session</translation>
     </message>
     <message>
         <source>The process will be stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>The process will be stopped.</translation>
     </message>
     <message>
         <source>Spaces</source>
-        <translation type="unfinished"></translation>
+        <translation>Spaces</translation>
     </message>
     <message>
         <source>Show list (Ctrl+Shift+B)</source>
-        <translation type="unfinished"></translation>
+        <translation>Show list (Ctrl+Shift+B)</translation>
     </message>
     <message>
         <source>Agent waiting for permission. Answer in its own terminal.</source>
-        <translation type="unfinished"></translation>
+        <translation>Agent waiting for permission. Answer in its own terminal.</translation>
     </message>
     <message>
         <source>Local shell: what runs here is not kept on the server and closes with Belka. For an agent, use the +.</source>
-        <translation type="unfinished"></translation>
+        <translation>Local shell: what runs here is not kept on the server and closes with Belka. For an agent, use the +.</translation>
     </message>
     <message>
         <source>Hide until Belka restarts</source>
-        <translation type="unfinished"></translation>
+        <translation>Hide until Belka restarts</translation>
     </message>
     <message>
         <source>Review changes</source>
-        <translation type="unfinished"></translation>
+        <translation>Review changes</translation>
     </message>
     <message>
         <source>Send to agent</source>
-        <translation type="unfinished">Send to agent</translation>
+        <translation>Send to agent</translation>
     </message>
     <message>
         <source>Copy</source>
-        <translation type="unfinished">Copy</translation>
+        <translation>Copy</translation>
     </message>
     <message>
         <source>Not now</source>
-        <translation type="unfinished">Not now</translation>
+        <translation>Not now</translation>
     </message>
 </context>
 <context>
@@ -1284,47 +1284,47 @@ MIT license.</translation>
     <name>belka::app::NewAgentDialog</name>
     <message>
         <source>New terminal</source>
-        <translation type="unfinished"></translation>
+        <translation>New terminal</translation>
     </message>
     <message>
         <source>New agent</source>
-        <translation type="unfinished"></translation>
+        <translation>New agent</translation>
     </message>
     <message>
         <source>Name (optional)</source>
-        <translation type="unfinished"></translation>
+        <translation>Name (optional)</translation>
     </message>
     <message>
         <source>Agent name</source>
-        <translation type="unfinished"></translation>
+        <translation>Agent name</translation>
     </message>
     <message>
         <source>Terminal</source>
-        <translation type="unfinished">Terminal</translation>
+        <translation>Terminal</translation>
     </message>
     <message>
         <source>Choose…</source>
-        <translation type="unfinished">Choose…</translation>
+        <translation>Choose…</translation>
     </message>
     <message>
         <source>Agent folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Agent folder</translation>
     </message>
     <message>
         <source>Name</source>
-        <translation type="unfinished">Name</translation>
+        <translation>Name</translation>
     </message>
     <message>
         <source>Type</source>
-        <translation type="unfinished"></translation>
+        <translation>Type</translation>
     </message>
     <message>
         <source>Folder</source>
-        <translation type="unfinished">Folder</translation>
+        <translation>Folder</translation>
     </message>
     <message>
         <source>Create</source>
-        <translation type="unfinished">Create</translation>
+        <translation>Create</translation>
     </message>
 </context>
 <context>
@@ -1687,74 +1687,74 @@ MIT license.</translation>
     <name>belka::app::ToolRail</name>
     <message>
         <source>Spaces and terminals</source>
-        <translation type="unfinished"></translation>
+        <translation>Spaces and terminals</translation>
     </message>
     <message>
         <source>Git</source>
-        <translation type="unfinished"></translation>
+        <translation>Git</translation>
     </message>
     <message>
         <source>Activity</source>
-        <translation type="unfinished"></translation>
+        <translation>Activity</translation>
     </message>
     <message>
         <source>Board</source>
-        <translation type="unfinished"></translation>
+        <translation>Board</translation>
     </message>
     <message>
         <source>Settings</source>
-        <translation type="unfinished">Settings</translation>
+        <translation>Settings</translation>
     </message>
 </context>
 <context>
     <name>belka::app::TopBar</name>
     <message>
         <source>About Belka IDE</source>
-        <translation type="unfinished">About Belka IDE</translation>
+        <translation>About Belka IDE</translation>
     </message>
     <message>
         <source>Minimize</source>
-        <translation type="unfinished"></translation>
+        <translation>Minimize</translation>
     </message>
     <message>
         <source>Maximize</source>
-        <translation type="unfinished"></translation>
+        <translation>Maximize</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">Close</translation>
+        <translation>Close</translation>
     </message>
     <message>
         <source>Restart the server</source>
-        <translation type="unfinished">Restart the server</translation>
+        <translation>Restart the server</translation>
     </message>
     <message numerus="yes">
         <source>%n working</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n working</numerusform>
+            <numerusform>%n working</numerusform>
         </translation>
     </message>
     <message>
         <source>0 blocked</source>
-        <translation type="unfinished"></translation>
+        <translation>0 blocked</translation>
     </message>
     <message numerus="yes">
         <source>%n blocked</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n blocked</numerusform>
+            <numerusform>%n blocked</numerusform>
         </translation>
     </message>
     <message>
         <source>0 done</source>
-        <translation type="unfinished"></translation>
+        <translation>0 done</translation>
     </message>
     <message numerus="yes">
         <source>%n done</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n done</numerusform>
+            <numerusform>%n done</numerusform>
         </translation>
     </message>
 </context>

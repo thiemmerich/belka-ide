@@ -253,9 +253,9 @@
     <message numerus="yes">
         <source>%n activity(ies)</source>
         <translation>
-                <numerusform>%n atividade</numerusform>
-                <numerusform>%n atividades</numerusform>
-            </translation>
+            <numerusform>%n atividade</numerusform>
+            <numerusform>%n atividades</numerusform>
+        </translation>
     </message>
     <message>
         <source>0 agents</source>
@@ -264,9 +264,9 @@
     <message numerus="yes">
         <source>%n agent(s)</source>
         <translation>
-                <numerusform>%n agente</numerusform>
-                <numerusform>%n agentes</numerusform>
-            </translation>
+            <numerusform>%n agente</numerusform>
+            <numerusform>%n agentes</numerusform>
+        </translation>
     </message>
     <message>
         <source>no changes</source>
@@ -275,9 +275,9 @@
     <message numerus="yes">
         <source>%n file(s) changed</source>
         <translation>
-                <numerusform>%n arquivo alterado</numerusform>
-                <numerusform>%n arquivos alterados</numerusform>
-            </translation>
+            <numerusform>%n arquivo alterado</numerusform>
+            <numerusform>%n arquivos alterados</numerusform>
+        </translation>
     </message>
     <message>
         <source>now</source>
@@ -381,9 +381,9 @@
     <message numerus="yes">
         <source>%n post-it(s)</source>
         <translation>
-                <numerusform>%n post-it</numerusform>
-                <numerusform>%n post-its</numerusform>
-            </translation>
+            <numerusform>%n post-it</numerusform>
+            <numerusform>%n post-its</numerusform>
+        </translation>
     </message>
     <message>
         <source>author: agents</source>
