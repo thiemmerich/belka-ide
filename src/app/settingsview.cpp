@@ -8,6 +8,7 @@
 #include "app/language.h"
 #include "app/messagedialog.h"
 #include "app/mcpsetup.h"
+#include "app/menustyle.h"
 #include "app/serverrestart.h"
 #include "backend/agentbackend.h"
 #include "backend/belkabackend.h"
@@ -306,6 +307,32 @@ void importFromHerdr(QWidget* dialog, backend::AgentBackend* source, QPushButton
     });
 }
 
+QString settingsStyleSheet()
+{
+    return QStringLiteral(
+               "#settingsView { background: %1; }"
+               "QLabel#islandTitle { color: #DFE1E5; font-size: %2px; font-weight: bold; }"
+               "QWidget#settingsSeparator { background: %3; }"
+               "QFrame#settingsCard { background: %4; border: 1px solid %8; border-radius: 6px; }"
+               "QListWidget#settingsSections { background: %5; color: #C8CCD4; border: none; outline: 0; }"
+               "QListWidget#settingsSections::item { padding: 6px 12px; margin: 1px 6px; border-radius: 4px;"
+               " background: transparent; }"
+               "QListWidget#settingsSections::item:hover:!selected { background: %6; }"
+               "QListWidget#settingsSections::item:selected { background: %7; color: #FFFFFF; }"
+               "QPushButton { color: #C8CCD4; background: #3C3F41; border: none; border-radius: 4px; padding: 5px 14px; }"
+               "QPushButton:hover { background: #4A4E55; }"
+               "QPushButton:disabled { color: #7F8691; background: #35383D; }")
+               .arg(theme::chrome.name())
+               .arg(theme::px(13))
+               .arg(theme::separator.name())
+               .arg(theme::islandToolbar.name())
+               .arg(theme::island.name())
+               .arg(theme::hover.name())
+               .arg(theme::sidebarSelection.name())
+               .arg(theme::separator.name())
+           + comboStyleSheet();
+}
+
 void styleSegment(QPushButton* button)
 {
     button->setStyleSheet(QStringLiteral(
@@ -388,27 +415,9 @@ void SettingsView::build()
     setFont(theme::uiFont(10));
     setObjectName(QStringLiteral("settingsView"));
     setAttribute(Qt::WA_StyledBackground);
-    setStyleSheet(QStringLiteral(
-                      "#settingsView { background: %1; }"
-                      "QLabel#islandTitle { color: #DFE1E5; font-size: %2px; font-weight: bold; }"
-                      "QWidget#settingsSeparator { background: %3; }"
-                      "QFrame#settingsCard { background: %4; border: 1px solid %8; border-radius: 6px; }"
-                      "QListWidget#settingsSections { background: %5; color: #C8CCD4; border: none; outline: 0; }"
-                      "QListWidget#settingsSections::item { padding: 6px 12px; margin: 1px 6px; border-radius: 4px;"
-                      " background: transparent; }"
-                      "QListWidget#settingsSections::item:hover:!selected { background: %6; }"
-                      "QListWidget#settingsSections::item:selected { background: %7; color: #FFFFFF; }"
-                      "QPushButton { color: #C8CCD4; background: #3C3F41; border: none; border-radius: 4px; padding: 5px 14px; }"
-                      "QPushButton:hover { background: #4A4E55; }"
-                      "QPushButton:disabled { color: #7F8691; background: #35383D; }")
-                      .arg(theme::chrome.name())
-                      .arg(theme::px(13))
-                      .arg(theme::separator.name())
-                      .arg(theme::islandToolbar.name())
-                      .arg(theme::island.name())
-                      .arg(theme::hover.name())
-                      .arg(theme::sidebarSelection.name())
-                      .arg(theme::separator.name()));
+    setStyleSheet(settingsStyleSheet());
+    connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::accentChanged, this,
+            [this] { setStyleSheet(settingsStyleSheet()); });
 
     auto* sidebarTitle = new QLabel(tr("Settings"));
     sidebarTitle->setObjectName(QStringLiteral("islandTitle"));

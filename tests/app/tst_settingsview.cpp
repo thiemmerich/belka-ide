@@ -4,7 +4,9 @@
 #include "app/mcpsetup.h"
 #include "app/settingsview.h"
 #include "backend/agentbackend.h"
+#include "theme/theme.h"
 
+#include <QAbstractItemView>
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -25,6 +27,7 @@
 
 namespace app = belka::app;
 namespace backend = belka::backend;
+namespace theme = belka::theme;
 
 namespace {
 
@@ -113,6 +116,7 @@ private slots:
     void instructionsOutdatedBlockIsReplaced();
     void instructionsSpaceTargetFollowsSpaceFolder();
     void instructionsSpaceTargetIsStoredByKind();
+    void instructionsTargetComboIsDark();
     void usesTwoIslands();
     void rightTitleFollowsSection();
     void narrowWindowUsesOneColumn();
@@ -442,6 +446,43 @@ void TstSettingsView::instructionsSpaceTargetFollowsSpaceFolder()
     view.findChild<QPushButton*>(QStringLiteral("instructionsInstall"))->click();
     QVERIFY(QFile::exists(dir.filePath(QStringLiteral("AGENTS.md"))));
     QCOMPARE(state->text(), QStringLiteral("installed"));
+}
+
+void TstSettingsView::instructionsTargetComboIsDark()
+{
+    theme::setAccent(theme::Accent::Yellow);
+    app::SettingsView view(nullptr);
+    view.resize(900, 700);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    auto* target = view.findChild<QComboBox*>(QStringLiteral("instructionsTarget"));
+    QVERIFY(target);
+    target->setCurrentIndex(0);
+
+    const QImage field = target->grab().toImage();
+    QVERIFY(QColor(field.pixel(3, field.height() / 2)).red() < 0x40);
+
+    const auto popupPixel = [target](int row) {
+        target->showPopup();
+        QTest::qWait(50);
+        QAbstractItemView* list = target->view();
+        const QImage image = list->viewport()->grab().toImage();
+        const QRect rect = list->visualRect(list->model()->index(row, 0));
+        const QColor color(image.pixel(image.width() - 4, rect.center().y()));
+        target->hidePopup();
+        QTest::qWait(20);
+        return color;
+    };
+    const auto near = [](const QColor& actual, const QColor& expected) {
+        return qAbs(actual.red() - expected.red()) <= 16 && qAbs(actual.green() - expected.green()) <= 16
+            && qAbs(actual.blue() - expected.blue()) <= 16;
+    };
+    QVERIFY(near(popupPixel(target->count() - 1), QColor(0x1E, 0x1F, 0x22)));
+    QVERIFY(near(popupPixel(0), theme::accent()));
+
+    theme::setAccent(theme::Accent::Blue);
+    QVERIFY(near(popupPixel(0), QColor(0x35, 0x74, 0xF0)));
+    theme::setAccent(theme::Accent::Yellow);
 }
 
 void TstSettingsView::instructionsSpaceTargetIsStoredByKind()
