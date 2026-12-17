@@ -1277,39 +1277,97 @@ struct ConsoleView::Private {
         });
     }
 
+    struct TabEntry {
+        QString key;
+        QIcon icon;
+        int look = 0;
+        QString text;
+        bool dim = false;
+        bool enabled = true;
+        QString tooltip;
+    };
+    QList<TabEntry> shownTabs;
+
+    QList<TabEntry> tabEntries() const
+    {
+        constexpr int kNoIcon = -1;
+        constexpr int kPlusLook = -2;
+        QList<TabEntry> entries;
+        for (const herdr::Agent& a : panesOf(workspaceId)) {
+            const bool shell = plain() && a.agent.isEmpty();
+            const int look = shell ? 1000 + !a.alive : static_cast<int>(a.status);
+            entries.append({a.paneId, shell ? terminalIcon(!a.alive) : statusDot(a.status), look,
+                            a.alive ? a.title : a.title + QStringLiteral(" · parado"), !a.alive, true, {}});
+        }
+        const bool shellEntry = !plain() && !workspaceId.isEmpty();
+        if (shellEntry)
+            entries.append({QString(), {}, kNoIcon, QStringLiteral("Shell local"), false, true, {}});
+        if (!paneId.isEmpty() || shellEntry)
+            entries.append({QStringLiteral("+"), {}, kPlusLook, QStringLiteral("+ Terminal"), false,
+                            !workspaceId.isEmpty(), QStringLiteral("Novo terminal neste space")});
+        return entries;
+    }
+
+    bool tabsMatch(const QList<TabEntry>& entries) const
+    {
+        if (entries.size() != tabs->count())
+            return false;
+        for (int i = 0; i < entries.size(); ++i) {
+            if (tabs->tabData(i).toString() != entries[i].key)
+                return false;
+        }
+        return true;
+    }
+
+    // Qt refreshes the bar on every tab change and scrolls back to the current tab,
+    // so only the fields that changed are written.
+    void updateTab(int index, const TabEntry& e, const TabEntry& shown)
+    {
+        if (e.look != shown.look)
+            tabs->setTabIcon(index, e.icon);
+        if (e.text != shown.text)
+            tabs->setTabText(index, e.text);
+        if (e.dim != shown.dim)
+            tabs->setTabTextColor(index, e.dim ? theme::textDim : QColor());
+        if (e.tooltip != shown.tooltip)
+            tabs->setTabToolTip(index, e.tooltip);
+        if (e.enabled != shown.enabled)
+            tabs->setTabEnabled(index, e.enabled);
+    }
+
     void rebuildTabs()
     {
         const QSignalBlocker blocker(tabs);
-        while (tabs->count() > 0)
-            tabs->removeTab(0);
+        const QList<TabEntry> entries = tabEntries();
+        if (tabsMatch(entries)) {
+            for (int i = 0; i < entries.size(); ++i)
+                updateTab(i, entries[i], shownTabs[i]);
+        } else {
+            while (tabs->count() > 0)
+                tabs->removeTab(0);
+            for (const TabEntry& e : entries) {
+                const int index = tabs->addTab(e.icon, e.text);
+                tabs->setTabData(index, e.key);
+                tabs->setTabTextColor(index, e.dim ? theme::textDim : QColor());
+                tabs->setTabToolTip(index, e.tooltip);
+                tabs->setTabEnabled(index, e.enabled);
+            }
+        }
+        shownTabs = entries;
 
-        int current = -1;
-        for (const herdr::Agent& a : panesOf(workspaceId)) {
-            const bool shell = plain() && a.agent.isEmpty();
-            const QIcon icon = shell ? terminalIcon(!a.alive) : statusDot(a.status);
-            const QString title = a.alive ? a.title : a.title + QStringLiteral(" · parado");
-            const int index = tabs->addTab(icon, title);
-            tabs->setTabData(index, a.paneId);
-            if (!a.alive)
-                tabs->setTabTextColor(index, theme::textDim);
-            if (a.paneId == paneId)
-                current = index;
+        int target = -1;
+        for (int i = 0; i < entries.size(); ++i) {
+            if (entries[i].key == paneId) {
+                target = i;
+                break;
+            }
         }
-        int term = -1;
-        if (!plain() && !workspaceId.isEmpty()) {
-            term = tabs->addTab(QStringLiteral("Shell local"));
-            tabs->setTabData(term, QString());
-        }
-        const bool plusAsTab = !paneId.isEmpty() || term >= 0;
-        if (plusAsTab) {
-            const int plus = tabs->addTab(QStringLiteral("+ Terminal"));
-            tabs->setTabData(plus, QStringLiteral("+"));
-            tabs->setTabToolTip(plus, QStringLiteral("Novo terminal neste space"));
-            tabs->setTabEnabled(plus, !workspaceId.isEmpty());
-        }
+        if (tabs->currentIndex() != target)
+            tabs->setCurrentIndex(target);
+
+        const bool plusAsTab = !entries.isEmpty() && entries.last().key == QLatin1String("+");
         plusButton->setVisible(!plusAsTab);
         plusButton->setEnabled(!workspaceId.isEmpty());
-        tabs->setCurrentIndex(paneId.isEmpty() ? term : current);
         tabs->setVisible(tabs->count() > 0);
     }
 
