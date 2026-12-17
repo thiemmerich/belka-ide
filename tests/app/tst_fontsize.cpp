@@ -59,7 +59,7 @@ void TstFontSize::settingsButtonSelectsSettingsTool()
     ToolRail rail;
     QToolButton* settings = nullptr;
     for (auto* button : rail.findChildren<QToolButton*>()) {
-        if (button->toolTip() == QStringLiteral("Configurações")) {
+        if (button->toolTip() == QStringLiteral("Settings")) {
             settings = button;
             break;
         }

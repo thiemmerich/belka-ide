@@ -109,10 +109,10 @@ void TstTopBar::countersShowNumbers()
     TopBar bar;
     bar.setCounts(2, 1, 0);
 
-    QVERIFY(buttonWithText(bar, QStringLiteral("trabalhando"))->text().contains(QLatin1Char('2')));
-    QVERIFY(buttonWithText(bar, QStringLiteral("bloqueado"))->text().contains(QLatin1Char('1')));
-    QVERIFY(buttonWithText(bar, QStringLiteral("concluídos"))->text().contains(QLatin1Char('0')));
-    QCOMPARE(buttonWithText(bar, QStringLiteral("bloqueado"))->text(), QStringLiteral("1 bloqueado"));
+    QVERIFY(buttonWithText(bar, QStringLiteral("working"))->text().contains(QLatin1Char('2')));
+    QVERIFY(buttonWithText(bar, QStringLiteral("blocked"))->text().contains(QLatin1Char('1')));
+    QVERIFY(buttonWithText(bar, QStringLiteral("done"))->text().contains(QLatin1Char('0')));
+    QCOMPARE(buttonWithText(bar, QStringLiteral("blocked"))->text(), QStringLiteral("1 blocked"));
 }
 
 void TstTopBar::closeButtonEmitsCloseRequested()
@@ -120,7 +120,7 @@ void TstTopBar::closeButtonEmitsCloseRequested()
     TopBar bar;
     QSignalSpy spy(&bar, &TopBar::closeRequested);
 
-    QToolButton* close = buttonWithToolTip(bar, QStringLiteral("Fechar"));
+    QToolButton* close = buttonWithToolTip(bar, QStringLiteral("Close"));
     QVERIFY(close != nullptr);
     close->click();
 
@@ -132,7 +132,7 @@ void TstTopBar::maximizeButtonEmitsMaximizeToggled()
     TopBar bar;
     QSignalSpy spy(&bar, &TopBar::maximizeToggled);
 
-    QToolButton* maximize = buttonWithToolTip(bar, QStringLiteral("Maximizar"));
+    QToolButton* maximize = buttonWithToolTip(bar, QStringLiteral("Maximize"));
     QVERIFY(maximize != nullptr);
     maximize->click();
 
@@ -154,7 +154,7 @@ void TstTopBar::branchIsHiddenWhenEmpty()
 void TstTopBar::appButtonUsesLargeLogo()
 {
     TopBar bar;
-    QToolButton* app = buttonWithToolTip(bar, QStringLiteral("Sobre o Belka IDE"));
+    QToolButton* app = buttonWithToolTip(bar, QStringLiteral("About Belka IDE"));
     QVERIFY(app != nullptr);
     QCOMPARE(app->iconSize(), QSize(28, 28));
 }
