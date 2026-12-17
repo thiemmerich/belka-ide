@@ -595,7 +595,11 @@ ControlServer::~ControlServer()
 
 bool ControlServer::start(const QString& socketPath, QString* errorMessage)
 {
+#ifdef Q_OS_WIN
+    const QString directory = protocol::defaultDataDir();
+#else
     const QString directory = QFileInfo(socketPath).absolutePath();
+#endif
     if (!QDir().mkpath(directory)) {
         *errorMessage = QStringLiteral("não foi possível criar a pasta %1").arg(directory);
         return false;
