@@ -21,6 +21,8 @@ namespace {
 
 QString agentCountText(int count)
 {
+    if (count == 0)
+        return QCoreApplication::translate("ImportDialog", "0 agents");
     return QCoreApplication::translate("ImportDialog", "%n agent(s)", nullptr, count);
 }
 
@@ -130,7 +132,7 @@ void ImportDialog::showSummary(int total)
 {
     const int failed = m_errors.size();
     const int imported = total - failed;
-    QString text = tr("%n space(s) imported", nullptr, imported);
+    QString text = imported == 0 ? tr("0 spaces imported") : tr("%n space(s) imported", nullptr, imported);
     if (failed > 0) {
         text += tr("\n%1 failed:\n%2").arg(failed).arg(m_errors.join(QLatin1Char('\n')));
     }
