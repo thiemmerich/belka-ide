@@ -284,6 +284,7 @@ void closedTerminalSelectsNextOrEmpty();
     void closingCurrentSpaceSelectsNeighbor();
     void closeSpaceSnapshot();
     void consoleTerminalsSnapshot();
+    void agentsChangedKeepsTreeAndTabs();
 };
 
 void TestConsoleView::initTestCase()
@@ -300,6 +301,36 @@ void TestConsoleView::init()
     settings.remove(QStringLiteral("console/expanded"));
     settings.remove(QStringLiteral("console/sidebarWidth"));
     settings.remove(QStringLiteral("mcpSetup/hiddenSpaces"));
+}
+
+void TestConsoleView::agentsChangedKeepsTreeAndTabs()
+{
+    ConsoleView view;
+    view.setAttachEnabled(false);
+    view.setSnapshot(makeSnapshot());
+
+    QTreeWidget* tree = consoleTree(view);
+    QVERIFY(tree);
+    QTreeWidgetItem* alphaItem = itemWithId(tree, QStringLiteral("w1:p1"));
+    QVERIFY(alphaItem);
+    auto* tabs = view.findChild<QTabBar*>();
+    QVERIFY(tabs);
+
+    herdr::Snapshot changed = makeSnapshot();
+    for (int i = 0; i < 50; ++i) {
+        changed.agents[0].status = i % 2 ? herdr::AgentStatus::Idle : herdr::AgentStatus::Working;
+        view.setAgentsChanged(changed, {QStringLiteral("w1:p1")});
+    }
+    QCOMPARE(itemWithId(tree, QStringLiteral("w1:p1")), alphaItem);
+    QCOMPARE(tabs->count(), 4);
+    QCOMPARE(tabs->tabText(0), QStringLiteral("alpha"));
+    QCOMPARE(view.currentPaneId(), QStringLiteral("w1:p1"));
+
+    changed.agents.append(makeAgent(QStringLiteral("w1:p3"), QStringLiteral("w1"), QStringLiteral("gamma"),
+                                    herdr::AgentStatus::Working));
+    view.setAgentsChanged(changed, {QStringLiteral("w1:p3")});
+    QVERIFY(itemWithId(tree, QStringLiteral("w1:p3")));
+    QCOMPARE(tabs->count(), 5);
 }
 
 void TestConsoleView::initialSelection()

@@ -142,6 +142,7 @@ signals:
     void connectedChanged(bool connected);
     void serverOutdated(const QString& detail);
     void snapshotChanged();
+    void terminalChanged(const QString& terminalId);
     void agentStatusChanged(const QString& paneId, belka::herdr::AgentStatus status);
     void errorOccurred(const QString& message);
 };

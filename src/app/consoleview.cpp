@@ -978,13 +978,13 @@ struct ConsoleView::Private {
         columns->setSizes({leftSize, total - leftSize});
     }
 
-    QString structureKey() const
+    static QString structureKeyOf(const herdr::Snapshot& state)
     {
         QStringList parts;
-        for (const herdr::Workspace& ws : snapshot.workspaces)
+        for (const herdr::Workspace& ws : state.workspaces)
             parts << ws.id << ws.label;
         parts << QStringLiteral("|");
-        for (const herdr::Agent& a : snapshot.agents)
+        for (const herdr::Agent& a : state.agents)
             parts << a.paneId << a.workspaceId << a.title;
         return parts.join(QLatin1Char('\n'));
     }
@@ -992,7 +992,7 @@ struct ConsoleView::Private {
     void syncTree()
     {
         const QSignalBlocker blocker(tree);
-        const QString key = structureKey();
+        const QString key = structureKeyOf(snapshot);
         if (key != structure) {
             structure = key;
             rebuildTree();
@@ -1952,6 +1952,25 @@ void ConsoleView::setSnapshot(const herdr::Snapshot& snapshot)
         d->pendingWorkspace.clear();
     }
     d->moveTo(ws, d->paneAfterSnapshot(ws));
+}
+
+void ConsoleView::setAgentsChanged(const herdr::Snapshot& snapshot, const QSet<QString>& paneIds)
+{
+    if (Private::structureKeyOf(snapshot) != d->structure) {
+        setSnapshot(snapshot);
+        return;
+    }
+    const QSet<QString> blockedBefore = d->blockedPanes();
+    const bool currentChanged = paneIds.contains(d->paneId);
+    d->snapshot = snapshot;
+    d->expandNewlyBlocked(blockedBefore);
+    {
+        const QSignalBlocker blocker(d->tree);
+        d->refreshItems();
+    }
+    d->rebuildTabs();
+    if (currentChanged)
+        d->showCurrent();
 }
 
 void ConsoleView::setAgentStatus(const QString& paneId, herdr::AgentStatus status)

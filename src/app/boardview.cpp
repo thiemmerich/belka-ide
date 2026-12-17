@@ -774,6 +774,19 @@ void BoardView::setSnapshot(const herdr::Snapshot& snapshot)
         refreshPanel();
 }
 
+void BoardView::setAgentsChanged(const herdr::Snapshot& snapshot, const QSet<QString>& paneIds)
+{
+    d->snapshot = snapshot;
+    for (const protocol::Note& note : d->notes) {
+        const QString who = note.assignee.isEmpty() ? note.author : note.assignee;
+        NoteItem* item = d->items.value(note.id);
+        if (!item || !paneIds.contains(who))
+            continue;
+        QColor dot;
+        item->setOwner(ownerText(note, &dot), dot);
+    }
+}
+
 void BoardView::rebuildBoardBox()
 {
     QSignalBlocker blocker(d->boardBox);
