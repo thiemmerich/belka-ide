@@ -28,7 +28,7 @@ QString agentCountText(int count)
 
 }
 
-ImportDialog::ImportDialog(const herdr::Snapshot& herdrSnap, backend::AgentBackend* belka, QWidget* parent)
+ImportDialog::ImportDialog(const model::Snapshot& herdrSnap, backend::AgentBackend* belka, QWidget* parent)
     : QDialog(parent),
       m_belka(belka),
       m_items(backend::planImport(herdrSnap, belka->snapshot()))

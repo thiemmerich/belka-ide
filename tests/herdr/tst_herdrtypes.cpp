@@ -7,6 +7,7 @@
 #include <QTest>
 
 using namespace belka::herdr;
+using namespace belka::model;
 
 namespace {
 

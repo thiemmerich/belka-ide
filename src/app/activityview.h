@@ -1,6 +1,6 @@
 #pragma once
 
-#include "backend/herdr/herdrprotocol.h"
+#include "model/modeltypes.h"
 #include "protocol/protocol.h"
 
 #include <QHash>
@@ -31,8 +31,8 @@ public:
     ~ActivityView() override;
 
     void setBackend(backend::AgentBackend* agentBackend);
-    void setSnapshot(const herdr::Snapshot& snapshot);
-    void setAgentsChanged(const herdr::Snapshot& snapshot, const QSet<QString>& paneIds);
+    void setSnapshot(const model::Snapshot& snapshot);
+    void setAgentsChanged(const model::Snapshot& snapshot, const QSet<QString>& paneIds);
     void setWorktrees(const QHash<QString, WorktreeState>& worktrees);
     void selectSpace(const QString& workspaceId);
     void setActive(bool active);
@@ -71,7 +71,7 @@ private:
     void deleteActivity(const QString& activityId);
     void undoDone();
     QWidget* makeRow(const protocol::Activity& activity, QWidget* parent);
-    QWidget* makeAgentRow(const herdr::Agent& agent, const QList<protocol::Activity>& items, QWidget* parent);
+    QWidget* makeAgentRow(const model::Agent& agent, const QList<protocol::Activity>& items, QWidget* parent);
 
     std::unique_ptr<Private> d;
 };

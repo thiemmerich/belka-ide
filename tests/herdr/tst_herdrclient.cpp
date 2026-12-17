@@ -11,8 +11,9 @@
 #include <QTest>
 
 using namespace belka::herdr;
+using namespace belka::model;
 
-Q_DECLARE_METATYPE(belka::herdr::AgentStatus)
+Q_DECLARE_METATYPE(belka::model::AgentStatus)
 
 namespace {
 
@@ -158,7 +159,7 @@ private slots:
 
 void tst_HerdrClient::initTestCase()
 {
-    qRegisterMetaType<belka::herdr::AgentStatus>();
+    qRegisterMetaType<belka::model::AgentStatus>();
 }
 
 void tst_HerdrClient::defaultSocketPathFollowsEnvironment()

@@ -214,7 +214,7 @@ void TstBelkaBackend::createSpaceAppearsInSnapshot()
     QString spaceId;
     createSpaceThrough(*fixture.agentBackend, fixture.workDir, spaceId);
     QTRY_COMPARE(fixture.agentBackend->snapshot().workspaces.size(), 1);
-    const herdr::Workspace& workspace = fixture.agentBackend->snapshot().workspaces.first();
+    const model::Workspace& workspace = fixture.agentBackend->snapshot().workspaces.first();
     QCOMPARE(workspace.id, spaceId);
     QCOMPARE(workspace.label, QStringLiteral("demo"));
 }
@@ -229,7 +229,7 @@ void TstBelkaBackend::shellTerminalHasNoAgent()
     QString paneId;
     createShellThrough(*fixture.agentBackend, spaceId, paneId);
     QTRY_COMPARE(fixture.agentBackend->snapshot().agents.size(), 1);
-    const herdr::Agent& agent = fixture.agentBackend->snapshot().agents.first();
+    const model::Agent& agent = fixture.agentBackend->snapshot().agents.first();
     QCOMPARE(agent.paneId, paneId);
     QCOMPARE(agent.workspaceId, spaceId);
     QVERIFY(agent.agent.isEmpty());
@@ -349,7 +349,7 @@ void TstBelkaBackend::setTerminalPermissionsUpdatesSnapshot()
     QString paneId;
     createShellThrough(*fixture.agentBackend, spaceId, paneId);
     const auto canWrite = [&fixture, &paneId] {
-        const herdr::Agent* agent = fixture.agentBackend->snapshot().findAgent(paneId);
+        const model::Agent* agent = fixture.agentBackend->snapshot().findAgent(paneId);
         return agent != nullptr && agent->canWriteGeneral;
     };
     QVERIFY(!canWrite());
@@ -429,7 +429,7 @@ void TstBelkaBackend::configureSpaceUpdatesWorkspacePatterns()
                                          [&configured](bool ok, const QString&, const QString&) { configured = ok; });
     QTRY_VERIFY(configured);
     QTRY_COMPARE(fixture.agentBackend->snapshot().workspaces.first().worktreePatterns.size(), 1);
-    const herdr::Workspace& workspace = fixture.agentBackend->snapshot().workspaces.first();
+    const model::Workspace& workspace = fixture.agentBackend->snapshot().workspaces.first();
     QCOMPARE(workspace.worktreePatterns.first(), QStringLiteral(".worktrees/*/*"));
     QCOMPARE(workspace.cwd, fixture.workDir);
 }
@@ -701,7 +701,7 @@ void TstBelkaBackend::statusChangeEmitsTerminalChanged()
                            {QStringLiteral("agent"), QStringLiteral("claude")}});
     QTRY_COMPARE(changes.count(), 1);
     QCOMPARE(statuses.count(), 1);
-    QCOMPARE(agentBackend.snapshot().agents.first().status, herdr::AgentStatus::Working);
+    QCOMPARE(agentBackend.snapshot().agents.first().status, model::AgentStatus::Working);
 }
 
 QTEST_MAIN(TstBelkaBackend)

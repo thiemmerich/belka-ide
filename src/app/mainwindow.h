@@ -1,7 +1,7 @@
 #pragma once
 
 #include "git/worktreescanner.h"
-#include "backend/herdr/herdrprotocol.h"
+#include "model/modeltypes.h"
 #include "protocol/protocol.h"
 
 #include <QElapsedTimer>
@@ -84,7 +84,7 @@ private:
     void addWorktree();
     void clearWorktree(const QString& worktree);
     void updatePendingCount();
-    void showCounterMenu(herdr::AgentStatus status);
+    void showCounterMenu(model::AgentStatus status);
     void sendReview(const QString& paneId);
     QString agentName(const QString& paneId) const;
     QString connectionText() const;

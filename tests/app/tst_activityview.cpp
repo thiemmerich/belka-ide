@@ -2,7 +2,7 @@
 #include "app/agentinstructions.h"
 #include "app/toolrail.h"
 #include "backend/agentbackend.h"
-#include "backend/herdr/herdrprotocol.h"
+#include "model/modeltypes.h"
 #include "theme/theme.h"
 
 #include <QCoreApplication>
@@ -25,7 +25,7 @@
 
 using belka::app::ActivityView;
 using belka::protocol::Activity;
-namespace herdr = belka::herdr;
+namespace model = belka::model;
 
 namespace {
 
@@ -49,9 +49,9 @@ Activity makeActivity(const QString& id, const QString& terminalId, const QStrin
     return activity;
 }
 
-herdr::Agent makeAgent(const QString& paneId, const QString& title, herdr::AgentStatus status)
+model::Agent makeAgent(const QString& paneId, const QString& title, model::AgentStatus status)
 {
-    herdr::Agent agent;
+    model::Agent agent;
     agent.paneId = paneId;
     agent.workspaceId = QStringLiteral("ws1");
     agent.title = title;
@@ -61,16 +61,16 @@ herdr::Agent makeAgent(const QString& paneId, const QString& title, herdr::Agent
     return agent;
 }
 
-herdr::Snapshot makeSnapshot()
+model::Snapshot makeSnapshot()
 {
-    herdr::Snapshot snapshot;
-    herdr::Workspace workspace;
+    model::Snapshot snapshot;
+    model::Workspace workspace;
     workspace.id = QStringLiteral("ws1");
     workspace.label = QStringLiteral("meu-projeto");
     snapshot.workspaces.append(workspace);
-    snapshot.agents.append(makeAgent(QStringLiteral("p1"), QStringLiteral("worker1"), herdr::AgentStatus::Working));
-    snapshot.agents.append(makeAgent(QStringLiteral("p2"), QStringLiteral("worker2"), herdr::AgentStatus::Blocked));
-    snapshot.agents.append(makeAgent(QStringLiteral("p3"), QStringLiteral("worker3"), herdr::AgentStatus::Done));
+    snapshot.agents.append(makeAgent(QStringLiteral("p1"), QStringLiteral("worker1"), model::AgentStatus::Working));
+    snapshot.agents.append(makeAgent(QStringLiteral("p2"), QStringLiteral("worker2"), model::AgentStatus::Blocked));
+    snapshot.agents.append(makeAgent(QStringLiteral("p3"), QStringLiteral("worker3"), model::AgentStatus::Done));
     return snapshot;
 }
 
@@ -81,7 +81,7 @@ public:
     QString name() const override { return QStringLiteral("fake"); }
     void start() override {}
     bool isConnected() const override { return true; }
-    const belka::herdr::Snapshot& snapshot() const override { return m_snapshot; }
+    const belka::model::Snapshot& snapshot() const override { return m_snapshot; }
     QStringList attachCommand(const QString&) const override { return {}; }
     void createSpace(const QString&, const QString&, belka::backend::Done) override {}
     void renameSpace(const QString&, const QString&, belka::backend::Done) override {}
@@ -152,7 +152,7 @@ public:
     }
 
     bool m_supportsActivities = true;
-    herdr::Snapshot m_snapshot;
+    model::Snapshot m_snapshot;
     QList<Activity> activities;
     QStringList createdTexts;
     QStringList doneIds;
@@ -531,7 +531,7 @@ void TstActivityView::sendPromptEmitsPane()
 {
     FakeActivityBackend backend;
     seed(backend);
-    backend.m_snapshot.agents.append(makeAgent(QStringLiteral("p4"), QStringLiteral("worker4"), herdr::AgentStatus::Idle));
+    backend.m_snapshot.agents.append(makeAgent(QStringLiteral("p4"), QStringLiteral("worker4"), model::AgentStatus::Idle));
     ActivityView view;
     setUpSpace(backend, view);
 
@@ -551,7 +551,7 @@ void TstActivityView::copyPutsPromptOnClipboard()
 {
     FakeActivityBackend backend;
     seed(backend);
-    backend.m_snapshot.agents.append(makeAgent(QStringLiteral("p4"), QStringLiteral("worker4"), herdr::AgentStatus::Idle));
+    backend.m_snapshot.agents.append(makeAgent(QStringLiteral("p4"), QStringLiteral("worker4"), model::AgentStatus::Idle));
     ActivityView view;
     setUpSpace(backend, view);
 
@@ -566,7 +566,7 @@ void TstActivityView::promptHidesAfterFirstActivity()
 {
     FakeActivityBackend backend;
     seed(backend);
-    backend.m_snapshot.agents.append(makeAgent(QStringLiteral("p4"), QStringLiteral("worker4"), herdr::AgentStatus::Idle));
+    backend.m_snapshot.agents.append(makeAgent(QStringLiteral("p4"), QStringLiteral("worker4"), model::AgentStatus::Idle));
     ActivityView view;
     setUpSpace(backend, view);
 

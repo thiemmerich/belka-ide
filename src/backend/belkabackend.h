@@ -30,7 +30,7 @@ public:
     QString name() const override;
     void start() override;
     bool isConnected() const override;
-    const herdr::Snapshot& snapshot() const override;
+    const model::Snapshot& snapshot() const override;
 
     QStringList attachCommand(const QString& paneId) const override;
 
@@ -118,7 +118,7 @@ private:
     bool m_outdated = false;
     bool m_restarting = false;
     protocol::Snapshot m_state;
-    herdr::Snapshot m_snapshot;
+    model::Snapshot m_snapshot;
     QHash<int, Reply> m_replies;
     int m_nextId = 0;
     bool m_connected = false;

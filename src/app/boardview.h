@@ -1,6 +1,6 @@
 #pragma once
 
-#include "backend/herdr/herdrprotocol.h"
+#include "model/modeltypes.h"
 #include "protocol/protocol.h"
 
 #include <QSet>
@@ -26,8 +26,8 @@ public:
     ~BoardView() override;
 
     void setBackend(backend::AgentBackend* agentBackend);
-    void setSnapshot(const herdr::Snapshot& snapshot);
-    void setAgentsChanged(const herdr::Snapshot& snapshot, const QSet<QString>& paneIds);
+    void setSnapshot(const model::Snapshot& snapshot);
+    void setAgentsChanged(const model::Snapshot& snapshot, const QSet<QString>& paneIds);
     void selectSpace(const QString& workspaceId);
     void setActive(bool active);
     bool hasAttention() const;

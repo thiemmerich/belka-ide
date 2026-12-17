@@ -11,9 +11,7 @@
 
 namespace belka::herdr {
 
-using namespace belka::model;
-
-std::optional<Snapshot> parseSnapshotResponse(const QJsonObject& response, QString* error = nullptr);
+std::optional<model::Snapshot> parseSnapshotResponse(const QJsonObject& response, QString* error = nullptr);
 
 enum class EventKind { AgentStatusChanged, Structural, Other };
 
@@ -22,7 +20,7 @@ struct Event {
     QString name;
     QString paneId;
     QString workspaceId;
-    AgentStatus status = AgentStatus::Unknown;
+    model::AgentStatus status = model::AgentStatus::Unknown;
 };
 
 QString normalizeEventName(const QString& rawName);

@@ -39,7 +39,7 @@ public:
     QString name() const override { return QStringLiteral("belka"); }
     void start() override {}
     bool isConnected() const override { return m_connected; }
-    const belka::herdr::Snapshot& snapshot() const override { return m_snapshot; }
+    const belka::model::Snapshot& snapshot() const override { return m_snapshot; }
     QStringList attachCommand(const QString&) const override { return {}; }
 
     void createSpace(const QString&, const QString&, backend::Done done) override { done(false, {}, {}); }
@@ -61,7 +61,7 @@ public:
 
 private:
     bool m_connected = false;
-    belka::herdr::Snapshot m_snapshot;
+    belka::model::Snapshot m_snapshot;
 };
 
 QPushButton* buttonWithText(QWidget* parent, const QString& text)
