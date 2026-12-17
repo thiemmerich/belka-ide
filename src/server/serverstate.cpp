@@ -20,6 +20,7 @@ namespace {
 constexpr int kMaxTerminalSize = 1000;
 constexpr int kCloseGraceMs = 2000;
 constexpr int kSubmitDelayMs = 150;
+constexpr int kMetaIntervalMs = 1000;
 
 bool validSize(int cols, int rows)
 {
@@ -1377,7 +1378,7 @@ void ServerState::onTitleChanged(const QString& terminalId, TerminalSession* ses
         return;
     }
     it->terminal.title = title;
-    emit terminalUpdated(protocol::toJson(it->terminal));
+    publishMeta(terminalId);
 }
 
 void ServerState::onForegroundCwdChanged(const QString& terminalId, TerminalSession* session, const QString& cwd)
@@ -1387,6 +1388,40 @@ void ServerState::onForegroundCwdChanged(const QString& terminalId, TerminalSess
         return;
     }
     it->terminal.foregroundCwd = cwd;
+    publishMeta(terminalId);
+}
+
+void ServerState::publishMeta(const QString& terminalId)
+{
+    MetaThrottle& throttle = m_metaThrottle[terminalId];
+    if (!throttle.emitted || throttle.sinceEmit.elapsed() >= kMetaIntervalMs) {
+        emitMeta(terminalId);
+        return;
+    }
+    if (!throttle.trailing) {
+        throttle.trailing = new QTimer(this);
+        throttle.trailing->setSingleShot(true);
+        connect(throttle.trailing, &QTimer::timeout, this, [this, terminalId] { emitMeta(terminalId); });
+    }
+    if (!throttle.trailing->isActive()) {
+        throttle.trailing->start(kMetaIntervalMs - static_cast<int>(throttle.sinceEmit.elapsed()));
+    }
+}
+
+void ServerState::emitMeta(const QString& terminalId)
+{
+    auto it = m_terminals.find(terminalId);
+    if (it == m_terminals.end()) {
+        return;
+    }
+    MetaThrottle& throttle = m_metaThrottle[terminalId];
+    if (throttle.emitted && throttle.title == it->terminal.title && throttle.cwd == it->terminal.foregroundCwd) {
+        return;
+    }
+    throttle.emitted = true;
+    throttle.title = it->terminal.title;
+    throttle.cwd = it->terminal.foregroundCwd;
+    throttle.sinceEmit.restart();
     emit terminalUpdated(protocol::toJson(it->terminal));
 }
 

@@ -2,6 +2,7 @@
 #include "server/controlserver.h"
 #include "server/serverstate.h"
 #include "server/store.h"
+#include "server/terminalsession.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -389,6 +390,9 @@ private slots:
     void identifiedAgentWorksOnlyItsOwnActivities();
     void activitiesSurviveRestart();
     void activitiesDieWithTheirTerminalAndSpace();
+    void titleBurstIsThrottledWithTrailingEdge();
+    void statusIsNotThrottledDuringTitleBurst();
+    void unchangedTitleEmitsNothing();
 };
 
 void TstServer::initTestCase()
@@ -2171,6 +2175,100 @@ void TstServer::agentStartResumesStoppedTerminalAfterRestart()
                                                          {{QStringLiteral("terminalId"), terminalId}}));
     QVERIFY(started.value(QStringLiteral("alive")).toBool());
     QVERIFY(waitUntil([&] { return readText(control, terminalId).contains(QStringLiteral("--resume sessao-181")); }));
+}
+
+namespace {
+
+int terminalUpdatesFor(const TestClient& client, const QString& terminalId)
+{
+    int count = 0;
+    for (const QJsonObject& event : client.events()) {
+        if (event.value(QStringLiteral("event")).toString() == QLatin1String("terminal.updated")
+            && event.value(QStringLiteral("data")).toObject().value(QStringLiteral("id")).toString() == terminalId) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+QString lastTitleFor(const TestClient& client, const QString& terminalId)
+{
+    QString title;
+    for (const QJsonObject& event : client.events()) {
+        const QJsonObject data = event.value(QStringLiteral("data")).toObject();
+        if (event.value(QStringLiteral("event")).toString() == QLatin1String("terminal.updated")
+            && data.value(QStringLiteral("id")).toString() == terminalId) {
+            title = data.value(QStringLiteral("title")).toString();
+        }
+    }
+    return title;
+}
+
+}
+
+void TstServer::titleBurstIsThrottledWithTrailingEdge()
+{
+    Harness harness;
+    TestClient client(harness.socketPath);
+    QVERIFY(client.request(QStringLiteral("events.subscribe")).contains(QStringLiteral("result")));
+    const QString spaceId = createSpace(client, harness);
+    const QString terminalId = createTerminal(client, spaceId,
+                                              {QStringLiteral("/bin/sh"), QStringLiteral("-c"), QStringLiteral("sleep 5")});
+    server::TerminalSession* session = harness.state->liveSession(terminalId);
+    QVERIFY(session);
+    QTest::qWait(1200);
+    const int before = terminalUpdatesFor(client, terminalId);
+
+    for (int i = 0; i < 20; ++i) {
+        emit session->titleChanged(QStringLiteral("t%1").arg(i));
+        QTest::qWait(10);
+    }
+    QTest::qWait(1500);
+
+    const int burst = terminalUpdatesFor(client, terminalId) - before;
+    QVERIFY(burst >= 1 && burst <= 2);
+    QCOMPARE(lastTitleFor(client, terminalId), QStringLiteral("t19"));
+}
+
+void TstServer::statusIsNotThrottledDuringTitleBurst()
+{
+    Harness harness;
+    TestClient client(harness.socketPath);
+    QVERIFY(client.request(QStringLiteral("events.subscribe")).contains(QStringLiteral("result")));
+    const QString spaceId = createSpace(client, harness);
+    const QString terminalId = createTerminal(client, spaceId,
+                                              {QStringLiteral("/bin/sh"), QStringLiteral("-c"), QStringLiteral("sleep 5")});
+    server::TerminalSession* session = harness.state->liveSession(terminalId);
+    QVERIFY(session);
+    QTest::qWait(1200);
+
+    for (int i = 0; i < 5; ++i) {
+        emit session->titleChanged(QStringLiteral("rajada %1").arg(i));
+    }
+    emit session->statusChanged(QStringLiteral("claude"), protocol::Status::Working);
+    QVERIFY(waitUntil([&] {
+        return sawEvent(client, QStringLiteral("terminal.status_changed"), QStringLiteral("terminalId"), terminalId);
+    }, 300));
+}
+
+void TstServer::unchangedTitleEmitsNothing()
+{
+    Harness harness;
+    TestClient client(harness.socketPath);
+    QVERIFY(client.request(QStringLiteral("events.subscribe")).contains(QStringLiteral("result")));
+    const QString spaceId = createSpace(client, harness);
+    const QString terminalId = createTerminal(client, spaceId,
+                                              {QStringLiteral("/bin/sh"), QStringLiteral("-c"), QStringLiteral("sleep 5")});
+    server::TerminalSession* session = harness.state->liveSession(terminalId);
+    QVERIFY(session);
+    QTest::qWait(1200);
+
+    emit session->titleChanged(QStringLiteral("fixo"));
+    QTest::qWait(1200);
+    const int before = terminalUpdatesFor(client, terminalId);
+    emit session->titleChanged(QStringLiteral("fixo"));
+    QTest::qWait(1500);
+    QCOMPARE(terminalUpdatesFor(client, terminalId), before);
 }
 
 QTEST_GUILESS_MAIN(TstServer)
