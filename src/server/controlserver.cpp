@@ -16,8 +16,10 @@
 #include <QLockFile>
 #include <QPoint>
 #include <QRect>
+#include <QRegularExpression>
 
 #include <algorithm>
+#include <optional>
 
 namespace belka::server {
 
@@ -212,6 +214,7 @@ QString forbiddenReason(const ServerState& state, const ClientScope& scope, cons
         QStringLiteral("terminal.close"),   QStringLiteral("terminal.restart"), QStringLiteral("server.shutdown"),
         QStringLiteral("space.configure"),  QStringLiteral("terminal.setPermissions"), QStringLiteral("terminal.setManager"),
         QStringLiteral("note.enqueue"),     QStringLiteral("note.reorder"),    QStringLiteral("note.dequeue"),
+        QStringLiteral("agent.forgetCommand"),
     };
     if (windowOnly.contains(method)) {
         return QStringLiteral("só a janela pode fazer isso");
@@ -415,7 +418,15 @@ Response dispatch(ServerState& state, const ClientScope& scope, const QString& m
                       terminalObject);
     }
     if (method == QLatin1String("agent.start")) {
-        return mapped(state.startAgent(text(params, QStringLiteral("terminalId"))), terminalObject);
+        std::optional<QStringList> agentCommand;
+        if (params.contains(QStringLiteral("command"))) {
+            agentCommand = text(params, QStringLiteral("command"))
+                               .split(QRegularExpression(QStringLiteral("[ \t]+")), Qt::SkipEmptyParts);
+        }
+        return mapped(state.startAgent(text(params, QStringLiteral("terminalId")), agentCommand), terminalObject);
+    }
+    if (method == QLatin1String("agent.forgetCommand")) {
+        return mapped(state.forgetAgentCommand(text(params, QStringLiteral("terminalId"))), terminalObject);
     }
     if (method == QLatin1String("agent.stop")) {
         return mapped(state.stopAgent(text(params, QStringLiteral("terminalId"))), emptyObject);

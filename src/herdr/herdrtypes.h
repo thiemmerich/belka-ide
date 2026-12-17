@@ -40,6 +40,7 @@ struct Agent {
     bool canWriteGeneral = false;
     bool mcpConnected = false;
     bool manager = false;
+    QString agentCommand;
 };
 
 struct Snapshot {

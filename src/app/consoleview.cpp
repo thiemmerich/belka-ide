@@ -1235,11 +1235,31 @@ struct ConsoleView::Private {
             QObject::connect(managerAction, &QAction::triggered, tree,
                              [this, id, manager] { setManager(id, !manager); });
         }
+        if (!space && agentBackend && agentBackend->supportsAgentManager()) {
+            const herdr::Agent* row = agent(id);
+            if (row && !row->agentCommand.isEmpty()) {
+                QAction* saved = menu->addAction(QStringLiteral("Comando do agente: %1").arg(row->agentCommand));
+                saved->setEnabled(false);
+                QAction* forget = menu->addAction(QStringLiteral("Esquecer comando do agente"));
+                QObject::connect(forget, &QAction::triggered, tree, [this, id] { forgetAgentCommand(id); });
+            }
+        }
         if (!space && plain()) {
             QAction* close = menu->addAction(QStringLiteral("Fechar terminal"));
             QObject::connect(close, &QAction::triggered, tree, [this, id] { closeTerminal(id); });
         }
         menu->popup(tree->viewport()->mapToGlobal(pos));
+    }
+
+    void forgetAgentCommand(const QString& pane)
+    {
+        if (!agentBackend)
+            return;
+        const QPointer<ConsoleView> owner(q);
+        agentBackend->forgetAgentCommand(pane, [owner](bool ok, const QString&, const QString& error) {
+            if (!ok && owner)
+                showNotice(owner, QStringLiteral("Comando do agente"), error, DialogTone::Warning);
+        });
     }
 
     void setManager(const QString& pane, bool manager)
