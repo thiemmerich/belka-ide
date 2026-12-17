@@ -20,5 +20,14 @@ jobs:
         run: scripts/install-deps.sh --yes
       - name: Build
         run: scripts/build.sh --debug
+      - name: Translations
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          scripts/update-translations.sh
+          git diff --exit-code translations/
+          if grep -q 'type="unfinished"' translations/*.ts; then
+            echo "Há mensagens unfinished nos .ts de translations/" >&2
+            exit 1
+          fi
       - name: Test
         run: ctest --test-dir build --output-on-failure

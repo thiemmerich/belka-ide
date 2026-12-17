@@ -57,7 +57,7 @@ void TstReviewUi::popoverSubmitsComment()
 
     QSignalSpy spy(&popover, &CommentPopover::submitted);
     popover.setText(QStringLiteral("ok"));
-    QPushButton* submit = findButton(&popover, QStringLiteral("Adicionar à revisão"));
+    QPushButton* submit = findButton(&popover, QStringLiteral("Add to review"));
     QVERIFY(submit);
     QVERIFY(submit->isEnabled());
     submit->click();
@@ -74,7 +74,7 @@ void TstReviewUi::popoverDisablesSubmitWhenEmpty()
     CommentPopover popover;
     popover.open(QStringLiteral("src/a.cpp"), 0, {}, QPoint(0, 0));
 
-    QPushButton* submit = findButton(&popover, QStringLiteral("Adicionar à revisão"));
+    QPushButton* submit = findButton(&popover, QStringLiteral("Add to review"));
     QVERIFY(submit);
     QVERIFY(!submit->isEnabled());
 
@@ -174,11 +174,11 @@ void TstReviewUi::dialogHeaderNamesWorktreeWhenAgentIsOutside()
     SendReviewDialog dialog(session, worktree, agents, worktree);
 
     QCOMPARE(dialog.selectedAgentPaneId(), QStringLiteral("wt"));
-    QVERIFY(!dialog.agentPromptText().startsWith(QStringLiteral("Revisão da worktree")));
+    QVERIFY(!dialog.agentPromptText().startsWith(QStringLiteral("Review of the worktree")));
 
     dialog.findChild<QComboBox*>()->setCurrentIndex(0);
     QCOMPARE(dialog.selectedAgentPaneId(), QStringLiteral("root"));
-    QVERIFY(dialog.agentPromptText().startsWith(QStringLiteral("Revisão da worktree %1:\n\n").arg(worktree)));
+    QVERIFY(dialog.agentPromptText().startsWith(QStringLiteral("Review of the worktree %1:\n\n").arg(worktree)));
     QVERIFY(dialog.agentPromptText().endsWith(session.agentPrompt(worktree)));
     QCOMPARE(dialog.previewText(), dialog.agentPromptText());
 }

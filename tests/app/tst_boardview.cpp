@@ -471,7 +471,7 @@ void tst_BoardView::opensGeneralBoardAndListsItsNotes()
     QCOMPARE(backend.listed.last(), QStringLiteral("general"));
     QVERIFY(view.findChild<NoteItem*>(QStringLiteral("note-g1")));
     QVERIFY(!view.findChild<NoteItem*>(QStringLiteral("note-w1-1")));
-    QCOMPARE(status.last().first().toString(), QStringLiteral("1 post-it"));
+    QCOMPARE(status.last().first().toString(), QStringLiteral("1 post-it(s)"));
 }
 
 void tst_BoardView::addNoteCreatesAndOpensPanel()
@@ -487,7 +487,7 @@ void tst_BoardView::addNoteCreatesAndOpensPanel()
     QCOMPARE(backend.createdIds.size(), 1);
     auto* title = view.findChild<QLineEdit*>(QStringLiteral("noteTitle"));
     QVERIFY(title);
-    QCOMPARE(title->text(), QStringLiteral("Novo post-it"));
+    QCOMPARE(title->text(), QStringLiteral("New post-it"));
     QVERIFY(title->isVisibleTo(&view));
     QVERIFY(view.findChild<NoteItem*>(QStringLiteral("note-n1")));
 }
@@ -527,13 +527,13 @@ void tst_BoardView::editedTextIsSavedAfterPause()
 
     title->setText(QStringLiteral("novo texto"));
     QVERIFY(status->isVisibleTo(&view));
-    QCOMPARE(status->text(), QStringLiteral("salvando\u2026"));
+    QCOMPARE(status->text(), QStringLiteral("saving\u2026"));
     QTest::qWait(1000);
     QCOMPARE(backend.updatedIds.size(), 0);
     QTest::qWait(900);
     QCOMPARE(backend.updatedIds.size(), 1);
     QCOMPARE(backend.notes.first().title, QStringLiteral("novo texto"));
-    QVERIFY(status->text().startsWith(QStringLiteral("Alterações salvas às ")));
+    QVERIFY(status->text().startsWith(QStringLiteral("Changes saved at ")));
     QVERIFY(!status->property("error").toBool());
 }
 
@@ -568,10 +568,10 @@ void tst_BoardView::doneListShowsDoneNotesAndReopens()
     view.setBackend(&backend);
     auto* listButton = view.findChild<QPushButton*>(QStringLiteral("doneListButton"));
     QVERIFY(listButton);
-    QCOMPARE(listButton->text(), QStringLiteral("Concluídos (0)"));
+    QCOMPARE(listButton->text(), QStringLiteral("Completed (0)"));
 
     emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->doneRequested(QStringLiteral("g1"));
-    QCOMPARE(listButton->text(), QStringLiteral("Concluídos (1)"));
+    QCOMPARE(listButton->text(), QStringLiteral("Completed (1)"));
 
     int rowsBefore = -1;
     QTimer::singleShot(200, [&] {
@@ -580,7 +580,7 @@ void tst_BoardView::doneListShowsDoneNotesAndReopens()
             return;
         QList<QPushButton*> reopens;
         for (QPushButton* button : dialog->findChildren<QPushButton*>()) {
-            if (button->text() == QStringLiteral("Reabrir"))
+            if (button->text() == QStringLiteral("Reopen"))
                 reopens.append(button);
         }
         rowsBefore = reopens.size();
@@ -592,7 +592,7 @@ void tst_BoardView::doneListShowsDoneNotesAndReopens()
 
     QCOMPARE(rowsBefore, 1);
     QCOMPARE(backend.reopenedIds, QStringList {QStringLiteral("g1")});
-    QCOMPARE(listButton->text(), QStringLiteral("Concluídos (0)"));
+    QCOMPARE(listButton->text(), QStringLiteral("Completed (0)"));
     QVERIFY(view.findChild<NoteItem*>(QStringLiteral("note-g1")));
     QVERIFY(view.findChild<NoteItem*>(QStringLiteral("note-g1"))->isVisibleTo(&view));
 }
@@ -622,7 +622,7 @@ void tst_BoardView::failedSaveRetriesOnNextCommit()
     emit title->editingFinished();
     QCOMPARE(backend.updatedIds, QStringList {QStringLiteral("g1")});
     QCOMPARE(backend.notes.first().title, QStringLiteral("texto novo"));
-    QVERIFY(status->text().startsWith(QStringLiteral("Alterações salvas às ")));
+    QVERIFY(status->text().startsWith(QStringLiteral("Changes saved at ")));
     QVERIFY(!status->property("error").toBool());
 }
 
@@ -637,11 +637,11 @@ void tst_BoardView::undoRefreshesDoneCount()
     auto* listButton = view.findChild<QPushButton*>(QStringLiteral("doneListButton"));
 
     emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->doneRequested(QStringLiteral("g1"));
-    QCOMPARE(listButton->text(), QStringLiteral("Concluídos (1)"));
+    QCOMPARE(listButton->text(), QStringLiteral("Completed (1)"));
 
     view.findChild<QPushButton*>(QStringLiteral("undoButton"))->click();
     QCOMPARE(backend.undoneIds, QStringList {QStringLiteral("g1")});
-    QCOMPARE(listButton->text(), QStringLiteral("Concluídos (0)"));
+    QCOMPARE(listButton->text(), QStringLiteral("Completed (0)"));
 }
 
 void tst_BoardView::switchingBoardSavesPendingEdit()
@@ -676,7 +676,7 @@ void tst_BoardView::longDoneListStaysScrollable()
     for (int i = 1; i <= 40; ++i)
         emit view.findChild<NoteItem*>(QStringLiteral("note-g%1").arg(i))->doneRequested(QStringLiteral("g%1").arg(i));
     auto* listButton = view.findChild<QPushButton*>(QStringLiteral("doneListButton"));
-    QCOMPARE(listButton->text(), QStringLiteral("Concluídos (40)"));
+    QCOMPARE(listButton->text(), QStringLiteral("Completed (40)"));
 
     int dialogHeight = -1;
     bool scrollable = false;
@@ -835,7 +835,7 @@ void tst_BoardView::panelConcluirButtonConcludesSelectedNote()
     emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->opened(QStringLiteral("g1"));
     auto* concluir = view.findChild<QPushButton*>(QStringLiteral("noteDoneButton"));
     QVERIFY(concluir);
-    QCOMPARE(concluir->text(), QStringLiteral("Concluir"));
+    QCOMPARE(concluir->text(), QStringLiteral("Complete"));
 
     concluir->click();
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
@@ -954,7 +954,7 @@ void tst_BoardView::agentDoneShowsToastAndAttention()
 
     view.setActive(true);
     QVERIFY(toast->isVisibleTo(&view));
-    QCOMPARE(toast->text(), QStringLiteral("worker1 concluiu: Tarefa"));
+    QCOMPARE(toast->text(), QStringLiteral("worker1 completed: Tarefa"));
     QVERIFY(!view.hasAttention());
     QCOMPARE(attention.last().first().toBool(), false);
 }
@@ -975,13 +975,13 @@ void tst_BoardView::agentDoneWhileHiddenWaitsForBoard()
                           QStringLiteral("w1:p1"));
 
     QCOMPARE(notice.count(), 1);
-    QCOMPARE(notice.first().first().toString(), QStringLiteral("worker1 concluiu: Tarefa"));
+    QCOMPARE(notice.first().first().toString(), QStringLiteral("worker1 completed: Tarefa"));
     auto* toast = view.findChild<QLabel*>(QStringLiteral("agentToast"));
     QVERIFY(!toast->isVisibleTo(&view));
 
     view.setActive(true);
     QVERIFY(toast->isVisibleTo(&view));
-    QCOMPARE(toast->text(), QStringLiteral("worker1 concluiu: Tarefa"));
+    QCOMPARE(toast->text(), QStringLiteral("worker1 completed: Tarefa"));
     QTRY_VERIFY_WITH_TIMEOUT(!toast->isVisibleTo(&view), 7000);
 }
 
@@ -1004,7 +1004,7 @@ void tst_BoardView::severalAgentDonesWhileHiddenCountExtras()
 
     view.setActive(true);
     auto* toast = view.findChild<QLabel*>(QStringLiteral("agentToast"));
-    QCOMPARE(toast->text(), QStringLiteral("worker1 concluiu: Terceira (+2)"));
+    QCOMPARE(toast->text(), QStringLiteral("worker1 completed: Terceira (+2)"));
 }
 
 void tst_BoardView::tagFilterHidesOtherNotes()
@@ -1037,22 +1037,22 @@ void tst_BoardView::authorChipCyclesFilter()
     auto* chip = view.findChild<QToolButton*>(QStringLiteral("authorFilter"));
     QVERIFY(chip);
 
-    QCOMPARE(chip->text(), QStringLiteral("autor: todos"));
+    QCOMPARE(chip->text(), QStringLiteral("author: everyone"));
     QVERIFY(!chip->isChecked());
 
     chip->click();
-    QCOMPARE(chip->text(), QStringLiteral("autor: agentes"));
+    QCOMPARE(chip->text(), QStringLiteral("author: agents"));
     QVERIFY(chip->isChecked());
     QVERIFY(view.findChild<NoteItem*>(QStringLiteral("note-g1"))->isHidden());
     QVERIFY(!view.findChild<NoteItem*>(QStringLiteral("note-g2"))->isHidden());
 
     chip->click();
-    QCOMPARE(chip->text(), QStringLiteral("autor: pessoa"));
+    QCOMPARE(chip->text(), QStringLiteral("author: person"));
     QVERIFY(!view.findChild<NoteItem*>(QStringLiteral("note-g1"))->isHidden());
     QVERIFY(view.findChild<NoteItem*>(QStringLiteral("note-g2"))->isHidden());
 
     chip->click();
-    QCOMPARE(chip->text(), QStringLiteral("autor: todos"));
+    QCOMPARE(chip->text(), QStringLiteral("author: everyone"));
     QVERIFY(!chip->isChecked());
     QVERIFY(!view.findChild<NoteItem*>(QStringLiteral("note-g1"))->isHidden());
     QVERIFY(!view.findChild<NoteItem*>(QStringLiteral("note-g2"))->isHidden());
@@ -1069,7 +1069,7 @@ void tst_BoardView::unsupportedBackendShowsMessage()
 
     auto* message = view.findChild<QLabel*>(QStringLiteral("boardUnsupported"));
     QVERIFY(message->isVisibleTo(&view));
-    QVERIFY(message->text().contains(QStringLiteral("servidor da Belka")));
+    QVERIFY(message->text().contains(QStringLiteral("Belka server")));
     QVERIFY(!view.findChild<QPushButton*>(QStringLiteral("addNote"))->isEnabled());
 }
 
@@ -1231,10 +1231,10 @@ void tst_BoardView::authorLineShowsRealAuthor()
     QVERIFY(author);
 
     emit view.findChild<NoteItem*>(QStringLiteral("note-mine"))->selected(QStringLiteral("mine"));
-    QCOMPARE(author->text(), QStringLiteral("autor: você"));
+    QCOMPARE(author->text(), QStringLiteral("author: you"));
 
     emit view.findChild<NoteItem*>(QStringLiteral("note-agent"))->selected(QStringLiteral("agent"));
-    QCOMPARE(author->text(), QStringLiteral("autor: worker1"));
+    QCOMPARE(author->text(), QStringLiteral("author: worker1"));
 }
 
 void tst_BoardView::organizeLaysOutOverlappedNotesByCreation()
@@ -1297,8 +1297,8 @@ void tst_BoardView::queueStripListsPriorizadosInOrder()
 
     const QList<QLabel*> counts = view.findChildren<QLabel*>(QStringLiteral("sectionCount"));
     QCOMPARE(counts.size(), 2);
-    QCOMPARE(counts.at(0)->text(), QStringLiteral("\u00b7 3 na ordem de implantação"));
-    QCOMPARE(counts.at(1)->text(), QStringLiteral("\u00b7 1 soltas"));
+    QCOMPARE(counts.at(0)->text(), QStringLiteral("\u00b7 3 in implementation order"));
+    QCOMPARE(counts.at(1)->text(), QStringLiteral("\u00b7 1 loose"));
 }
 
 void tst_BoardView::queuedCardsStayStraightAndAligned()
@@ -1341,7 +1341,7 @@ void tst_BoardView::emptyQueueStripShowsHint()
     QLabel* hint = view.findChild<QLabel*>(QStringLiteral("queueEmpty"));
     QVERIFY(hint);
     QVERIFY(hint->isVisibleTo(&view));
-    QCOMPARE(hint->text(), QStringLiteral("Arraste um post-it para cá para priorizar"));
+    QCOMPARE(hint->text(), QStringLiteral("Drag a post-it here to prioritize it"));
 }
 
 void tst_BoardView::dragIdeaOntoStripEnqueuesAtEnd()
@@ -1389,7 +1389,7 @@ void tst_BoardView::ideaHoverOverStripShowsSlotAtEnd()
     sendMouse(idea, QEvent::MouseMove, idea->mapFromGlobal(target), target, Qt::NoButton, Qt::LeftButton);
 
     QVERIFY(slot->isVisibleTo(&view));
-    QCOMPARE(slot->text(), QStringLiteral("entra aqui: 3"));
+    QCOMPARE(slot->text(), QStringLiteral("drop here: 3"));
 
     sendMouse(idea, QEvent::MouseButtonRelease, idea->mapFromGlobal(target), target, Qt::LeftButton, Qt::NoButton);
     QCOMPARE(backend.enqueued, QStringList{QStringLiteral("i1")});
@@ -1454,7 +1454,7 @@ void tst_BoardView::tirarDaFilaButtonDequeuesToFreeSpot()
     emit view.findChild<NoteItem*>(QStringLiteral("note-q1"))->selected(QStringLiteral("q1"));
     QLabel* label = view.findChild<QLabel*>(QStringLiteral("queueLabel"));
     QVERIFY(label->isVisibleTo(&view));
-    QCOMPARE(label->text(), QStringLiteral("Priorizado: 1"));
+    QCOMPARE(label->text(), QStringLiteral("Prioritized: 1"));
 
     view.findChild<QPushButton*>(QStringLiteral("dequeueNote"))->click();
     QCOMPARE(backend.dequeued.size(), 1);

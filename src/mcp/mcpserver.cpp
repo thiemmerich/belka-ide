@@ -17,7 +17,7 @@ namespace {
 
 const QString kDefaultProtocolVersion = QStringLiteral("2025-06-18");
 const QStringList kKnownProtocolVersions {QStringLiteral("2025-06-18"), QStringLiteral("2025-03-26")};
-const QString kNotInTerminal = QStringLiteral("O MCP da Belka só funciona dentro de um terminal da Belka.");
+const QString kNotInTerminal = QStringLiteral("The Belka MCP only works inside a Belka terminal.");
 const QStringList kColors {QStringLiteral("yellow"), QStringLiteral("blue"), QStringLiteral("green"),
                            QStringLiteral("pink"), QStringLiteral("gray")};
 constexpr int kDefaultReadLines = 30;
@@ -84,10 +84,10 @@ QString statusLabel(protocol::Status status)
 QString agentFailure(const QString& code, const QString& message)
 {
     if (code == QLatin1String("agent_blocked")) {
-        return QStringLiteral("O agente está num diálogo de permissão: quem responde é a pessoa.");
+        return QStringLiteral("The agent is in a permission dialog: the person answers it.");
     }
     if (code == QLatin1String("agent_busy")) {
-        return QStringLiteral("O agente está trabalhando: espere ele terminar.");
+        return QStringLiteral("The agent is working: wait for it to finish.");
     }
     return message;
 }
@@ -96,7 +96,7 @@ QJsonObject boardProp()
 {
     return {{QStringLiteral("type"), QStringLiteral("string")},
             {QStringLiteral("enum"), QJsonArray {QStringLiteral("space"), QStringLiteral("general")}},
-            {QStringLiteral("description"), QStringLiteral("Quadro: \"space\" (padrão, o quadro do próprio space) ou \"general\" (o quadro Geral, só se o terminal tiver permissão).")}};
+            {QStringLiteral("description"), QStringLiteral("Board: \"space\" (default, the space's own board) or \"general\" (the General board, only if the terminal has permission).")}};
 }
 
 QJsonObject colorProp()
@@ -107,7 +107,7 @@ QJsonObject colorProp()
     }
     return {{QStringLiteral("type"), QStringLiteral("string")},
             {QStringLiteral("enum"), values},
-            {QStringLiteral("description"), QStringLiteral("Cor do post-it.")}};
+            {QStringLiteral("description"), QStringLiteral("Note color.")}};
 }
 
 QJsonObject tool(const QString& name, const QString& description, QJsonObject properties, const QJsonArray& required)
@@ -123,7 +123,7 @@ QString requiredString(const QJsonObject& args, const QString& key, QString* err
 {
     const QString value = args.value(key).toString().trimmed();
     if (value.isEmpty()) {
-        *error = QStringLiteral("%1 é obrigatório").arg(key);
+        *error = QStringLiteral("%1 is required").arg(key);
     }
     return value;
 }
@@ -159,15 +159,15 @@ QString ageText(const QString& createdAt)
     }
     const qint64 minutes = created.secsTo(QDateTime::currentDateTimeUtc()) / 60;
     if (minutes < 1) {
-        return QStringLiteral("agora");
+        return QStringLiteral("now");
     }
     if (minutes < 60) {
-        return QStringLiteral("há %1 min").arg(minutes);
+        return QStringLiteral("%1 min ago").arg(minutes);
     }
     if (minutes < 60 * 24) {
-        return QStringLiteral("há %1 h").arg(minutes / 60);
+        return QStringLiteral("%1 h ago").arg(minutes / 60);
     }
-    return QStringLiteral("há %1 d").arg(minutes / (60 * 24));
+    return QStringLiteral("%1 d ago").arg(minutes / (60 * 24));
 }
 
 QJsonObject notePatch(const QJsonObject& args)
@@ -193,17 +193,17 @@ struct McpServer::Actors {
     QString name(const QString& id) const
     {
         const QString label = names.value(id, id);
-        return id == self ? label + QStringLiteral(" (você)") : label;
+        return id == self ? label + QStringLiteral(" (you)") : label;
     }
 
     QString author(const QString& id) const
     {
-        return id == QLatin1String("user") ? QStringLiteral("pessoa") : name(id);
+        return id == QLatin1String("user") ? QStringLiteral("user") : name(id);
     }
 
     QString assignee(const QString& id) const
     {
-        return id.isEmpty() ? QStringLiteral("ninguém") : name(id);
+        return id.isEmpty() ? QStringLiteral("nobody") : name(id);
     }
 };
 
@@ -217,7 +217,7 @@ std::optional<QJsonObject> McpServer::handleLine(const QByteArray& line)
 {
     const QJsonDocument document = QJsonDocument::fromJson(line);
     if (!document.isObject()) {
-        return rpcError(QJsonValue(), -32700, QStringLiteral("JSON inválido"));
+        return rpcError(QJsonValue(), -32700, QStringLiteral("invalid JSON"));
     }
     const QJsonObject message = document.object();
     const QString method = message.value(QStringLiteral("method")).toString();
@@ -240,7 +240,7 @@ std::optional<QJsonObject> McpServer::handleLine(const QByteArray& line)
     if (method == QLatin1String("tools/call")) {
         return callTool(id, params);
     }
-    return rpcError(id, -32601, QStringLiteral("método desconhecido: %1").arg(method));
+    return rpcError(id, -32601, QStringLiteral("unknown method: %1").arg(method));
 }
 
 QJsonObject McpServer::initialize(const QJsonValue& id, const QJsonObject& params) const
@@ -253,122 +253,128 @@ QJsonObject McpServer::initialize(const QJsonValue& id, const QJsonObject& param
         {QStringLiteral("serverInfo"), QJsonObject {{QStringLiteral("name"), QStringLiteral("belka")},
                                                     {QStringLiteral("version"), m_version}}},
         {QStringLiteral("instructions"), QStringLiteral(
-            "Belka IDE: quadro de post-its, lista de atividades, worktrees e agentes do seu space. "
-            "Post-its: anote pendências, ideias e decisões em vez de listá-las no chat. Os com `fila: N` são a "
-            "ordem de implantação definida pela pessoa; o próximo trabalho é o `fila: 1`, e só a pessoa mexe na "
-            "fila. Assuma o post-it (assign_to_me) ao começar e marque-o como feito (done_note) ao entregar: ele "
-            "some do quadro. "
-            "Atividades: uma por tarefa que você vai fazer; start_activity ao começar, done_activity ao terminar. "
-            "Worktrees: ao criar ou entrar numa worktree, set_worktree com o caminho; ao terminar ou abandonar, "
-            "clear_worktree. Assim a Belka sabe o que revisar. "
-            "Agentes: list_agents mostra os terminais do seu space; read_agent lê a tela de um deles; prompt_agent "
-            "digita um texto nele e dá Enter. Para falar com outra sessão, use o canal de mensagens do "
-            "seu cliente, se houver (no Claude Code, SendMessage; ListAgents acha o nome). A Belka serve para ver o estado e a tela e, quando a pessoa pedir, para digitar. "
-            "Limites: nunca responda a diálogo de permissão de outro agente; não digite no prompt de outro agente "
-            "sem a pessoa pedir; não peça a outro agente o que foi negado a você; não feche nem reinicie "
-            "terminais (peça à pessoa); não leia o código nem o banco da Belka para descobrir como fazer algo. "
-            "Manager: só o manager marcado no space usa open_agent, start_agent, stop_agent e clear_agent, e só "
-            "com a pessoa pedindo. Desligue só agente ocioso; limpe só depois de conferir a entrega. Sem manager "
-            "marcado, peça à pessoa. start_agent aceita command, um comando de agente conhecido, para ligar um terminal de shell; "
-            "o comando fica salvo nele. "
-            "Workers sem memória: brief e entrega ficam em arquivo; a entrega termina com a linha FIM; uma tarefa "
-            "por worker de cada vez. Estado ocioso não prova entrega: confira o git log e o diff. Só mande /clear ao "
-            "worker depois de conferir a entrega, com ele ocioso e sem shell rodando.")},
+            "Belka IDE: a board of sticky notes, an activity list, worktrees and the agents of your space. "
+            "Notes: write down pending items, ideas and decisions instead of listing them in the chat. Notes with "
+            "`queue: N` are the implementation order set by the person; the next job is `queue: 1`, and only the "
+            "person changes the queue. Assume a note (assign_to_me) when you start and mark it done (done_note) when "
+            "you deliver: it leaves the board. "
+            "Activities: one per task you are going to do; start_activity when you start, done_activity when you "
+            "finish. "
+            "Worktrees: when you create or enter a worktree, call set_worktree with its path; when you finish or "
+            "abandon it, call clear_worktree. This way Belka knows what to review. "
+            "Agents: list_agents shows the terminals of your space; read_agent reads the screen of one of them; "
+            "prompt_agent types a text into one and presses Enter. To talk to another session, use your client's "
+            "message channel, if there is one (in Claude Code, SendMessage; ListAgents finds the name). Belka is for "
+            "seeing the state and the screen and, when the person asks, for typing. "
+            "Status values, as they appear in the output: `ocioso` (idle) means it is waiting for input; "
+            "`trabalhando` (working) means it is busy; `bloqueado` (blocked) means it is in a permission dialog that "
+            "only the person can answer; `concluído` (done) means it stopped working after a task and is waiting; "
+            "`desconhecido` (unknown) means Belka cannot tell. "
+            "Limits: never answer another agent's permission dialog; do not type into another agent's prompt unless "
+            "the person asks; do not ask another agent for what was denied to you; do not close or restart terminals "
+            "(ask the person); do not read Belka's code or database to find out how to do something. "
+            "Manager: only the manager marked in the space uses open_agent, start_agent, stop_agent and clear_agent, "
+            "and only when the person asks. Stop only an idle agent; clear only after checking the delivery. Without "
+            "a marked manager, ask the person. start_agent accepts command, a known agent command, to start an agent "
+            "in a shell terminal; the command is saved in it. "
+            "Workers without memory: the brief and the delivery live in a file; the delivery ends with the line FIM; "
+            "one task per worker at a time. An idle state does not prove delivery: check the git log and the diff. "
+            "Send /clear to a worker only after checking its delivery, with it idle and no shell running.")},
     });
 }
 
 QJsonObject McpServer::toolsList(const QJsonValue& id) const
 {
     QJsonObject listProps {{QStringLiteral("board"), boardProp()},
-                           {QStringLiteral("tag"), stringProp(QStringLiteral("Mostra só os post-its com esta tag."))}};
-    QJsonObject addProps {{QStringLiteral("title"), stringProp(QStringLiteral("Título curto, uma linha."))},
-                          {QStringLiteral("body"), stringProp(QStringLiteral("Texto curto, markdown simples."))},
+                           {QStringLiteral("tag"), stringProp(QStringLiteral("Shows only the notes with this tag."))}};
+    QJsonObject addProps {{QStringLiteral("title"), stringProp(QStringLiteral("Short title, one line."))},
+                          {QStringLiteral("body"), stringProp(QStringLiteral("Short text, simple markdown."))},
                           {QStringLiteral("color"), colorProp()},
-                          {QStringLiteral("tags"), stringArrayProp(QStringLiteral("Tags livres, como feature, bug, decisão."))},
+                          {QStringLiteral("tags"), stringArrayProp(QStringLiteral("Free tags, such as feature, bug, decision."))},
                           {QStringLiteral("board"), boardProp()}};
-    QJsonObject updateProps {{QStringLiteral("id"), stringProp(QStringLiteral("Id do post-it, como n3."))},
-                             {QStringLiteral("title"), stringProp(QStringLiteral("Novo título."))},
-                             {QStringLiteral("body"), stringProp(QStringLiteral("Novo texto."))},
+    QJsonObject updateProps {{QStringLiteral("id"), stringProp(QStringLiteral("Note id, such as n3."))},
+                             {QStringLiteral("title"), stringProp(QStringLiteral("New title."))},
+                             {QStringLiteral("body"), stringProp(QStringLiteral("New text."))},
                              {QStringLiteral("color"), colorProp()},
-                             {QStringLiteral("tags"), stringArrayProp(QStringLiteral("Substitui as tags."))},
-                             {QStringLiteral("links"), stringArrayProp(QStringLiteral("Substitui os links: caminho de doc, worktree ou URL de PR."))},
+                             {QStringLiteral("tags"), stringArrayProp(QStringLiteral("Replaces the tags."))},
+                             {QStringLiteral("links"), stringArrayProp(QStringLiteral("Replaces the links: doc path, worktree or PR URL."))},
                              {QStringLiteral("board"), boardProp()}};
-    QJsonObject idProps {{QStringLiteral("id"), stringProp(QStringLiteral("Id do post-it, como n3."))},
+    QJsonObject idProps {{QStringLiteral("id"), stringProp(QStringLiteral("Note id, such as n3."))},
                          {QStringLiteral("board"), boardProp()}};
-    QJsonObject activityAddProps {{QStringLiteral("text"), stringProp(QStringLiteral("Texto curto da tarefa que você vai fazer."))},
-                                  {QStringLiteral("current"), boolProp(QStringLiteral("Marca a atividade como atual já ao criar."))}};
-    QJsonObject activityIdProps {{QStringLiteral("id"), stringProp(QStringLiteral("Id da atividade, como a3."))}};
-    QJsonObject worktreeSetProps {{QStringLiteral("path"), stringProp(QStringLiteral("Pasta da worktree. Caminho relativo é resolvido pela pasta atual do seu terminal."))},
-                                  {QStringLiteral("base"), stringProp(QStringLiteral("Branch base da revisão, como main. Vazio: a Belka descobre a base sozinha."))}};
-    QJsonObject worktreePathProps {{QStringLiteral("path"), stringProp(QStringLiteral("Pasta da worktree a tirar da revisão."))}};
-    QJsonObject agentNameProps {{QStringLiteral("name"), stringProp(QStringLiteral("Nome do terminal, como agent-belka-worker1, ou o id que list_agents mostra."))}};
-    QJsonObject startAgentProps {{QStringLiteral("name"), stringProp(QStringLiteral("Nome do terminal, como agent-belka-worker1, ou o id que list_agents mostra."))},
-                                 {QStringLiteral("command"), stringProp(QStringLiteral("Comando do agente para um terminal de shell, como `claude --model haiku`. Fica salvo no terminal; depois basta `start_agent` com o nome."))}};
-    QJsonObject readAgentProps {{QStringLiteral("name"), stringProp(QStringLiteral("Nome do terminal, como agent-belka-worker1, ou o id que list_agents mostra."))},
-                                {QStringLiteral("lines"), intProp(QStringLiteral("Quantas linhas da tela, de 1 a 200. Padrão: 30."))}};
-    QJsonObject promptAgentProps {{QStringLiteral("name"), stringProp(QStringLiteral("Nome do terminal, como agent-belka-worker1, ou o id que list_agents mostra."))},
-                                  {QStringLiteral("text"), stringProp(QStringLiteral("Texto a digitar; a Belka dá Enter."))}};
-    QJsonObject openAgentProps {{QStringLiteral("name"), stringProp(QStringLiteral("Nome do novo terminal, como agent-belka-worker2."))},
-                                {QStringLiteral("cwd"), stringProp(QStringLiteral("Pasta de trabalho. Vazio: a pasta do space."))},
-                                {QStringLiteral("command"), stringArrayProp(QStringLiteral("Comando e argumentos. Vazio: claude."))}};
+    QJsonObject activityAddProps {{QStringLiteral("text"), stringProp(QStringLiteral("Short text of the task you are going to do."))},
+                                  {QStringLiteral("current"), boolProp(QStringLiteral("Marks the activity as current already when creating it."))}};
+    QJsonObject activityIdProps {{QStringLiteral("id"), stringProp(QStringLiteral("Activity id, such as a3."))}};
+    QJsonObject worktreeSetProps {{QStringLiteral("path"), stringProp(QStringLiteral("Worktree folder. A relative path is resolved from your terminal's current folder."))},
+                                  {QStringLiteral("base"), stringProp(QStringLiteral("Review base branch, such as main. Empty: Belka finds the base by itself."))}};
+    QJsonObject worktreePathProps {{QStringLiteral("path"), stringProp(QStringLiteral("Worktree folder to remove from the review."))}};
+    QJsonObject agentNameProps {{QStringLiteral("name"), stringProp(QStringLiteral("Terminal name, such as agent-belka-worker1, or the id that list_agents shows."))}};
+    QJsonObject startAgentProps {{QStringLiteral("name"), stringProp(QStringLiteral("Terminal name, such as agent-belka-worker1, or the id that list_agents shows."))},
+                                 {QStringLiteral("command"), stringProp(QStringLiteral("Agent command for a shell terminal, such as `claude --model haiku`. It is saved in the terminal; afterwards `start_agent` with the name is enough."))}};
+    QJsonObject readAgentProps {{QStringLiteral("name"), stringProp(QStringLiteral("Terminal name, such as agent-belka-worker1, or the id that list_agents shows."))},
+                                {QStringLiteral("lines"), intProp(QStringLiteral("How many screen lines, from 1 to 200. Default: 30."))}};
+    QJsonObject promptAgentProps {{QStringLiteral("name"), stringProp(QStringLiteral("Terminal name, such as agent-belka-worker1, or the id that list_agents shows."))},
+                                  {QStringLiteral("text"), stringProp(QStringLiteral("Text to type; Belka presses Enter."))}};
+    QJsonObject openAgentProps {{QStringLiteral("name"), stringProp(QStringLiteral("Name of the new terminal, such as agent-belka-worker2."))},
+                                {QStringLiteral("cwd"), stringProp(QStringLiteral("Working folder. Empty: the space's folder."))},
+                                {QStringLiteral("command"), stringArrayProp(QStringLiteral("Command and arguments. Empty: claude."))}};
 
     QJsonArray tools;
     tools.append(tool(QStringLiteral("list_notes"),
-        QStringLiteral("Lista os post-its do quadro, um por linha: [id] título · fila: N · tags · responsável: nome · autor: nome. Os priorizados vêm primeiro, na ordem da fila: `fila: N` é a ordem de implantação definida pela pessoa, e o `fila: 1` é o próximo trabalho. Só a pessoa mexe na fila; não há ferramenta para isso. Quem é \"pessoa\" foi criado pela pessoa; \"(você)\" é o seu terminal. Use para ver o que já está anotado antes de criar um post-it repetido."),
+        QStringLiteral("Lists the board's notes, one per line: [id] title · queue: N · tags · assignee: name · author: name. Prioritized notes come first, in queue order: `queue: N` is the implementation order set by the person, and `queue: 1` is the next job. Only the person changes the queue; there is no tool for that. \"user\" is the person; \"(you)\" is your terminal. Use it to see what is already noted before creating a repeated note."),
         listProps, {}));
     tools.append(tool(QStringLiteral("add_note"),
-        QStringLiteral("Cria um post-it. Use para anotar uma pendência, ideia ou decisão que não cabe agora, em vez de listá-la no chat."),
+        QStringLiteral("Creates a note. Use it to write down a pending item, idea or decision that does not fit now, instead of listing it in the chat."),
         addProps, QJsonArray {QStringLiteral("title")}));
     tools.append(tool(QStringLiteral("update_note"),
-        QStringLiteral("Altera título, texto, cor, tags ou links de um post-it existente."),
+        QStringLiteral("Changes the title, body, color, tags or links of an existing note."),
         updateProps, QJsonArray {QStringLiteral("id")}));
     tools.append(tool(QStringLiteral("done_note"),
-        QStringLiteral("Marca o post-it como feito. Ele é removido do quadro; use ao entregar o que o post-it descrevia."),
+        QStringLiteral("Marks the note as done. It is removed from the board; use it when you deliver what the note described."),
         idProps, QJsonArray {QStringLiteral("id")}));
     tools.append(tool(QStringLiteral("assign_to_me"),
-        QStringLiteral("Assume o post-it como responsável. Use ao começar a trabalhar nele, para que a pessoa veja quem está nele."),
+        QStringLiteral("Assigns the note to you. Use it when you start working on it, so the person can see who is on it."),
         idProps, QJsonArray {QStringLiteral("id")}));
     tools.append(tool(QStringLiteral("list_activities"),
-        QStringLiteral("Lista as atividades da sua lista, uma por linha: [id] texto · atual · há N min. Use para ver o que já está na lista antes de criar outra atividade."),
+        QStringLiteral("Lists the activities in your list, one per line: [id] text · current · N min ago. Use it to see what is already in the list before creating another activity."),
         {}, {}));
     tools.append(tool(QStringLiteral("add_activity"),
-        QStringLiteral("Adiciona uma atividade à sua lista. Mantenha a lista em dia: uma atividade por tarefa que você vai fazer. Use current=true se já começou essa tarefa."),
+        QStringLiteral("Adds an activity to your list. Keep the list up to date: one activity per task you are going to do. Use current=true if you already started this task."),
         activityAddProps, QJsonArray {QStringLiteral("text")}));
     tools.append(tool(QStringLiteral("start_activity"),
-        QStringLiteral("Marca a atividade como atual e desmarca a anterior. Use ao começar a tarefa."),
+        QStringLiteral("Marks the activity as current and unmarks the previous one. Use it when you start the task."),
         activityIdProps, QJsonArray {QStringLiteral("id")}));
     tools.append(tool(QStringLiteral("done_activity"),
-        QStringLiteral("Conclui a atividade e a remove da lista. Use ao terminar a tarefa."),
+        QStringLiteral("Completes the activity and removes it from the list. Use it when you finish the task."),
         activityIdProps, QJsonArray {QStringLiteral("id")}));
     tools.append(tool(QStringLiteral("set_worktree"),
-        QStringLiteral("Informa à Belka a worktree em que você está trabalhando, para ela mostrar as alterações dela na revisão. Use ao criar ou entrar numa worktree para trabalhar. Pode haver mais de uma."),
+        QStringLiteral("Tells Belka the worktree you are working in, so it shows your changes in the review. Use it when you create or enter a worktree to work. There may be more than one."),
         worktreeSetProps, QJsonArray {QStringLiteral("path")}));
     tools.append(tool(QStringLiteral("clear_worktree"),
-        QStringLiteral("Tira uma worktree da revisão. Use ao terminar ou abandonar a worktree."),
+        QStringLiteral("Removes a worktree from the review. Use it when you finish or abandon the worktree."),
         worktreePathProps, QJsonArray {QStringLiteral("path")}));
     tools.append(tool(QStringLiteral("list_worktrees"),
-        QStringLiteral("Lista as worktrees informadas pelo seu terminal, uma por linha: caminho · base: <base ou automática>."),
+        QStringLiteral("Lists the worktrees set by your terminal, one per line: path · base: <base or automatic>."),
         {}, {}));
     tools.append(tool(QStringLiteral("list_agents"),
-        QStringLiteral("Lista os terminais do seu space, um por linha: [id] nome · estado · agente · vivo ou parado. Marca \"(você)\" no seu."),
+        QStringLiteral("Lists the terminals of your space, one per line: [id] name · state · agent · alive or stopped. Marks \"(you)\" on yours."),
         {}, {}));
     tools.append(tool(QStringLiteral("read_agent"),
-        QStringLiteral("Mostra as últimas linhas da tela de um terminal do seu space, sem cor."),
+        QStringLiteral("Shows the last lines of the screen of a terminal in your space, without color."),
         readAgentProps, QJsonArray {QStringLiteral("name")}));
     tools.append(tool(QStringLiteral("prompt_agent"),
-        QStringLiteral("Digita um texto no terminal de um agente do seu space e dá Enter. Recusado se o agente estiver num diálogo de permissão."),
+        QStringLiteral("Types a text into the terminal of an agent in your space and presses Enter. Refused if the agent is in a permission dialog."),
         promptAgentProps, QJsonArray {QStringLiteral("name"), QStringLiteral("text")}));
     tools.append(tool(QStringLiteral("open_agent"),
-        QStringLiteral("Abre um terminal novo com um agente no space. Só o manager do space pode usar."),
+        QStringLiteral("Opens a new terminal with an agent in the space. Only the space's manager can use it."),
         openAgentProps, QJsonArray {QStringLiteral("name")}));
     tools.append(tool(QStringLiteral("start_agent"),
-        QStringLiteral("Liga o agente de um terminal parado ou sem agente rodando. Só o manager do space pode usar."),
+        QStringLiteral("Starts the agent of a stopped terminal or one with no agent running. Only the space's manager can use it."),
         startAgentProps, QJsonArray {QStringLiteral("name")}));
     tools.append(tool(QStringLiteral("stop_agent"),
-        QStringLiteral("Encerra o agente ocioso de um terminal com /exit. Só o manager do space pode usar, e só quando a pessoa pedir."),
+        QStringLiteral("Ends the idle agent of a terminal with /exit. Only the space's manager can use it, and only when the person asks."),
         agentNameProps, QJsonArray {QStringLiteral("name")}));
     tools.append(tool(QStringLiteral("clear_agent"),
-        QStringLiteral("Manda /clear ao agente ocioso de um terminal, para ele começar a próxima tarefa sem contexto. Só o manager do space pode usar, depois de conferir a entrega."),
+        QStringLiteral("Sends /clear to the idle agent of a terminal, so it starts the next task without context. Only the space's manager can use it, after checking the delivery."),
         agentNameProps, QJsonArray {QStringLiteral("name")}));
     return response(id, {{QStringLiteral("tools"), tools}});
 }
@@ -433,7 +439,7 @@ void McpServer::dispatchTool(const QString& name, const QJsonObject& args, const
     } else if (name == QLatin1String("clear_agent")) {
         clearAgent(args, text, isError);
     } else {
-        fail(text, isError, QStringLiteral("ferramenta desconhecida: %1").arg(name));
+        fail(text, isError, QStringLiteral("unknown tool: %1").arg(name));
     }
 }
 
@@ -462,7 +468,7 @@ void McpServer::listNotes(const QString& board, const QJsonObject& args, const A
     for (const protocol::Note& note : notes) {
         lines.append(noteLine(note, actors));
     }
-    *text = lines.isEmpty() ? QStringLiteral("Nenhum post-it.") : lines.join(QLatin1Char('\n'));
+    *text = lines.isEmpty() ? QStringLiteral("No notes.") : lines.join(QLatin1Char('\n'));
 }
 
 void McpServer::addNote(const QString& board, const QJsonObject& args, const Actors& actors, QString* text, bool* isError) const
@@ -483,7 +489,7 @@ void McpServer::addNote(const QString& board, const QJsonObject& args, const Act
         return;
     }
     const std::optional<protocol::Note> note = protocol::noteFromJson(reply.result);
-    *text = note ? QStringLiteral("Post-it criado: %1").arg(noteLine(*note, actors)) : QStringLiteral("Post-it criado.");
+    *text = note ? QStringLiteral("Note created: %1").arg(noteLine(*note, actors)) : QStringLiteral("Note created.");
 }
 
 void McpServer::updateNote(const QJsonObject& args, const Actors& actors, QString* text, bool* isError) const
@@ -496,7 +502,7 @@ void McpServer::updateNote(const QJsonObject& args, const Actors& actors, QStrin
         return;
     }
     if (params.isEmpty()) {
-        fail(text, isError, QStringLiteral("Informe ao menos um campo para alterar."));
+        fail(text, isError, QStringLiteral("Give at least one field to change."));
         return;
     }
     params.insert(QStringLiteral("noteId"), noteId);
@@ -506,7 +512,7 @@ void McpServer::updateNote(const QJsonObject& args, const Actors& actors, QStrin
         return;
     }
     const std::optional<protocol::Note> note = protocol::noteFromJson(reply.result);
-    *text = note ? QStringLiteral("Post-it atualizado: %1").arg(noteLine(*note, actors)) : QStringLiteral("Post-it atualizado.");
+    *text = note ? QStringLiteral("Note updated: %1").arg(noteLine(*note, actors)) : QStringLiteral("Note updated.");
 }
 
 void McpServer::doneNote(const QJsonObject& args, QString* text, bool* isError) const
@@ -522,7 +528,7 @@ void McpServer::doneNote(const QJsonObject& args, QString* text, bool* isError) 
         fail(text, isError, reply.errorMessage);
         return;
     }
-    *text = QStringLiteral("Post-it %1 marcado como feito e removido do quadro.").arg(noteId);
+    *text = QStringLiteral("Note %1 marked as done and removed from the board.").arg(noteId);
 }
 
 void McpServer::assignToMe(const QJsonObject& args, const Actors& actors, QString* text, bool* isError) const
@@ -540,7 +546,7 @@ void McpServer::assignToMe(const QJsonObject& args, const Actors& actors, QStrin
         fail(text, isError, reply.errorMessage);
         return;
     }
-    *text = QStringLiteral("Post-it %1 é seu agora (%2).").arg(noteId, actors.names.value(actors.self, actors.self));
+    *text = QStringLiteral("Note %1 is yours now (%2).").arg(noteId, actors.names.value(actors.self, actors.self));
 }
 
 void McpServer::listActivities(QString* text, bool* isError) const
@@ -556,7 +562,7 @@ void McpServer::listActivities(QString* text, bool* isError) const
             lines.append(activityLine(*activity));
         }
     }
-    *text = lines.isEmpty() ? QStringLiteral("Nenhuma atividade.") : lines.join(QLatin1Char('\n'));
+    *text = lines.isEmpty() ? QStringLiteral("No activities.") : lines.join(QLatin1Char('\n'));
 }
 
 void McpServer::addActivity(const QJsonObject& args, QString* text, bool* isError) const
@@ -577,7 +583,7 @@ void McpServer::addActivity(const QJsonObject& args, QString* text, bool* isErro
         return;
     }
     const std::optional<protocol::Activity> activity = protocol::activityFromJson(reply.result);
-    *text = activity ? QStringLiteral("Atividade criada: %1").arg(activityLine(*activity)) : QStringLiteral("Atividade criada.");
+    *text = activity ? QStringLiteral("Activity created: %1").arg(activityLine(*activity)) : QStringLiteral("Activity created.");
 }
 
 void McpServer::startActivity(const QJsonObject& args, QString* text, bool* isError) const
@@ -594,8 +600,8 @@ void McpServer::startActivity(const QJsonObject& args, QString* text, bool* isEr
         return;
     }
     const std::optional<protocol::Activity> activity = protocol::activityFromJson(reply.result);
-    *text = activity ? QStringLiteral("Atividade em andamento: %1").arg(activityLine(*activity))
-                     : QStringLiteral("Atividade %1 em andamento.").arg(activityId);
+    *text = activity ? QStringLiteral("Activity in progress: %1").arg(activityLine(*activity))
+                     : QStringLiteral("Activity %1 in progress.").arg(activityId);
 }
 
 void McpServer::doneActivity(const QJsonObject& args, QString* text, bool* isError) const
@@ -611,7 +617,7 @@ void McpServer::doneActivity(const QJsonObject& args, QString* text, bool* isErr
         fail(text, isError, activityFailure(reply.errorCode, reply.errorMessage));
         return;
     }
-    *text = QStringLiteral("Atividade %1 concluída e removida da lista.").arg(activityId);
+    *text = QStringLiteral("Activity %1 done and removed from the list.").arg(activityId);
 }
 
 void McpServer::setWorktree(const QJsonObject& args, QString* text, bool* isError) const
@@ -631,8 +637,8 @@ void McpServer::setWorktree(const QJsonObject& args, QString* text, bool* isErro
         fail(text, isError, worktreeFailure(reply.errorCode, reply.errorMessage, absolute));
         return;
     }
-    *text = QStringLiteral("Worktree informada: %1 · base: %2")
-                .arg(absolute, base.isEmpty() ? QStringLiteral("automática") : base);
+    *text = QStringLiteral("Worktree set: %1 · base: %2")
+                .arg(absolute, base.isEmpty() ? QStringLiteral("automatic") : base);
 }
 
 void McpServer::clearWorktree(const QJsonObject& args, QString* text, bool* isError) const
@@ -650,7 +656,7 @@ void McpServer::clearWorktree(const QJsonObject& args, QString* text, bool* isEr
         fail(text, isError, worktreeFailure(reply.errorCode, reply.errorMessage, absolute));
         return;
     }
-    *text = QStringLiteral("Worktree tirada da revisão: %1.").arg(absolute);
+    *text = QStringLiteral("Worktree removed from review: %1.").arg(absolute);
 }
 
 void McpServer::listWorktrees(QString* text, bool* isError) const
@@ -667,7 +673,7 @@ void McpServer::listWorktrees(QString* text, bool* isError) const
             lines.append(worktreeLine(*worktree));
         }
     }
-    *text = lines.isEmpty() ? QStringLiteral("Nenhuma worktree informada.") : lines.join(QLatin1Char('\n'));
+    *text = lines.isEmpty() ? QStringLiteral("No worktree set.") : lines.join(QLatin1Char('\n'));
 }
 
 void McpServer::listAgents(QString* text, bool* isError) const
@@ -682,7 +688,7 @@ void McpServer::listAgents(QString* text, bool* isError) const
     for (const protocol::Terminal& terminal : terminals) {
         lines.append(agentLine(terminal));
     }
-    *text = lines.isEmpty() ? QStringLiteral("Nenhum terminal neste space.") : lines.join(QLatin1Char('\n'));
+    *text = lines.isEmpty() ? QStringLiteral("No terminals in this space.") : lines.join(QLatin1Char('\n'));
 }
 
 void McpServer::readAgent(const QJsonObject& args, QString* text, bool* isError) const
@@ -706,7 +712,7 @@ void McpServer::readAgent(const QJsonObject& args, QString* text, bool* isError)
         return;
     }
     const QString screen = reply.result.value(QStringLiteral("text")).toString();
-    *text = screen.trimmed().isEmpty() ? QStringLiteral("Tela vazia.") : screen;
+    *text = screen.trimmed().isEmpty() ? QStringLiteral("Empty screen.") : screen;
 }
 
 void McpServer::promptAgent(const QJsonObject& args, QString* text, bool* isError) const
@@ -728,7 +734,7 @@ void McpServer::promptAgent(const QJsonObject& args, QString* text, bool* isErro
         fail(text, isError, agentFailure(reply.errorCode, reply.errorMessage));
         return;
     }
-    *text = QStringLiteral("Texto enviado a %1.").arg(agent->name);
+    *text = QStringLiteral("Text sent to %1.").arg(agent->name);
 }
 
 void McpServer::openAgent(const QJsonObject& args, QString* text, bool* isError) const
@@ -747,7 +753,7 @@ void McpServer::openAgent(const QJsonObject& args, QString* text, bool* isError)
     }
     for (const protocol::Terminal& terminal : terminals) {
         if (terminal.name == name) {
-            fail(text, isError, QStringLiteral("Já existe um terminal com o nome %1 neste space.").arg(name));
+            fail(text, isError, QStringLiteral("A terminal named %1 already exists in this space.").arg(name));
             return;
         }
     }
@@ -764,7 +770,7 @@ void McpServer::openAgent(const QJsonObject& args, QString* text, bool* isError)
         fail(text, isError, agentFailure(reply.errorCode, reply.errorMessage));
         return;
     }
-    *text = QStringLiteral("Agente aberto: %1.").arg(name);
+    *text = QStringLiteral("Agent opened: %1.").arg(name);
 }
 
 void McpServer::startAgent(const QJsonObject& args, QString* text, bool* isError) const
@@ -772,17 +778,17 @@ void McpServer::startAgent(const QJsonObject& args, QString* text, bool* isError
     QJsonObject extra;
     if (args.contains(QStringLiteral("command")))
         extra.insert(QStringLiteral("command"), args.value(QStringLiteral("command")).toString().trimmed());
-    managerAction(QStringLiteral("agent.start"), args, QStringLiteral("Agente ligado: %1."), text, isError, extra);
+    managerAction(QStringLiteral("agent.start"), args, QStringLiteral("Agent started: %1."), text, isError, extra);
 }
 
 void McpServer::stopAgent(const QJsonObject& args, QString* text, bool* isError) const
 {
-    managerAction(QStringLiteral("agent.stop"), args, QStringLiteral("/exit enviado a %1."), text, isError);
+    managerAction(QStringLiteral("agent.stop"), args, QStringLiteral("/exit sent to %1."), text, isError);
 }
 
 void McpServer::clearAgent(const QJsonObject& args, QString* text, bool* isError) const
 {
-    managerAction(QStringLiteral("agent.clear"), args, QStringLiteral("/clear enviado a %1."), text, isError);
+    managerAction(QStringLiteral("agent.clear"), args, QStringLiteral("/clear sent to %1."), text, isError);
 }
 
 void McpServer::managerAction(const QString& method, const QJsonObject& args, const QString& done, QString* text,
@@ -806,13 +812,13 @@ void McpServer::managerAction(const QString& method, const QJsonObject& args, co
 
 QString McpServer::agentLine(const protocol::Terminal& terminal) const
 {
-    QString name = terminal.id == m_board->terminalId() ? terminal.name + QStringLiteral(" (você)") : terminal.name;
+    QString name = terminal.id == m_board->terminalId() ? terminal.name + QStringLiteral(" (you)") : terminal.name;
     if (terminal.manager) {
         name += QStringLiteral(" (manager)");
     }
     return QStringLiteral("[%1] %2 · %3 · %4 · %5")
         .arg(terminal.id, name, statusLabel(terminal.status), terminal.agent.isEmpty() ? QStringLiteral("—") : terminal.agent,
-             terminal.alive ? QStringLiteral("vivo") : QStringLiteral("parado"));
+             terminal.alive ? QStringLiteral("alive") : QStringLiteral("stopped"));
 }
 
 QList<protocol::Terminal> McpServer::spaceTerminals(QString* error) const
@@ -820,7 +826,7 @@ QList<protocol::Terminal> McpServer::spaceTerminals(QString* error) const
     QList<protocol::Terminal> terminals;
     const BoardClient::Reply reply = m_board->request(QStringLiteral("state.snapshot"), {});
     if (!reply.ok) {
-        *error = reply.errorMessage.isEmpty() ? QStringLiteral("servidor não respondeu") : reply.errorMessage;
+        *error = reply.errorMessage.isEmpty() ? QStringLiteral("server did not respond") : reply.errorMessage;
         return terminals;
     }
     if (const std::optional<protocol::Snapshot> snapshot = protocol::snapshotFromJson(reply.result)) {
@@ -836,7 +842,7 @@ QList<protocol::Terminal> McpServer::spaceTerminals(QString* error) const
 std::optional<protocol::Terminal> McpServer::findAgent(const QString& name, QString* error) const
 {
     if (name.isEmpty()) {
-        *error = QStringLiteral("name é obrigatório");
+        *error = QStringLiteral("name is required");
         return std::nullopt;
     }
     const QList<protocol::Terminal> terminals = spaceTerminals(error);
@@ -851,7 +857,7 @@ std::optional<protocol::Terminal> McpServer::findAgent(const QString& name, QStr
             continue;
         }
         if (found) {
-            *error = QStringLiteral("Há mais de um terminal com o nome %1 neste space; use o id que list_agents mostra.").arg(name);
+            *error = QStringLiteral("More than one terminal is named %1 in this space; use the id that list_agents shows.").arg(name);
             return std::nullopt;
         }
         found = terminal;
@@ -860,7 +866,7 @@ std::optional<protocol::Terminal> McpServer::findAgent(const QString& name, QStr
         return found;
     }
     if (error->isEmpty()) {
-        *error = QStringLiteral("Agente não encontrado neste space: %1").arg(name);
+        *error = QStringLiteral("Agent not found in this space: %1").arg(name);
     }
     return std::nullopt;
 }
@@ -869,7 +875,7 @@ QString McpServer::activityLine(const protocol::Activity& activity) const
 {
     QStringList parts {activity.text};
     if (activity.current) {
-        parts.append(QStringLiteral("atual"));
+        parts.append(QStringLiteral("current"));
     }
     const QString age = ageText(activity.createdAt);
     if (!age.isEmpty()) {
@@ -881,7 +887,7 @@ QString McpServer::activityLine(const protocol::Activity& activity) const
 QString McpServer::activityFailure(const QString& code, const QString& message)
 {
     if (code == QLatin1String("forbidden")) {
-        return QStringLiteral("Essa atividade não é da sua lista: você só altera as atividades do próprio terminal.");
+        return QStringLiteral("This activity is not in your list: you only change activities of your own terminal.");
     }
     return message;
 }
@@ -889,24 +895,24 @@ QString McpServer::activityFailure(const QString& code, const QString& message)
 QString McpServer::worktreeLine(const protocol::AgentWorktree& worktree) const
 {
     return QStringLiteral("%1 · base: %2")
-        .arg(worktree.path, worktree.base.isEmpty() ? QStringLiteral("automática") : worktree.base);
+        .arg(worktree.path, worktree.base.isEmpty() ? QStringLiteral("automatic") : worktree.base);
 }
 
 QString McpServer::worktreeFailure(const QString& code, const QString& message, const QString& path)
 {
     if (code == QLatin1String("bad_request")) {
-        return QStringLiteral("Essa pasta não é um repositório git: %1").arg(path);
+        return QStringLiteral("This folder is not a git repository: %1").arg(path);
     }
     return message;
 }
 
 QString McpServer::noteLine(const protocol::Note& note, const Actors& actors) const
 {
-    const QString tags = note.tags.isEmpty() ? QStringLiteral("sem tags") : note.tags.join(QStringLiteral(", "));
+    const QString tags = note.tags.isEmpty() ? QStringLiteral("no tags") : note.tags.join(QStringLiteral(", "));
     const QString title = note.queuePosition > 0
-        ? QStringLiteral("%1 · fila: %2").arg(note.title).arg(note.queuePosition)
+        ? QStringLiteral("%1 · queue: %2").arg(note.title).arg(note.queuePosition)
         : note.title;
-    return QStringLiteral("[%1] %2 · %3 · responsável: %4 · autor: %5")
+    return QStringLiteral("[%1] %2 · %3 · assignee: %4 · author: %5")
         .arg(note.id, title, tags, actors.assignee(note.assignee), actors.author(note.author));
 }
 
@@ -941,7 +947,7 @@ QString McpServer::boardFor(const QJsonObject& args, QString* error) const
     if (board == QLatin1String("space")) {
         return m_board->spaceId();
     }
-    *error = QStringLiteral("board deve ser \"space\" ou \"general\"");
+    *error = QStringLiteral("board must be \"space\" or \"general\"");
     return {};
 }
 

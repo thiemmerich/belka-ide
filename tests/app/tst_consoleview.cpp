@@ -347,7 +347,7 @@ void TestConsoleView::initialSelection()
     QCOMPARE(tabs->count(), 4);
     QCOMPARE(tabs->tabText(0), QStringLiteral("alpha"));
     QCOMPARE(tabs->tabText(1), QStringLiteral("beta"));
-    QCOMPARE(tabs->tabText(2), QStringLiteral("Shell local"));
+    QCOMPARE(tabs->tabText(2), QStringLiteral("Local shell"));
     QCOMPARE(tabs->tabText(3), QStringLiteral("+ Terminal"));
     QVERIFY(tabs->isTabEnabled(3));
 
@@ -373,11 +373,11 @@ void TestConsoleView::selectWorkspaceSwitchesTabsAndBanner()
     QCOMPARE(workspaceSpy.first().first().toString(), QStringLiteral("w2"));
     QCOMPARE(tabs->count(), 3);
     QCOMPARE(tabs->tabText(0), QStringLiteral("delta"));
-    QCOMPARE(tabs->tabText(1), QStringLiteral("Shell local"));
+    QCOMPARE(tabs->tabText(1), QStringLiteral("Local shell"));
     QCOMPARE(tabs->tabText(2), QStringLiteral("+ Terminal"));
     QCOMPARE(view.currentPaneId(), QStringLiteral("w2:p1"));
 
-    QLabel* banner = findLabel(&view, QStringLiteral("Agente aguardando"));
+    QLabel* banner = findLabel(&view, QStringLiteral("Agent waiting for permission"));
     QVERIFY(banner);
     QVERIFY(banner->isVisibleTo(&view));
 }
@@ -388,7 +388,7 @@ void TestConsoleView::shellBannerFollowsSelection()
     view.setAttachEnabled(false);
     view.setSnapshot(makeSnapshot());
 
-    QLabel* banner = findLabel(&view, QStringLiteral("Shell local:"));
+    QLabel* banner = findLabel(&view, QStringLiteral("Local shell:"));
     QVERIFY(banner);
     QVERIFY(!banner->isVisibleTo(&view));
 
@@ -456,7 +456,7 @@ void TestConsoleView::reviewBarAndButton()
     view.setChangeCounts({{QStringLiteral("w1:p2"), 3}});
     view.selectAgent(QStringLiteral("w1:p2"));
 
-    QLabel* label = findLabel(&view, QStringLiteral("3 arquivos alterados"));
+    QLabel* label = findLabel(&view, QStringLiteral("3 changed file(s)"));
     QVERIFY(label);
     QVERIFY(label->isVisibleTo(&view));
 
@@ -488,7 +488,7 @@ void TestConsoleView::activityButtonShowsCountAndEmitsPane()
     auto* activity = view.findChild<QPushButton*>(QStringLiteral("activityButton"));
     QVERIFY(activity);
     QVERIFY(activity->isVisibleTo(&view));
-    QCOMPARE(activity->text(), QStringLiteral("Ver atividades (2)"));
+    QCOMPARE(activity->text(), QStringLiteral("View activities (2)"));
     QVERIFY(view.findChild<QPushButton*>(QStringLiteral("reviewButton"))->isVisibleTo(&view));
 
     QSignalSpy activitySpy(&view, &ConsoleView::activitiesRequested);
@@ -497,7 +497,7 @@ void TestConsoleView::activityButtonShowsCountAndEmitsPane()
     QCOMPARE(activitySpy.first().first().toString(), QStringLiteral("w1:p2"));
 
     view.setActivityCounts({{QStringLiteral("w1:p2"), 0}});
-    QCOMPARE(activity->text(), QStringLiteral("Ver atividades"));
+    QCOMPARE(activity->text(), QStringLiteral("View activities"));
     QVERIFY(activity->isVisibleTo(&view));
     QVERIFY(view.findChild<QPushButton*>(QStringLiteral("reviewButton"))->isVisibleTo(&view));
 }
@@ -546,10 +546,10 @@ void TestConsoleView::activityLineWithoutChanges()
     QVERIFY(!view.findChild<QLabel*>(QStringLiteral("reviewLabel"))->isVisibleTo(&view));
     auto* activity = view.findChild<QPushButton*>(QStringLiteral("activityButton"));
     QVERIFY(activity->isVisibleTo(&view));
-    QCOMPARE(activity->text(), QStringLiteral("Ver atividades (1)"));
+    QCOMPARE(activity->text(), QStringLiteral("View activities (1)"));
 
     view.setActivityCounts({{QStringLiteral("w1:p2"), 4}});
-    QCOMPARE(activity->text(), QStringLiteral("Ver atividades (4)"));
+    QCOMPARE(activity->text(), QStringLiteral("View activities (4)"));
 
     view.setActivityCounts({});
     QVERIFY(!bar->isVisibleTo(&view));
@@ -584,7 +584,7 @@ void TestConsoleView::blockedBannerFollowsStatus()
     view.setSnapshot(makeSnapshot());
     view.selectAgent(QStringLiteral("w1:p2"));
 
-    QLabel* banner = findLabel(&view, QStringLiteral("Agente aguardando"));
+    QLabel* banner = findLabel(&view, QStringLiteral("Agent waiting for permission"));
     QVERIFY(banner);
     QVERIFY(!banner->isVisibleTo(&view));
 
@@ -741,7 +741,7 @@ void TestConsoleView::spacesWithoutAgentsAreTopLevel()
     QCOMPARE(idle->data(0, kIdRole).toString(), QStringLiteral("w3"));
     QCOMPARE(idle->text(0), QStringLiteral("idle-space"));
     QCOMPARE(idle->childCount(), 1);
-    QCOMPARE(idle->child(0)->text(0), QStringLiteral("Criar agente"));
+    QCOMPARE(idle->child(0)->text(0), QStringLiteral("Create agent"));
     QCOMPARE(idle->data(0, kStatusRole).toInt(), -1);
 
     QTest::mouseClick(tree->viewport(), Qt::LeftButton, {}, tree->visualItemRect(idle).center());
@@ -809,7 +809,7 @@ void TestConsoleView::emptySpaceOffersCreateAgentRow()
     QVERIFY(!idle->isExpanded());
     QCOMPARE(idle->childCount(), 1);
     QTreeWidgetItem* create = idle->child(0);
-    QCOMPARE(create->text(0), QStringLiteral("Criar agente"));
+    QCOMPARE(create->text(0), QStringLiteral("Create agent"));
 
     tree->expandItem(idle);
     view.setSnapshot(makeSnapshotWithIdleSpace());
@@ -877,7 +877,7 @@ void TestConsoleView::sharedCwdChangesShowOnSpace()
 
     QTreeWidget* tree = consoleTree(view);
     QCOMPARE(itemWithId(tree, QStringLiteral("w1"))->data(0, kChangesRole).toString(),
-             QStringLiteral("3 alterações"));
+             QStringLiteral("3 change(s)"));
     QCOMPARE(itemWithId(tree, QStringLiteral("w1:p1"))->data(0, kChangesRole).toString(), QString());
     QCOMPARE(itemWithId(tree, QStringLiteral("w1:p2"))->data(0, kChangesRole).toString(), QString());
 }
@@ -894,9 +894,9 @@ void TestConsoleView::differentCwdChangesShowOnAgent()
     QTreeWidget* tree = consoleTree(view);
     QCOMPARE(itemWithId(tree, QStringLiteral("w1"))->data(0, kChangesRole).toString(), QString());
     QCOMPARE(itemWithId(tree, QStringLiteral("w1:p1"))->data(0, kChangesRole).toString(),
-             QStringLiteral("3 alterações"));
+             QStringLiteral("3 change(s)"));
     QCOMPARE(itemWithId(tree, QStringLiteral("w1:p2"))->data(0, kChangesRole).toString(),
-             QStringLiteral("1 alteração"));
+             QStringLiteral("1 change(s)"));
 }
 
 void TestConsoleView::agentRightTextFollowsStatus()
@@ -907,10 +907,10 @@ void TestConsoleView::agentRightTextFollowsStatus()
 
     QTreeWidget* tree = consoleTree(view);
     QCOMPARE(itemWithId(tree, QStringLiteral("w1:p1"))->data(0, kRestRole).toString(),
-             QStringLiteral("trabalhando"));
+             QStringLiteral("working"));
     QCOMPARE(itemWithId(tree, QStringLiteral("w1:p2"))->data(0, kRestRole).toString(), QString());
     QCOMPARE(itemWithId(tree, QStringLiteral("w2:p1"))->data(0, kRestRole).toString(),
-             QStringLiteral("bloqueado"));
+             QStringLiteral("blocked"));
 
     view.setAgentStatus(QStringLiteral("w1:p1"), herdr::AgentStatus::Idle);
     QCOMPARE(itemWithId(tree, QStringLiteral("w1:p1"))->data(0, kRestRole).toString(), QString());
@@ -1052,7 +1052,7 @@ void TestConsoleView::f2AndMenuRequestRename()
     emit tree->customContextMenuRequested(tree->visualItemRect(alpha).center());
     auto* menu = tree->findChild<QMenu*>();
     QVERIFY(menu);
-    QCOMPARE(menu->actions().first()->text(), QStringLiteral("Renomear agente"));
+    QCOMPARE(menu->actions().first()->text(), QStringLiteral("Rename agent"));
     menu->actions().first()->trigger();
     QCOMPARE(agentSpy.count(), 2);
     QCOMPARE(agentSpy.last().first().toString(), QStringLiteral("w1:p1"));
@@ -1302,7 +1302,7 @@ void TestConsoleView::headerHasNoCollapseButton()
     QVERIFY(view.isSidebarCollapsed());
     bool hasExpand = false;
     for (QToolButton* button : view.findChildren<QToolButton*>()) {
-        if (button->toolTip() == QStringLiteral("Mostrar lista (Ctrl+Shift+B)"))
+        if (button->toolTip() == QStringLiteral("Show list (Ctrl+Shift+B)"))
             hasExpand = true;
     }
     QVERIFY(hasExpand);
@@ -1332,7 +1332,7 @@ void TestConsoleView::spaceBarHasNewSpaceOnly()
     auto* button = view.findChild<QToolButton*>(QStringLiteral("newSpaceButton"));
     QVERIFY(button);
     QCOMPARE(button->text(), QStringLiteral("+"));
-    QCOMPARE(button->toolTip(), QStringLiteral("Novo space"));
+    QCOMPARE(button->toolTip(), QStringLiteral("New space"));
 }
 
 void TestConsoleView::newSpaceButtonRequestsSpace()
@@ -1354,7 +1354,7 @@ void TestConsoleView::noSpacesShowsCreateButton()
     view.setAttachEnabled(false);
     view.setSnapshot(herdr::Snapshot{});
 
-    QVERIFY(findLabel(&view, QStringLiteral("Nenhum space ainda")));
+    QVERIFY(findLabel(&view, QStringLiteral("No space yet")));
     auto* button = view.findChild<QPushButton*>(QStringLiteral("createSpaceButton"));
     QVERIFY(button);
     QSignalSpy spy(&view, &ConsoleView::newSpaceRequested);
@@ -1509,8 +1509,8 @@ void TestConsoleView::plainBackendHidesShellTab()
     QVERIFY(tabs);
     QCOMPARE(tabs->count(), 3);
     for (int i = 0; i < tabs->count(); ++i)
-        QVERIFY(tabs->tabText(i) != QStringLiteral("Shell local"));
-    QCOMPARE(tabs->tabText(1), QStringLiteral("old · parado"));
+        QVERIFY(tabs->tabText(i) != QStringLiteral("Local shell"));
+    QCOMPARE(tabs->tabText(1), QStringLiteral("old · stopped"));
     auto* banner = view.findChild<QWidget*>(QStringLiteral("shellBanner"));
     QVERIFY(banner);
     QVERIFY(!banner->isVisibleTo(&view));
@@ -1533,7 +1533,7 @@ void TestConsoleView::plainTerminalsAppearInTree()
     QTreeWidgetItem* parked = itemWithId(tree, QStringLiteral("w1:p2"));
     QVERIFY(parked);
     QVERIFY(parked->data(0, kDeadRole).toBool());
-    QCOMPARE(parked->data(0, kRestRole).toString(), QStringLiteral("parado"));
+    QCOMPARE(parked->data(0, kRestRole).toString(), QStringLiteral("stopped"));
 }
 
 void TestConsoleView::emptySpaceOffersNewTerminal()
@@ -1549,7 +1549,7 @@ void TestConsoleView::emptySpaceOffersNewTerminal()
     auto* button = view.findChild<QPushButton*>(QStringLiteral("newTerminalButton"));
     QVERIFY(button);
     QVERIFY(button->isVisibleTo(&view));
-    QVERIFY(findLabel(&view, QStringLiteral("Nenhum terminal neste space")));
+    QVERIFY(findLabel(&view, QStringLiteral("No terminal in this space")));
     QSignalSpy spy(&view, &ConsoleView::newAgentRequested);
     button->click();
     QCOMPARE(spy.count(), 1);
@@ -1569,7 +1569,7 @@ void TestConsoleView::deadTerminalOffersReopenAndResume()
     auto* resume = view.findChild<QPushButton*>(QStringLiteral("deadResume"));
     QVERIFY(reopen);
     QVERIFY(resume);
-    QVERIFY(findLabel(&view, QStringLiteral("Este terminal parou.")));
+    QVERIFY(findLabel(&view, QStringLiteral("This terminal stopped.")));
     QVERIFY(reopen->isVisibleTo(&view));
     QVERIFY(resume->isVisibleTo(&view));
 
@@ -1613,7 +1613,7 @@ void TestConsoleView::closeTerminalMenuOnlyWithPlainBackend()
         QVERIFY(menu);
         bool found = false;
         for (QAction* action : menu->actions())
-            found = found || action->text() == QStringLiteral("Fechar terminal");
+            found = found || action->text() == QStringLiteral("Close terminal");
         QVERIFY(found);
     }
     {
@@ -1626,7 +1626,7 @@ void TestConsoleView::closeTerminalMenuOnlyWithPlainBackend()
         auto* menu = tree->findChild<QMenu*>();
         QVERIFY(menu);
         for (QAction* action : menu->actions())
-            QVERIFY(action->text() != QStringLiteral("Fechar terminal"));
+            QVERIFY(action->text() != QStringLiteral("Close terminal"));
     }
 }
 
@@ -1692,7 +1692,7 @@ void TestConsoleView::closeSpaceMenuRequestsClose()
     QSignalSpy spy(&view, &ConsoleView::closeSpaceRequested);
 
     emit tree->customContextMenuRequested(tree->visualItemRect(itemWithId(tree, QStringLiteral("w2"))).center());
-    QAction* close = findAction(tree, QStringLiteral("Fechar space…"));
+    QAction* close = findAction(tree, QStringLiteral("Close space…"));
     QVERIFY(close);
     close->trigger();
 
@@ -1719,7 +1719,7 @@ void TestConsoleView::closeSpaceNeedsBackendSupport()
     emit tree->customContextMenuRequested(row.center());
 
     QCOMPARE(spy.count(), 0);
-    QVERIFY(!findAction(tree, QStringLiteral("Fechar space…")));
+    QVERIFY(!findAction(tree, QStringLiteral("Close space…")));
 }
 
 void TestConsoleView::generalPermissionMenuTogglesBackend()
@@ -1734,7 +1734,7 @@ void TestConsoleView::generalPermissionMenuTogglesBackend()
     QTreeWidget* tree = consoleTree(view);
 
     emit tree->customContextMenuRequested(tree->visualItemRect(itemWithId(tree, QStringLiteral("w1:p1"))).center());
-    QAction* permission = findAction(tree, QStringLiteral("Pode escrever no quadro Geral"));
+    QAction* permission = findAction(tree, QStringLiteral("Can write to the General board"));
     QVERIFY(permission);
     QVERIFY(permission->isCheckable());
     QVERIFY(permission->isChecked());
@@ -1756,7 +1756,7 @@ void TestConsoleView::generalPermissionNeedsBackendSupport()
     QTreeWidget* tree = consoleTree(view);
 
     emit tree->customContextMenuRequested(tree->visualItemRect(itemWithId(tree, QStringLiteral("w1:p1"))).center());
-    QVERIFY(!findAction(tree, QStringLiteral("Pode escrever no quadro Geral")));
+    QVERIFY(!findAction(tree, QStringLiteral("Can write to the General board")));
     QVERIFY(backend.permissions.isEmpty());
 }
 
@@ -1770,7 +1770,7 @@ void TestConsoleView::managerMenuTogglesBackend()
     QTreeWidget* tree = consoleTree(view);
 
     emit tree->customContextMenuRequested(tree->visualItemRect(itemWithId(tree, QStringLiteral("w1:p1"))).center());
-    QAction* mark = findAction(tree, QStringLiteral("Marcar como manager do space"));
+    QAction* mark = findAction(tree, QStringLiteral("Mark as space manager"));
     QVERIFY(mark);
     mark->trigger();
     QCOMPARE(backend.managers.size(), 1);
@@ -1787,7 +1787,7 @@ void TestConsoleView::managerMenuTogglesBackend()
     QTreeWidget* managedTree = consoleTree(managedView);
     emit managedTree->customContextMenuRequested(
         managedTree->visualItemRect(itemWithId(managedTree, QStringLiteral("w1:p1"))).center());
-    QAction* unmark = findAction(managedTree, QStringLiteral("Desmarcar manager"));
+    QAction* unmark = findAction(managedTree, QStringLiteral("Unmark manager"));
     QVERIFY(unmark);
     unmark->trigger();
     QCOMPARE(managedBackend.managers.size(), 1);
@@ -1805,7 +1805,7 @@ void TestConsoleView::managerMenuNeedsBackendSupport()
     QTreeWidget* tree = consoleTree(view);
 
     emit tree->customContextMenuRequested(tree->visualItemRect(itemWithId(tree, QStringLiteral("w1:p1"))).center());
-    QVERIFY(!findAction(tree, QStringLiteral("Marcar como manager do space")));
+    QVERIFY(!findAction(tree, QStringLiteral("Mark as space manager")));
     QVERIFY(backend.managers.isEmpty());
 }
 

@@ -185,7 +185,7 @@ void TstMcpSetup::hooksSnippetNamesTheServer()
 void TstMcpSetup::missingMcpBinaryIsWarned()
 {
     SettingsView dialog(nullptr);
-    QLabel* warning = labelWithText(&dialog, QStringLiteral("belka-mcp ainda não instalado"));
+    QLabel* warning = labelWithText(&dialog, QStringLiteral("belka-mcp is not installed yet"));
     QVERIFY(warning);
     QVERIFY(!warning->isHidden());
     QVERIFY(labelWithText(&dialog, QStringLiteral("MCP: %1").arg(belkaMcpPath())));
@@ -196,6 +196,7 @@ void TstMcpSetup::agentSetupPromptNamesPathAndClaudeHooks()
     const mcp::Launcher plain{belkaMcpPath(), {}};
     const QString claude = mcp::agentSetupPromptText(plain, QStringLiteral("claude"));
     QVERIFY(claude.contains(belkaMcpPath()));
+    QVERIFY(claude.startsWith(QStringLiteral("Set up the Belka IDE MCP server")));
     const QString server = mcp::serverExecutable();
     QVERIFY(server.endsWith(QStringLiteral("belka-server")));
     QVERIFY(claude.contains(server + QStringLiteral(" report --status blocked")));

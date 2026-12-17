@@ -3,6 +3,7 @@
 #include "herdr/herdrtypes.h"
 #include "protocol/protocol.h"
 
+#include <QCoreApplication>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -37,7 +38,7 @@ public:
     virtual void configureSpace(const QString& workspaceId, const QStringList& worktreePatterns, Done done)
     {
         Q_UNUSED(worktreePatterns);
-        done(false, workspaceId, QStringLiteral("não suportado neste servidor"));
+        done(false, workspaceId, QCoreApplication::translate("AgentBackend", "not supported on this server"));
     }
     virtual void createTerminal(const QString& workspaceId, const QString& name, const QString& cwd,
                                 const QString& agentKind, Done done) = 0;
@@ -49,20 +50,20 @@ public:
     {
         Q_UNUSED(paneId);
         Q_UNUSED(resume);
-        done(false, {}, QStringLiteral("não suportado por este backend"));
+        done(false, {}, QCoreApplication::translate("AgentBackend", "not supported by this backend"));
     }
     virtual void closeTerminal(const QString& paneId, Done done)
     {
         Q_UNUSED(paneId);
-        done(false, {}, QStringLiteral("não suportado por este backend"));
+        done(false, {}, QCoreApplication::translate("AgentBackend", "not supported by this backend"));
     }
     virtual bool supportsSpaceClose() const { return false; }
     virtual void closeSpace(const QString& workspaceId, Done done)
     {
         Q_UNUSED(workspaceId);
-        done(false, {}, QStringLiteral("não suportado por este backend"));
+        done(false, {}, QCoreApplication::translate("AgentBackend", "not supported by this backend"));
     }
-    virtual void shutdownServer(Done done) { done(false, {}, QStringLiteral("não suportado por este backend")); }
+    virtual void shutdownServer(Done done) { done(false, {}, QCoreApplication::translate("AgentBackend", "not supported by this backend")); }
 
     virtual void setTerminalPermissions(const QString& paneId, bool canWriteGeneral, Done done)
     {
@@ -131,7 +132,7 @@ public:
     virtual void deleteActivity(const QString& activityId, Done done) { Q_UNUSED(activityId); done(false, {}, unsupported()); }
 
 protected:
-    static QString unsupported() { return QStringLiteral("não suportado por este backend"); }
+    static QString unsupported() { return QCoreApplication::translate("AgentBackend", "not supported by this backend"); }
 
 signals:
     void noteChanged(const belka::protocol::Note& note);

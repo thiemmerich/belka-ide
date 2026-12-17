@@ -89,7 +89,7 @@ void TstReviewSession::buildsAgentPrompt()
                 QStringLiteral("Falta teste."));
 
     const QString expected = QStringLiteral(
-        "Revisão do código. Ajuste os pontos abaixo e me avise quando terminar.\n"
+        "Code review. Fix the points below and tell me when you are done.\n"
         "\n"
         "1. src/a.cpp:1\n"
         "   > return 0;\n"

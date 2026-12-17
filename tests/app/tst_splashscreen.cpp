@@ -66,12 +66,12 @@ void TestSplashScreen::stepsInOrder()
 
     splash.bind(&backend);
     QCOMPARE(splash.progress(), 30);
-    QCOMPARE(splash.status(), QStringLiteral("Iniciando servidor…"));
+    QCOMPARE(splash.status(), QStringLiteral("Starting server…"));
     QCOMPARE(finished.count(), 0);
 
     backend.setConnected(true);
     QCOMPARE(splash.progress(), 70);
-    QCOMPARE(splash.status(), QStringLiteral("Carregando spaces…"));
+    QCOMPARE(splash.status(), QStringLiteral("Loading spaces…"));
     QCOMPARE(finished.count(), 0);
 
     backend.emitSnapshot();

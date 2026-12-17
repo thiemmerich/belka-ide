@@ -55,9 +55,9 @@ QDateTime& startedAtUtc()
     return startedAt;
 }
 
-Response fail(const QString& code, const QString& message)
+Response fail(const QString& code, const QString& key, const QString& message)
 {
-    return Response::failure(code, message);
+    return Response::failure(code, key, message);
 }
 
 Response ok(const QJsonObject& result)
@@ -69,7 +69,7 @@ template <typename T, typename Convert>
 Response mapped(const Result<T>& result, Convert convert)
 {
     if (!result.ok()) {
-        return fail(result.code, result.message);
+        return fail(result.code, result.key, result.message);
     }
     return ok(convert(result.value));
 }
@@ -96,7 +96,9 @@ QJsonObject envelope(const QJsonValue& id, const Response& response)
     }
     return {{QStringLiteral("id"), id},
             {QStringLiteral("error"),
-             QJsonObject {{QStringLiteral("code"), response.code}, {QStringLiteral("message"), response.message}}}};
+             QJsonObject {{QStringLiteral("code"), response.code},
+                          {QStringLiteral("key"), response.key},
+                          {QStringLiteral("message"), response.message}}}};
 }
 
 QString text(const QJsonObject& params, const QString& key)
@@ -136,67 +138,67 @@ bool boardAllowed(const ServerState& state, const ClientScope& scope, const QStr
     return terminal.ok() && terminal.value.canWriteGeneral;
 }
 
-QString noteDenial(const ServerState& state, const ClientScope& scope, const QString& method,
+Problem noteDenial(const ServerState& state, const ClientScope& scope, const QString& method,
                    const QJsonObject& params)
 {
-    const QString denied = QStringLiteral("fora do quadro deste terminal");
+    const Problem denied = Problem {QStringLiteral("outside_board"), QStringLiteral("outside this terminal's board")};
     if (method == QLatin1String("note.list") || method == QLatin1String("note.listDone")
         || method == QLatin1String("note.create")) {
-        return boardAllowed(state, scope, text(params, QStringLiteral("boardId"))) ? QString() : denied;
+        return boardAllowed(state, scope, text(params, QStringLiteral("boardId"))) ? Problem() : denied;
     }
     const QString board = method == QLatin1String("note.undo")
                               ? state.undoBoard(text(params, QStringLiteral("undoToken")))
                               : state.noteBoard(text(params, QStringLiteral("noteId")));
-    return board.isEmpty() || boardAllowed(state, scope, board) ? QString() : denied;
+    return board.isEmpty() || boardAllowed(state, scope, board) ? Problem() : denied;
 }
 
-QString activityDenial(const ServerState& state, const ClientScope& scope, const QString& method,
+Problem activityDenial(const ServerState& state, const ClientScope& scope, const QString& method,
                        const QJsonObject& params)
 {
-    const QString denied = QStringLiteral("fora das atividades deste terminal");
+    const Problem denied = Problem {QStringLiteral("outside_activities"), QStringLiteral("outside this terminal's activities")};
     if (method == QLatin1String("activity.list")) {
-        return text(params, QStringLiteral("spaceId")) == scope.spaceId ? QString()
-                                                                         : QStringLiteral("fora do space deste terminal");
+        return text(params, QStringLiteral("spaceId")) == scope.spaceId ? Problem()
+                                                                         : Problem {QStringLiteral("outside_space"), QStringLiteral("outside this terminal's space")};
     }
     if (method == QLatin1String("activity.create")) {
-        return text(params, QStringLiteral("terminalId")) == scope.terminalId ? QString() : denied;
+        return text(params, QStringLiteral("terminalId")) == scope.terminalId ? Problem() : denied;
     }
     const QString owner = method == QLatin1String("activity.undo")
                               ? state.activityUndoTerminal(text(params, QStringLiteral("undoToken")))
                               : state.activityTerminal(text(params, QStringLiteral("activityId")));
-    return owner.isEmpty() || owner == scope.terminalId ? QString() : denied;
+    return owner.isEmpty() || owner == scope.terminalId ? Problem() : denied;
 }
 
-QString worktreeDenial(const ClientScope& scope, const QString& method, const QJsonObject& params)
+Problem worktreeDenial(const ClientScope& scope, const QString& method, const QJsonObject& params)
 {
     if (method == QLatin1String("worktree.list")) {
-        return text(params, QStringLiteral("spaceId")) == scope.spaceId ? QString()
-                                                                         : QStringLiteral("fora do space deste terminal");
+        return text(params, QStringLiteral("spaceId")) == scope.spaceId ? Problem()
+                                                                         : Problem {QStringLiteral("outside_space"), QStringLiteral("outside this terminal's space")};
     }
     return text(params, QStringLiteral("terminalId")) == scope.terminalId
-               ? QString()
-               : QStringLiteral("só vale para o próprio terminal");
+               ? Problem()
+               : Problem {QStringLiteral("not_own_terminal"), QStringLiteral("only valid for the terminal itself")};
 }
 
-QString managerDenial(const ServerState& state, const ClientScope& scope, const QString& method,
+Problem managerDenial(const ServerState& state, const ClientScope& scope, const QString& method,
                       const QJsonObject& params)
 {
     const Result<protocol::Terminal> self = state.findTerminal(scope.terminalId);
     if (!self.ok() || !self.value.manager) {
-        return QStringLiteral("só o manager do space pode fazer isso");
+        return Problem {QStringLiteral("manager_only"), QStringLiteral("only the space manager can do this")};
     }
     if (method == QLatin1String("terminal.create")) {
-        return text(params, QStringLiteral("spaceId")) == scope.spaceId ? QString()
-                                                                         : QStringLiteral("fora do space deste terminal");
+        return text(params, QStringLiteral("spaceId")) == scope.spaceId ? Problem()
+                                                                         : Problem {QStringLiteral("outside_space"), QStringLiteral("outside this terminal's space")};
     }
     const QString terminalId = text(params, QStringLiteral("terminalId"));
     if (terminalId == scope.terminalId) {
-        return QStringLiteral("o manager não mexe no próprio terminal");
+        return Problem {QStringLiteral("manager_not_own_terminal"), QStringLiteral("the manager does not act on its own terminal")};
     }
-    return inOwnSpace(state, scope, terminalId) ? QString() : QStringLiteral("fora do space deste terminal");
+    return inOwnSpace(state, scope, terminalId) ? Problem() : Problem {QStringLiteral("outside_space"), QStringLiteral("outside this terminal's space")};
 }
 
-QString forbiddenReason(const ServerState& state, const ClientScope& scope, const QString& method,
+Problem forbiddenReason(const ServerState& state, const ClientScope& scope, const QString& method,
                         const QJsonObject& params)
 {
     if (!scope.identified) {
@@ -217,7 +219,7 @@ QString forbiddenReason(const ServerState& state, const ClientScope& scope, cons
         QStringLiteral("agent.forgetCommand"),
     };
     if (windowOnly.contains(method)) {
-        return QStringLiteral("só a janela pode fazer isso");
+        return Problem {QStringLiteral("window_only"), QStringLiteral("only the window can do this")};
     }
     static const QStringList terminalScoped {
         QStringLiteral("terminal.read"), QStringLiteral("terminal.attach"), QStringLiteral("terminal.resize"),
@@ -225,11 +227,11 @@ QString forbiddenReason(const ServerState& state, const ClientScope& scope, cons
     };
     if (terminalScoped.contains(method)) {
         return inOwnSpace(state, scope, text(params, QStringLiteral("terminalId")))
-                   ? QString()
-                   : QStringLiteral("fora do space deste terminal");
+                   ? Problem()
+                   : Problem {QStringLiteral("outside_space"), QStringLiteral("outside this terminal's space")};
     }
     if (method == QLatin1String("agent.report") && text(params, QStringLiteral("terminalId")) != scope.terminalId) {
-        return QStringLiteral("só vale para o próprio terminal");
+        return Problem {QStringLiteral("not_own_terminal"), QStringLiteral("only valid for the terminal itself")};
     }
     if (method.startsWith(QLatin1String("note."))) {
         return noteDenial(state, scope, method, params);
@@ -561,7 +563,8 @@ Response dispatch(ServerState& state, const ClientScope& scope, const QString& m
                                    text(params, QStringLiteral("agentSession"))),
                       emptyObject);
     }
-    return fail(QStringLiteral("bad_request"), QStringLiteral("método desconhecido: %1").arg(method));
+    return fail(QStringLiteral("bad_request"), QStringLiteral("unknown_method"),
+                QStringLiteral("unknown method: %1").arg(method));
 }
 
 }
@@ -608,7 +611,7 @@ bool ControlServer::start(const QString& socketPath, QString* errorMessage)
 {
     const QString directory = QFileInfo(socketPath).absolutePath();
     if (!QDir().mkpath(directory)) {
-        *errorMessage = QStringLiteral("não foi possível criar a pasta %1").arg(directory);
+        *errorMessage = QStringLiteral("could not create folder %1").arg(directory);
         return false;
     }
     QFile::setPermissions(directory, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
@@ -616,7 +619,7 @@ bool ControlServer::start(const QString& socketPath, QString* errorMessage)
     m_lock = std::make_unique<QLockFile>(directory + QStringLiteral("/belka.lock"));
     if (!m_lock->tryLock(0)) {
         m_lock.reset();
-        *errorMessage = QStringLiteral("outra instância do belka-server já está rodando");
+        *errorMessage = QStringLiteral("another belka-server instance is already running");
         return false;
     }
 
@@ -673,7 +676,7 @@ bool ControlServer::handleLine(QLocalSocket* socket, const QByteArray& line)
     QJsonParseError error;
     const QJsonDocument document = QJsonDocument::fromJson(line, &error);
     if (error.error != QJsonParseError::NoError || !document.isObject()) {
-        send(socket, envelope(QJsonValue(), fail(QStringLiteral("bad_request"), QStringLiteral("JSON inválido"))));
+        send(socket, envelope(QJsonValue(), fail(QStringLiteral("bad_request"), QStringLiteral("invalid_json"), QStringLiteral("invalid JSON"))));
         return false;
     }
     const QJsonObject request = document.object();
@@ -686,9 +689,9 @@ bool ControlServer::handleLine(QLocalSocket* socket, const QByteArray& line)
         return false;
     }
     const ClientScope scope = m_clients.value(socket).scope;
-    const QString denial = forbiddenReason(*m_state, scope, method, params);
-    if (!denial.isEmpty()) {
-        send(socket, envelope(id, fail(QStringLiteral("forbidden"), denial)));
+    const Problem denial = forbiddenReason(*m_state, scope, method, params);
+    if (denial) {
+        send(socket, envelope(id, fail(QStringLiteral("forbidden"), denial.key, denial.message)));
         return false;
     }
     if (method == QLatin1String("terminal.attach")) {
@@ -713,12 +716,12 @@ void ControlServer::identify(QLocalSocket* socket, const QJsonValue& id, const Q
 {
     Client& client = m_clients[socket];
     if (client.scope.identified) {
-        send(socket, envelope(id, fail(QStringLiteral("forbidden"), QStringLiteral("conexão já identificada"))));
+        send(socket, envelope(id, fail(QStringLiteral("forbidden"), QStringLiteral("connection_already_identified"), QStringLiteral("connection is already identified"))));
         return;
     }
     const Result<protocol::Terminal> terminal = m_state->terminalByToken(text(params, QStringLiteral("token")));
     if (!terminal.ok()) {
-        send(socket, envelope(id, fail(terminal.code, terminal.message)));
+        send(socket, envelope(id, fail(terminal.code, terminal.key, terminal.message)));
         return;
     }
     client.scope = ClientScope {true, terminal.value.id, terminal.value.spaceId};
@@ -739,12 +742,12 @@ bool ControlServer::attachTerminal(QLocalSocket* socket, const QJsonValue& id, c
     const perf::Span span(QStringLiteral("terminal.open.attach"), terminalId);
     const Result<protocol::Terminal> terminal = m_state->findTerminal(terminalId);
     if (!terminal.ok()) {
-        send(socket, envelope(id, fail(terminal.code, terminal.message)));
+        send(socket, envelope(id, fail(terminal.code, terminal.key, terminal.message)));
         return false;
     }
     TerminalSession* session = m_state->liveSession(terminalId);
     if (!session) {
-        send(socket, envelope(id, fail(QStringLiteral("bad_request"), QStringLiteral("terminal não está ativo"))));
+        send(socket, envelope(id, fail(QStringLiteral("bad_request"), QStringLiteral("terminal_not_running"), QStringLiteral("terminal is not running"))));
         return false;
     }
     send(socket, envelope(id, ok({{QStringLiteral("terminal"), protocol::toJson(terminal.value)}})));

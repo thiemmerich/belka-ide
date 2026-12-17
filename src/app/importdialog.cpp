@@ -4,6 +4,7 @@
 #include "dialogframe.h"
 
 #include <QCheckBox>
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPointer>
@@ -20,7 +21,9 @@ namespace {
 
 QString agentCountText(int count)
 {
-    return count == 1 ? QStringLiteral("1 agente") : QStringLiteral("%1 agentes").arg(count);
+    if (count == 0)
+        return QCoreApplication::translate("ImportDialog", "0 agents");
+    return QCoreApplication::translate("ImportDialog", "%n agent(s)", nullptr, count);
 }
 
 }
@@ -30,11 +33,11 @@ ImportDialog::ImportDialog(const herdr::Snapshot& herdrSnap, backend::AgentBacke
       m_belka(belka),
       m_items(backend::planImport(herdrSnap, belka->snapshot()))
 {
-    setWindowTitle(QStringLiteral("Importar do herdr"));
+    setWindowTitle(tr("Import from herdr"));
 
     auto* layout = new QVBoxLayout(this);
-    auto* intro = new QLabel(QStringLiteral("Escolha os spaces do herdr para criar na Belka. "
-                                            "Agentes com sessão voltam com claude --resume."));
+    auto* intro = new QLabel(tr("Choose the herdr spaces to create in Belka. "
+                                "Agents with a session come back with claude --resume."));
     intro->setWordWrap(true);
     layout->addWidget(intro);
 
@@ -43,14 +46,14 @@ ImportDialog::ImportDialog(const herdr::Snapshot& herdrSnap, backend::AgentBacke
     for (const backend::ImportItem& item : m_items) {
         const QString text = QStringLiteral("%1 — %2%3")
                                  .arg(item.name, agentCountText(item.agents.size()),
-                                      item.alreadyExists ? QStringLiteral(" (já existe)") : QString());
+                                      item.alreadyExists ? tr(" (already exists)") : QString());
         auto* box = new QCheckBox(text);
         box->setChecked(!item.alreadyExists);
         m_boxes.append(box);
         listLayout->addWidget(box);
     }
     if (m_items.isEmpty()) {
-        listLayout->addWidget(new QLabel(QStringLiteral("Nenhum space no herdr para importar.")));
+        listLayout->addWidget(new QLabel(tr("No spaces in herdr to import.")));
     }
     listLayout->addStretch(1);
 
@@ -67,10 +70,10 @@ ImportDialog::ImportDialog(const herdr::Snapshot& herdrSnap, backend::AgentBacke
     m_summary->setWordWrap(true);
     layout->addWidget(m_summary);
 
-    m_importButton = new QPushButton(QStringLiteral("Importar"));
+    m_importButton = new QPushButton(tr("Import"));
     m_importButton->setObjectName(QStringLiteral("primary"));
     m_importButton->setEnabled(!m_items.isEmpty());
-    m_closeButton = new QPushButton(QStringLiteral("Cancelar"));
+    m_closeButton = new QPushButton(tr("Cancel"));
     auto* buttons = new QHBoxLayout;
     buttons->addStretch(1);
     buttons->addWidget(m_importButton);
@@ -92,7 +95,7 @@ void ImportDialog::startImport()
         }
     }
     if (selected.isEmpty()) {
-        m_summary->setText(QStringLiteral("Nenhum space selecionado."));
+        m_summary->setText(tr("No space selected."));
         return;
     }
 
@@ -129,14 +132,12 @@ void ImportDialog::showSummary(int total)
 {
     const int failed = m_errors.size();
     const int imported = total - failed;
-    const QString spaces = imported == 1 ? QStringLiteral("1 space importado")
-                                         : QStringLiteral("%1 spaces importados").arg(imported);
-    QString text = spaces;
+    QString text = imported == 0 ? tr("0 spaces imported") : tr("%n space(s) imported", nullptr, imported);
     if (failed > 0) {
-        text += QStringLiteral("\n%1 com erro:\n%2").arg(failed).arg(m_errors.join(QLatin1Char('\n')));
+        text += tr("\n%1 failed:\n%2").arg(failed).arg(m_errors.join(QLatin1Char('\n')));
     }
     m_summary->setText(text);
-    m_closeButton->setText(QStringLiteral("Fechar"));
+    m_closeButton->setText(tr("Close"));
 }
 
 }

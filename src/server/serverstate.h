@@ -37,18 +37,26 @@ struct NotePatch {
     std::optional<QStringList> links;
 };
 
+struct Problem {
+    QString key;
+    QString message;
+
+    explicit operator bool() const { return !key.isEmpty(); }
+};
+
 template <typename T>
 struct Result {
     T value {};
     QString code;
+    QString key;
     QString message;
 
     bool ok() const { return code.isEmpty(); }
 
-    static Result success(T result) { return Result {std::move(result), {}, {}}; }
-    static Result failure(QString errorCode, QString errorMessage)
+    static Result success(T result) { return Result {std::move(result), {}, {}, {}}; }
+    static Result failure(QString errorCode, QString errorKey, QString errorMessage)
     {
-        return Result {T {}, std::move(errorCode), std::move(errorMessage)};
+        return Result {T {}, std::move(errorCode), std::move(errorKey), std::move(errorMessage)};
     }
 };
 

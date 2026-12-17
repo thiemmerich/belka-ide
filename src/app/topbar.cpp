@@ -98,10 +98,10 @@ QToolButton* makeWindowButton(QWidget* parent, const char* objectName, const QIc
     return button;
 }
 
-void updateCounter(QToolButton* button, int count, const QColor& dot, const QString& singular, const QString& plural)
+void updateCounter(QToolButton* button, int count, const QColor& dot, const QString& text)
 {
     const bool empty = count == 0;
-    button->setText(QStringLiteral("%1 %2").arg(count).arg(count == 1 ? singular : plural));
+    button->setText(text);
     button->setIcon(dotIcon(empty ? QColor(kTextDim) : dot));
     button->setStyleSheet(pillStyle(empty ? kTextDim : kTextColor));
 }
@@ -144,7 +144,7 @@ TopBar::TopBar(QWidget* parent) : QWidget(parent), d(std::make_unique<Private>()
     layout->setContentsMargins(10, 0, 0, 0);
     layout->setSpacing(6);
 
-    d->appButton = makeButton(this, QIcon(icons::logoClassico(kLogoSize)), QStringLiteral("Sobre o Belka IDE"));
+    d->appButton = makeButton(this, QIcon(icons::logoClassico(kLogoSize)), tr("About Belka IDE"));
     d->appButton->setIconSize(QSize(kLogoSize, kLogoSize));
     connect(d->appButton, &QToolButton::clicked, this, &TopBar::aboutRequested);
     layout->addWidget(d->appButton, 0, Qt::AlignVCenter);
@@ -224,18 +224,18 @@ TopBar::TopBar(QWidget* parent) : QWidget(parent), d(std::make_unique<Private>()
 
     auto* minimize = makeWindowButton(this, "WindowButton",
                                       themedIcon(icons::Icon::WindowMinimize, kIconActive, 16),
-                                      QStringLiteral("Minimizar"));
+                                      tr("Minimize"));
     connect(minimize, &QToolButton::clicked, this, &TopBar::minimizeRequested);
     layout->addWidget(minimize, 0, Qt::AlignVCenter);
 
     d->maximizeButton = makeWindowButton(this, "WindowButton",
                                          themedIcon(icons::Icon::WindowMaximize, kIconActive, 16),
-                                         QStringLiteral("Maximizar"));
+                                         tr("Maximize"));
     connect(d->maximizeButton, &QToolButton::clicked, this, &TopBar::maximizeToggled);
     layout->addWidget(d->maximizeButton, 0, Qt::AlignVCenter);
 
     auto* close = makeWindowButton(this, "CloseButton", themedIcon(icons::Icon::WindowClose, kIconActive, 16),
-                                   QStringLiteral("Fechar"));
+                                   tr("Close"));
     connect(close, &QToolButton::clicked, this, &TopBar::closeRequested);
     const QIcon closeNormal = themedIcon(icons::Icon::WindowClose, kIconActive, 16);
     const QIcon closeHover = themedIcon(icons::Icon::WindowClose, kWhite, 16);
@@ -276,18 +276,17 @@ void TopBar::setServerNotice(const QString& text, bool busy)
     notice->setIcon(themedIcon(icons::Icon::Restart, busy ? kTextDim : "#F0C27A", 13));
     notice->setStyleSheet(serverNoticeStyle(busy));
     notice->setCursor(busy ? Qt::ArrowCursor : Qt::PointingHandCursor);
-    notice->setToolTip(busy ? QString() : QStringLiteral("Reiniciar o servidor"));
+    notice->setToolTip(busy ? QString() : tr("Restart the server"));
     notice->setVisible(!text.isEmpty());
 }
 
 void TopBar::setCounts(int working, int blocked, int done)
 {
-    updateCounter(d->counters[0], working, theme::statusWorking, QStringLiteral("trabalhando"),
-                  QStringLiteral("trabalhando"));
-    updateCounter(d->counters[1], blocked, theme::statusBlocked, QStringLiteral("bloqueado"),
-                  QStringLiteral("bloqueados"));
-    updateCounter(d->counters[2], done, theme::statusDone, QStringLiteral("concluído"),
-                  QStringLiteral("concluídos"));
+    updateCounter(d->counters[0], working, theme::statusWorking, tr("%n working", nullptr, working));
+    updateCounter(d->counters[1], blocked, theme::statusBlocked,
+                  blocked == 0 ? tr("0 blocked") : tr("%n blocked", nullptr, blocked));
+    updateCounter(d->counters[2], done, theme::statusDone,
+                  done == 0 ? tr("0 done") : tr("%n done", nullptr, done));
 }
 
 void TopBar::setMaximized(bool maximized)

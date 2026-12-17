@@ -55,9 +55,9 @@ void TstCloseSpaceDialog::htmlMarksWorkingAndBlockedAgents()
     const QString html = closeSpaceTerminalsHtml({agentNamed(QStringLiteral("alpha"), herdr::AgentStatus::Working),
                                                   agentNamed(QStringLiteral("beta"), herdr::AgentStatus::Blocked),
                                                   agentNamed(QStringLiteral("gamma"), herdr::AgentStatus::Idle)});
-    QVERIFY(html.contains(QStringLiteral("Os 3 terminais deste space")));
-    QVERIFY(html.contains(QStringLiteral("alpha (trabalhando)")));
-    QVERIFY(html.contains(QStringLiteral("beta (bloqueado)")));
+    QVERIFY(html.contains(QStringLiteral("The 3 terminal(s) of this space")));
+    QVERIFY(html.contains(QStringLiteral("alpha (working)")));
+    QVERIFY(html.contains(QStringLiteral("beta (blocked)")));
     QVERIFY(!html.contains(QStringLiteral("gamma (")));
     QVERIFY(html.toLower().contains(QStringLiteral("#e5a23b")));
 }
@@ -73,20 +73,20 @@ void TstCloseSpaceDialog::htmlLimitsListToEight()
 {
     const QString html = closeSpaceTerminalsHtml(manyAgents(10));
     QCOMPARE(html.count(QStringLiteral("<div>")), 8);
-    QVERIFY(html.contains(QStringLiteral("e mais 2")));
-    QVERIFY(html.contains(QStringLiteral("Os 10 terminais")));
+    QVERIFY(html.contains(QStringLiteral("and 2 more")));
+    QVERIFY(html.contains(QStringLiteral("The 10 terminal(s)")));
     QVERIFY(closeSpaceTerminalsHtml({}).isEmpty());
 }
 
 void TstCloseSpaceDialog::dialogDefaultsToCancel()
 {
     CloseSpaceDialog dialog(QStringLiteral("demo"), {agentNamed(QStringLiteral("alpha"), herdr::AgentStatus::Blocked)});
-    QCOMPARE(dialog.windowTitle(), QStringLiteral("Fechar o space demo?"));
+    QCOMPARE(dialog.windowTitle(), QStringLiteral("Close the space demo?"));
     QVERIFY(dialog.findChild<QPushButton*>(QStringLiteral("cancelCloseSpace"))->isDefault());
     QVERIFY(!dialog.findChild<QPushButton*>(QStringLiteral("confirmCloseSpace"))->isDefault());
     auto* body = dialog.findChild<QLabel*>(QStringLiteral("closeSpaceTerminals"));
     QVERIFY(body);
-    QVERIFY(body->text().contains(QStringLiteral("(bloqueado)")));
+    QVERIFY(body->text().contains(QStringLiteral("(blocked)")));
     QVERIFY(dialog.findChild<QLabel*>(QStringLiteral("closeSpaceFiles")));
 }
 
@@ -100,8 +100,8 @@ void TstCloseSpaceDialog::dialogWithoutTerminalsHasOnlyFilesLine()
 void TstCloseSpaceDialog::notesTextCountsPostIts()
 {
     QVERIFY(closeSpaceNotesText(0).isEmpty());
-    QCOMPARE(closeSpaceNotesText(1), QStringLiteral("O post-it do quadro deste space também será apagado."));
-    QCOMPARE(closeSpaceNotesText(3), QStringLiteral("Os 3 post-its do quadro deste space também serão apagados."));
+    QCOMPARE(closeSpaceNotesText(1), QStringLiteral("1 board note(s) of this space will also be deleted."));
+    QCOMPARE(closeSpaceNotesText(3), QStringLiteral("3 board note(s) of this space will also be deleted."));
 }
 
 void TstCloseSpaceDialog::dialogShowsNotesLineOnlyWithNotes()
@@ -109,7 +109,7 @@ void TstCloseSpaceDialog::dialogShowsNotesLineOnlyWithNotes()
     CloseSpaceDialog withNotes(QStringLiteral("demo"), {}, 2);
     auto* line = withNotes.findChild<QLabel*>(QStringLiteral("closeSpaceNotes"));
     QVERIFY(line);
-    QCOMPARE(line->text(), QStringLiteral("Os 2 post-its do quadro deste space também serão apagados."));
+    QCOMPARE(line->text(), QStringLiteral("2 board note(s) of this space will also be deleted."));
 
     CloseSpaceDialog without(QStringLiteral("demo"), {}, 0);
     QVERIFY(!without.findChild<QLabel*>(QStringLiteral("closeSpaceNotes")));

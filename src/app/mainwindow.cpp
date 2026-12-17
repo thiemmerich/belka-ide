@@ -230,18 +230,18 @@ QString MainWindow::connectionText() const
 {
     const auto* belka = qobject_cast<const backend::BelkaBackend*>(m_backend);
     if (belka && belka->isRestarting())
-        return QStringLiteral("reconectando ao belka-server…");
+        return tr("Reconnecting to belka-server…");
     if (!m_backend->isConnected())
-        return m_serverStarting ? QStringLiteral("servidor Belka · iniciando…")
-                                : QStringLiteral("servidor Belka · desconectado");
+        return m_serverStarting ? tr("Belka server · starting…")
+                                : tr("Belka server · disconnected");
     if (!belka)
-        return QStringLiteral("servidor Belka · conectado");
+        return tr("Belka server · connected");
     QString text = belka->serverVersion().isEmpty()
-        ? QStringLiteral("belka-server conectado")
-        : QStringLiteral("belka-server %1 conectado").arg(belka->serverVersion());
+        ? tr("belka-server connected")
+        : tr("belka-server %1 connected").arg(belka->serverVersion());
     if (belka->outdated()) {
-        const QString running = belka->serverVersion().isEmpty() ? QStringLiteral("anterior") : belka->serverVersion();
-        text += QStringLiteral(" <span style='color:#E5A23B'>· servidor %1 · janela %2</span>")
+        const QString running = belka->serverVersion().isEmpty() ? tr("older") : belka->serverVersion();
+        text += tr(" <span style='color:#E5A23B'>· server %1 · window %2</span>")
                     .arg(running, QCoreApplication::applicationVersion());
     }
     return text;
@@ -341,7 +341,7 @@ void MainWindow::connectBackend()
     connect(m_activity, &ActivityView::activityPromptRequested, this, [this](const QString& paneId) {
         m_backend->prompt(paneId, agentinstructions::activityPromptText(), [this](bool ok, const QString&, const QString& error) {
             if (!ok)
-                showStatus(QStringLiteral("Falha ao enviar ao agente: %1").arg(error), kStatusMessageMs);
+                showStatus(tr("Failed to send to the agent: %1").arg(error), kStatusMessageMs);
         });
         showTool(Tool::Console);
         m_console->selectAgent(paneId);
@@ -391,7 +391,7 @@ void MainWindow::connectReview()
     connect(m_git, &GitToolView::currentTargetChanged, this, &MainWindow::updatePendingCount);
     connect(m_git, &GitToolView::sendReviewRequested, this, &MainWindow::sendReview);
     connect(m_git, &GitToolView::approveRequested, this, [this](const QString& paneId) {
-        showStatus(QStringLiteral("Revisão de %1 aprovada").arg(ownerName(paneId)), kStatusMessageMs);
+        showStatus(tr("Review of %1 approved").arg(ownerName(paneId)), kStatusMessageMs);
     });
     connect(m_sender, &review::ReviewSender::finished, this,
             [this](bool, const QString& message) { showStatus(message, kStatusMessageMs); });
@@ -399,7 +399,7 @@ void MainWindow::connectReview()
     connect(m_git, &GitToolView::setWorktreePromptRequested, this, [this](const QString& paneId) {
         m_backend->prompt(paneId, agentinstructions::promptText(), [this](bool ok, const QString&, const QString& error) {
             if (!ok)
-                showStatus(QStringLiteral("Falha ao enviar ao agente: %1").arg(error), kStatusMessageMs);
+                showStatus(tr("Failed to send to the agent: %1").arg(error), kStatusMessageMs);
         });
         showTool(Tool::Console);
         m_console->selectAgent(paneId);
@@ -466,7 +466,7 @@ void MainWindow::refreshAgentWorktrees(const QString& spaceId)
     m_backend->listAgentWorktrees(spaceId, [this, spaceId](bool ok, const QList<protocol::AgentWorktree>& worktrees,
                                                            const QString& error) {
         if (!ok) {
-            showStatus(QStringLiteral("Falha ao ler as worktrees: %1").arg(error), kStatusMessageMs);
+            showStatus(tr("Failed to read the worktrees: %1").arg(error), kStatusMessageMs);
             return;
         }
         m_agentWorktrees.insert(spaceId, worktrees);
@@ -634,30 +634,30 @@ void MainWindow::addWorktree()
             terminals.append(agent);
     }
     if (terminals.isEmpty()) {
-        showStatus(QStringLiteral("Este space não tem agentes"), kStatusMessageMs);
+        showStatus(tr("This space has no agents"), kStatusMessageMs);
         return;
     }
 
     QDialog dialog(this);
-    dialog.setWindowTitle(QStringLiteral("Adicionar worktree"));
+    dialog.setWindowTitle(tr("Add worktree"));
     auto* form = new QFormLayout(&dialog);
     auto* agents = new QComboBox;
     for (const herdr::Agent& agent : std::as_const(terminals))
         agents->addItem(agent.title, agent.paneId);
     auto* folder = new QLineEdit;
-    folder->setPlaceholderText(QStringLiteral("Pasta da worktree"));
-    auto* browse = new QPushButton(QStringLiteral("Escolher…"));
+    folder->setPlaceholderText(tr("Worktree folder"));
+    auto* browse = new QPushButton(tr("Choose…"));
     connect(browse, &QPushButton::clicked, &dialog, [&dialog, folder] {
-        const QString dir = QFileDialog::getExistingDirectory(&dialog, QStringLiteral("Pasta da worktree"), folder->text());
+        const QString dir = QFileDialog::getExistingDirectory(&dialog, tr("Worktree folder"), folder->text());
         if (!dir.isEmpty())
             folder->setText(dir);
     });
     auto* folderRow = new QHBoxLayout;
     folderRow->addWidget(folder, 1);
     folderRow->addWidget(browse);
-    form->addRow(QStringLiteral("Agente"), agents);
-    form->addRow(QStringLiteral("Pasta"), folderRow);
-    form->addRow(dialogFooter(&dialog, QStringLiteral("Adicionar")));
+    form->addRow(tr("Agent"), agents);
+    form->addRow(tr("Folder"), folderRow);
+    form->addRow(dialogFooter(&dialog, tr("Add")));
     applyDialogFrame(&dialog, DialogSizing::Content);
     if (dialog.exec() != QDialog::Accepted || folder->text().trimmed().isEmpty())
         return;
@@ -666,9 +666,9 @@ void MainWindow::addWorktree()
                                 [this, spaceId](bool ok, const QList<protocol::AgentWorktree>&, const QString& error) {
         if (ok) {
             refreshAgentWorktrees(spaceId);
-            showStatus(QStringLiteral("Worktree adicionada"), kStatusMessageMs);
+            showStatus(tr("Worktree added"), kStatusMessageMs);
         } else {
-            showStatus(QStringLiteral("Falha ao adicionar a worktree: %1").arg(error), kStatusMessageMs);
+            showStatus(tr("Failed to add the worktree: %1").arg(error), kStatusMessageMs);
         }
     });
 }
@@ -683,9 +683,9 @@ void MainWindow::clearWorktree(const QString& worktree)
                                                                         const QString& error) {
         if (ok) {
             refreshAgentWorktrees(spaceId);
-            showStatus(QStringLiteral("Worktree tirada"), kStatusMessageMs);
+            showStatus(tr("Worktree removed"), kStatusMessageMs);
         } else {
-            showStatus(QStringLiteral("Falha ao tirar a worktree: %1").arg(error), kStatusMessageMs);
+            showStatus(tr("Failed to remove the worktree: %1").arg(error), kStatusMessageMs);
         }
     });
 }
@@ -712,10 +712,10 @@ void MainWindow::updateTopBar()
     }
     m_topBar->setCounts(working, blocked, done);
     m_rail->setBadge(ToolRail::Tool::Console, blocked, theme::statusBlocked);
-    m_agentsLabel->setText(QStringLiteral("%1 trabalhando · %2 bloqueados · %3 concluídos · %4 ociosos")
+    m_agentsLabel->setText(tr("%1 working · %2 blocked · %3 done · %4 idle")
                                .arg(working).arg(blocked).arg(done).arg(idle));
 
-    QString spaceText = QStringLiteral("sem space");
+    QString spaceText = tr("no space");
     for (const herdr::Workspace& workspace : snapshot.workspaces) {
         if (workspace.id == m_console->currentWorkspaceId())
             spaceText = workspace.label;
@@ -725,7 +725,7 @@ void MainWindow::updateTopBar()
     const auto it = m_worktrees.constFind(primaryWorktree(m_console->currentPaneId()));
     const bool known = it != m_worktrees.constEnd() && it->error.isEmpty();
     m_topBar->setBranch(known ? it->branch : QString());
-    m_worktreeLabel->setText(known ? it->worktree : QStringLiteral("nenhuma worktree"));
+    m_worktreeLabel->setText(known ? it->worktree : tr("no worktree"));
 }
 
 void MainWindow::showCounterMenu(herdr::AgentStatus status)
@@ -751,7 +751,7 @@ void MainWindow::showCounterMenu(herdr::AgentStatus status)
     QMenu menu(this);
     applyMenuStyle(&menu);
     if (entries.isEmpty()) {
-        menu.addAction(QStringLiteral("Nenhum agente"))->setEnabled(false);
+        menu.addAction(tr("No agent"))->setEnabled(false);
     }
     const QIcon bullet = bulletIcon(counterColor(status));
     for (const Entry& entry : entries) {
@@ -845,11 +845,11 @@ void MainWindow::renameSpace(const QString& workspaceId)
         }
     }
     QString name;
-    if (!askName(this, QStringLiteral("Renomear space"), current, name) || name.isEmpty() || name == current)
+    if (!askName(this, tr("Rename space"), current, name) || name.isEmpty() || name == current)
         return;
     m_backend->renameSpace(workspaceId, name, [this](bool ok, const QString&, const QString& error) {
-        showStatus(ok ? QStringLiteral("Space renomeado")
-                                    : QStringLiteral("Falha ao renomear: %1").arg(error),
+        showStatus(ok ? tr("Space renamed")
+                                    : tr("Failed to rename: %1").arg(error),
                                  kStatusMessageMs);
     });
 }
@@ -877,8 +877,8 @@ void MainWindow::closeSpace(const QString& workspaceId)
             if (dialog.exec() != QDialog::Accepted)
                 return;
             m_backend->closeSpace(workspaceId, [this, name](bool closed, const QString&, const QString& error) {
-                showStatus(closed ? QStringLiteral("Space %1 fechado").arg(name)
-                                                : QStringLiteral("Falha ao fechar o space: %1").arg(error),
+                showStatus(closed ? tr("Space %1 closed").arg(name)
+                                                : tr("Failed to close the space: %1").arg(error),
                                          kStatusMessageMs);
             });
         });
@@ -890,11 +890,11 @@ void MainWindow::renameAgent(const QString& paneId)
     const herdr::Agent* agent = m_backend->snapshot().findAgent(paneId);
     const QString current = agent ? agent->title : QString();
     QString name;
-    if (!askName(this, QStringLiteral("Renomear agente"), current, name) || name.isEmpty() || name == current)
+    if (!askName(this, tr("Rename agent"), current, name) || name.isEmpty() || name == current)
         return;
     m_backend->renameTerminal(paneId, name, [this](bool ok, const QString&, const QString& error) {
-        showStatus(ok ? QStringLiteral("Agente renomeado")
-                                    : QStringLiteral("Falha ao renomear: %1").arg(error),
+        showStatus(ok ? tr("Agent renamed")
+                                    : tr("Failed to rename: %1").arg(error),
                                  kStatusMessageMs);
     });
 }
@@ -909,8 +909,8 @@ void MainWindow::createSpace()
                            [this](bool ok, const QString& id, const QString& error) {
         if (ok)
             m_console->selectWorkspace(id);
-        showStatus(ok ? QStringLiteral("Space criado")
-                      : QStringLiteral("Falha ao criar o space: %1").arg(error),
+        showStatus(ok ? tr("Space created")
+                      : tr("Failed to create the space: %1").arg(error),
                    kStatusMessageMs);
     });
 }
@@ -926,15 +926,15 @@ void MainWindow::createAgent(const QString& workspaceId)
         return;
 
     const QString name = dialog.agentName();
-    const QString label = name.isEmpty() ? QStringLiteral("terminal") : name;
-    showStatus(QStringLiteral("Criando %1…").arg(label));
+    const QString label = name.isEmpty() ? tr("terminal") : name;
+    showStatus(tr("Creating %1…").arg(label));
     m_backend->createTerminal(workspaceId, name, dialog.folder(), dialog.agentKind(),
                               [this, label](bool ok, const QString& paneId, const QString& error) {
                                   if (ok) {
                                       m_pendingAgentPane = paneId;
-                                      showStatus(QStringLiteral("%1 criado").arg(label), kStatusMessageMs);
+                                      showStatus(tr("%1 created").arg(label), kStatusMessageMs);
                                   } else if (paneId.isEmpty()) {
-                                      showStatus(QStringLiteral("Falha ao criar %1: %2").arg(label, error),
+                                      showStatus(tr("Failed to create %1: %2").arg(label, error),
                                                                kStatusMessageMs);
                                   } else {
                                       showStatus(error, kStatusMessageMs);
@@ -956,8 +956,8 @@ void MainWindow::configureSpace(const QString& workspaceId)
     if (dialog.exec() != QDialog::Accepted)
         return;
     m_backend->configureSpace(workspaceId, dialog.patterns(), [this](bool ok, const QString&, const QString& error) {
-        showStatus(ok ? QStringLiteral("Padrões do space salvos")
-                                    : QStringLiteral("Falha ao salvar os padrões: %1").arg(error),
+        showStatus(ok ? tr("Space patterns saved")
+                                    : tr("Failed to save the patterns: %1").arg(error),
                                  kStatusMessageMs);
     });
 }
@@ -985,28 +985,28 @@ void MainWindow::showSpaceMenu(const QPoint& globalPos)
         });
     }
     if (menu.isEmpty())
-        menu.addAction(QStringLiteral("Nenhum space"))->setEnabled(false);
+        menu.addAction(tr("No space"))->setEnabled(false);
     menu.exec(globalPos);
 }
 
 void MainWindow::sendMcpPrompt(const QString& paneId)
 {
     if (mcp::installNeeded()) {
-        showStatus(QStringLiteral("Instale a Belka com o install.sh para ligar o MCP"), kStatusMessageMs);
+        showStatus(tr("Install Belka with install.sh to connect the MCP"), kStatusMessageMs);
         return;
     }
     const herdr::Agent* agent = m_backend->snapshot().findAgent(paneId);
     const QString prompt = mcp::agentSetupPromptText(mcp::launcher(), agent ? agent->agent : QString());
     m_backend->prompt(paneId, prompt, [this](bool ok, const QString&, const QString& error) {
         if (!ok)
-            showStatus(QStringLiteral("Falha ao enviar ao agente: %1").arg(error), kStatusMessageMs);
+            showStatus(tr("Failed to send to the agent: %1").arg(error), kStatusMessageMs);
     });
 }
 
 void MainWindow::showAbout()
 {
     QDialog dialog(this);
-    dialog.setWindowTitle(QStringLiteral("Sobre a Belka IDE"));
+    dialog.setWindowTitle(tr("About Belka IDE"));
     auto* layout = new QVBoxLayout(&dialog);
     layout->setContentsMargins(32, 28, 32, 24);
     layout->setSpacing(10);
@@ -1014,11 +1014,11 @@ void MainWindow::showAbout()
     logo->setPixmap(icons::logoOrbita(168));
     logo->setAlignment(Qt::AlignCenter);
     layout->addWidget(logo);
-    auto* name = new QLabel(QStringLiteral("<b style='font-size:16px'>Belka IDE</b><br><span style='color:#7F8691'>Versão %1</span>")
+    auto* name = new QLabel(tr("<b style='font-size:16px'>Belka IDE</b><br><span style='color:#7F8691'>Version %1</span>")
                                 .arg(QCoreApplication::applicationVersion()));
     name->setAlignment(Qt::AlignCenter);
     layout->addWidget(name);
-    auto* text = makeLabel(QStringLiteral("Ambiente para acompanhar, coordenar e revisar agentes de código.\nLicença MIT."), true);
+    auto* text = makeLabel(tr("An environment to follow, coordinate and review coding agents.\nMIT license."), true);
     text->setAlignment(Qt::AlignCenter);
     layout->addWidget(text);
     applyDialogFrame(&dialog, DialogSizing::Content);
@@ -1033,7 +1033,7 @@ void MainWindow::buildStatusBar()
     m_messageLabel = new QLabel;
     m_messageLabel->setObjectName(QStringLiteral("statusMessage"));
     m_agentsLabel = new QLabel;
-    m_worktreeLabel = new QLabel(QStringLiteral("nenhuma worktree"));
+    m_worktreeLabel = new QLabel(tr("no worktree"));
     m_messageTimer = new QTimer(this);
     m_messageTimer->setSingleShot(true);
     connect(m_messageTimer, &QTimer::timeout, this, [this] { m_messageLabel->clear(); });

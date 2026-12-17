@@ -1,3 +1,4 @@
+#include "language.h"
 #include "mainwindow.h"
 #include "splashscreen.h"
 #include "theme/theme.h"
@@ -63,6 +64,7 @@ int main(int argc, char** argv)
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("Belka IDE"));
     QApplication::setApplicationVersion(QStringLiteral(BELKA_VERSION));
+    belka::app::language::installFromSettings(&app);
     belka::theme::loadBundledFonts();
 
     const QStringList args = QApplication::arguments();

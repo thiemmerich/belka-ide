@@ -13,28 +13,28 @@ namespace belka::app {
 NewSpaceDialog::NewSpaceDialog(const QString& defaultFolder, QWidget* parent)
     : QDialog(parent)
 {
-    setWindowTitle(QStringLiteral("Novo space"));
+    setWindowTitle(tr("New space"));
 
     auto* form = new QFormLayout(this);
     m_name = new QLineEdit;
-    m_name->setPlaceholderText(QStringLiteral("Nome do space"));
+    m_name->setPlaceholderText(tr("Space name"));
     m_folder = new QLineEdit(defaultFolder);
-    auto* browse = new QPushButton(QStringLiteral("Escolher…"));
+    auto* browse = new QPushButton(tr("Choose…"));
     connect(browse, &QPushButton::clicked, this, [this] {
-        const QString dir = QFileDialog::getExistingDirectory(this, QStringLiteral("Pasta do space"), m_folder->text());
+        const QString dir = QFileDialog::getExistingDirectory(this, tr("Space folder"), m_folder->text());
         if (!dir.isEmpty())
             m_folder->setText(dir);
     });
     auto* folderRow = new QHBoxLayout;
     folderRow->addWidget(m_folder, 1);
     folderRow->addWidget(browse);
-    form->addRow(QStringLiteral("Nome"), m_name);
-    form->addRow(QStringLiteral("Pasta"), folderRow);
+    form->addRow(tr("Name"), m_name);
+    form->addRow(tr("Folder"), folderRow);
 
     auto* footer = new QHBoxLayout;
     footer->addStretch(1);
-    auto* cancel = new QPushButton(QStringLiteral("Cancelar"));
-    auto* create = new QPushButton(QStringLiteral("Criar"));
+    auto* cancel = new QPushButton(tr("Cancel"));
+    auto* create = new QPushButton(tr("Create"));
     create->setObjectName(QStringLiteral("primary"));
     create->setDefault(true);
     connect(create, &QPushButton::clicked, this, &QDialog::accept);

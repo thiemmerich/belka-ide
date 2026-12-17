@@ -82,7 +82,7 @@ void TstNewAgentDialog::plainTerminalIsFirstAndDefault()
     QVERIFY(kind);
     QCOMPARE(kind->itemText(0), QStringLiteral("Terminal"));
     QCOMPARE(kind->currentIndex(), 0);
-    QCOMPARE(dialog.windowTitle(), QStringLiteral("Novo terminal"));
+    QCOMPARE(dialog.windowTitle(), QStringLiteral("New terminal"));
 }
 
 void TstNewAgentDialog::plainTerminalHasNoAgentKind()
@@ -100,7 +100,7 @@ void TstNewAgentDialog::withoutPlainTerminalsThereIsNoTerminalOption()
     QVERIFY(kind->findText(QStringLiteral("Terminal")) < 0);
     QCOMPARE(kind->itemText(0), QStringLiteral("claude"));
     QCOMPARE(dialog.agentKind(), QStringLiteral("claude"));
-    QCOMPARE(dialog.windowTitle(), QStringLiteral("Novo agente"));
+    QCOMPARE(dialog.windowTitle(), QStringLiteral("New agent"));
 }
 
 QTEST_MAIN(TstNewAgentDialog)

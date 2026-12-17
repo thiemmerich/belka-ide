@@ -112,10 +112,13 @@ private:
                                                               {QStringLiteral("terminals"), QJsonArray()}}
                                                : m_state);
             } else if (method == QLatin1String("note.list")) {
-                reply.insert(QStringLiteral("error"),
-                             QJsonObject {{QStringLiteral("code"), QStringLiteral("bad_request")},
-                                          {QStringLiteral("message"),
-                                           QStringLiteral("método desconhecido: note.list")}});
+                QJsonObject error {{QStringLiteral("code"), QStringLiteral("bad_request")},
+                                   {QStringLiteral("message"), m_keyedErrors ? QStringLiteral("unknown method: note.list")
+                                                                              : QStringLiteral("método desconhecido: note.list")}};
+                if (m_keyedErrors) {
+                    error.insert(QStringLiteral("key"), QStringLiteral("unknown_method"));
+                }
+                reply.insert(QStringLiteral("error"), error);
             } else {
                 reply.insert(QStringLiteral("result"), QJsonObject());
             }
@@ -128,6 +131,9 @@ private:
     QJsonObject m_state;
     QList<QLocalSocket*> m_sockets;
     QHash<QLocalSocket*, QByteArray> m_buffers;
+
+public:
+    bool m_keyedErrors = false;
 };
 
 QJsonObject terminalJson(const QString& id, const QString& spaceId, const QString& title)
@@ -180,6 +186,7 @@ private slots:
     void configureSpaceUpdatesWorkspacePatterns();
     void notesRoundTripThroughServer();
     void outdatedRuleFollowsBinaryAndStart();
+    void outdatedServerIsReportedOnceAndHintsUnknownMethods_data();
     void outdatedServerIsReportedOnceAndHintsUnknownMethods();
     void restartServerReconnectsAfterShutdown();
     void restartSurvivesShutdownWithoutReply();
@@ -269,7 +276,7 @@ void TstBelkaBackend::promptIsRefusedWhenAgentBlocked()
                                  });
     QTRY_VERIFY(called);
     QVERIFY(!ok);
-    QCOMPARE(error, QStringLiteral("agente bloqueado"));
+    QCOMPARE(error, QStringLiteral("blocked agent"));
 }
 
 void TstBelkaBackend::attachCommandConnectsTerminalToServer()
@@ -536,19 +543,28 @@ void TstBelkaBackend::outdatedRuleFollowsBinaryAndStart()
     QVERIFY(!backend::isServerOutdated(info(now.addSecs(-3600), local), missing));
 }
 
+void TstBelkaBackend::outdatedServerIsReportedOnceAndHintsUnknownMethods_data()
+{
+    QTest::addColumn<bool>("keyedErrors");
+    QTest::newRow("server without key") << false;
+    QTest::newRow("server with unknown_method key") << true;
+}
+
 void TstBelkaBackend::outdatedServerIsReportedOnceAndHintsUnknownMethods()
 {
+    QFETCH(bool, keyedErrors);
     QTemporaryDir dir;
     const QString socketPath = dir.path() + QStringLiteral("/fake.sock");
     qputenv("BELKA_SOCKET_PATH", socketPath.toLocal8Bit());
     FakeServer fake(socketPath, QJsonObject {{QStringLiteral("version"), QStringLiteral("0.1.0")}});
+    fake.m_keyedErrors = keyedErrors;
 
     backend::BelkaBackend agentBackend;
     QSignalSpy outdated(&agentBackend, &backend::AgentBackend::serverOutdated);
     agentBackend.start();
     QTRY_VERIFY(agentBackend.isConnected());
     QTRY_COMPARE(outdated.count(), 1);
-    QVERIFY(outdated.first().first().toString().contains(QStringLiteral("versão anterior")));
+    QVERIFY(outdated.first().first().toString().contains(QStringLiteral("earlier version")));
     QCOMPARE(agentBackend.serverVersion(), QStringLiteral("0.1.0"));
     QVERIFY(agentBackend.outdated());
 
@@ -559,7 +575,7 @@ void TstBelkaBackend::outdatedServerIsReportedOnceAndHintsUnknownMethods()
         listError = error;
     });
     QTRY_VERIFY(listed);
-    QVERIFY(listError.contains(QStringLiteral("versão anterior")));
+    QVERIFY(listError.contains(QStringLiteral("earlier version")));
     QCOMPARE(outdated.count(), 1);
 }
 

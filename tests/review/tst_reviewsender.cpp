@@ -85,7 +85,7 @@ void TstReviewSender::sendToAgentSucceeds()
     QCOMPARE(agent.lastPrompt, QStringLiteral("prompt"));
     QCOMPARE(spy.count(), 1);
     QVERIFY(spy.first().at(0).toBool());
-    QCOMPARE(spy.first().at(1).toString(), QStringLiteral("Revisão enviada ao agente"));
+    QCOMPARE(spy.first().at(1).toString(), QStringLiteral("Review sent to the agent"));
 }
 
 void TstReviewSender::sendToAgentReportsBackendFailure()
@@ -127,7 +127,7 @@ void TstReviewSender::sendToPullRequestPublishesEachComment()
 
     QTRY_COMPARE(spy.count(), 1);
     QVERIFY(spy.first().at(0).toBool());
-    QCOMPARE(spy.first().at(1).toString(), QStringLiteral("2 comentários publicados no PR #7"));
+    QCOMPARE(spy.first().at(1).toString(), QStringLiteral("2 comments posted on PR #7"));
 }
 
 }

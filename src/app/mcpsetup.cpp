@@ -75,7 +75,7 @@ QString installCommandText()
 
 QString installNoticeText()
 {
-    return QStringLiteral("Instale a Belka com o install.sh para ligar o MCP:");
+    return QCoreApplication::translate("McpSetup", "Install Belka with install.sh to connect the MCP:");
 }
 
 QString shellQuoted(const QString& text)
@@ -152,26 +152,26 @@ QString serverExecutable()
 
 QString agentSetupPromptText(const Launcher& launcher, const QString& agent)
 {
-    QString command = QStringLiteral("o comando %1").arg(shellQuoted(launcher.program));
+    QString command = QStringLiteral("the command %1").arg(shellQuoted(launcher.program));
     if (launcher.args.isEmpty())
-        command += QStringLiteral(" e nenhum argumento");
+        command += QStringLiteral(" and no arguments");
     else
-        command += QStringLiteral(" e os argumentos %1").arg(launcher.args.join(QLatin1Char(' ')));
+        command += QStringLiteral(" and the arguments %1").arg(launcher.args.join(QLatin1Char(' ')));
 
     QString prompt = QStringLiteral(
-        "Configure o servidor MCP da Belka IDE neste cliente de agente. Na configuração de MCP do seu cliente, "
-        "em escopo de usuário (vale para todos os projetos), registre um servidor chamado belka, do tipo stdio, "
-        "com %1. Não mexa em mais nada da configuração. Depois de registrar, avise a pessoa de que esta sessão "
-        "precisa ser reiniciada para carregar o servidor.")
+        "Set up the Belka IDE MCP server in this agent client. In your client's MCP configuration, "
+        "at user scope (applies to all projects), register a server named belka, of type stdio, "
+        "with %1. Do not change anything else in the configuration. After registering, tell the person that this "
+        "session must be restarted to load the server.")
                       .arg(command);
     if (agent == QLatin1String(kClaudeAgent)) {
         const QString server = shellQuoted(serverExecutable());
         prompt += QStringLiteral(
-            " Como este agente é o Claude Code, acrescente também em ~/.claude/settings.json, dentro de hooks, "
-            "estas três entradas, somando às que já existirem e sem apagar nada; cada uma é um grupo "
-            "{\"hooks\": [{\"type\": \"command\", \"command\": \"...\"}]} na lista do evento. Notification: "
+            " Since this agent is Claude Code, also add to ~/.claude/settings.json, inside hooks, "
+            "these three entries, alongside the existing ones and without deleting anything; each one is a group "
+            "{\"hooks\": [{\"type\": \"command\", \"command\": \"...\"}]} in the event's list. Notification: "
             "%1 report --status blocked. Stop: %1 report --status done. UserPromptSubmit: "
-            "%1 report --status working. Se alguma já existir, não duplique.")
+            "%1 report --status working. If one already exists, do not duplicate it.")
                       .arg(server);
     }
     return prompt;
