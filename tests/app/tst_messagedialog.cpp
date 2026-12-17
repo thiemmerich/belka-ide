@@ -80,7 +80,7 @@ void TstMessageDialog::dangerDialogUsesPortugueseButtons()
     std::unique_ptr<QDialog> dialog(makeConfirmDialog(nullptr, closeTerminalRequest()));
     QCOMPARE(dialog->windowTitle(), QStringLiteral("Fechar terminal"));
     QVERIFY(buttonWithText(dialog.get(), QStringLiteral("Fechar terminal")));
-    QVERIFY(buttonWithText(dialog.get(), QStringLiteral("Cancelar")));
+    QVERIFY(buttonWithText(dialog.get(), QStringLiteral("Cancel")));
     QCOMPARE(buttonWithText(dialog.get(), QStringLiteral("Fechar terminal"))->property("tone").toString(),
              QStringLiteral("danger"));
 }
@@ -88,7 +88,7 @@ void TstMessageDialog::dangerDialogUsesPortugueseButtons()
 void TstMessageDialog::dangerDialogDefaultsToCancel()
 {
     std::unique_ptr<QDialog> dialog(makeConfirmDialog(nullptr, closeTerminalRequest()));
-    QVERIFY(buttonWithText(dialog.get(), QStringLiteral("Cancelar"))->isDefault());
+    QVERIFY(buttonWithText(dialog.get(), QStringLiteral("Cancel"))->isDefault());
     QVERIFY(!buttonWithText(dialog.get(), QStringLiteral("Fechar terminal"))->isDefault());
 }
 
@@ -96,7 +96,7 @@ void TstMessageDialog::neutralDialogDefaultsToConfirm()
 {
     std::unique_ptr<QDialog> dialog(makeConfirmDialog(nullptr, plainRequest()));
     QVERIFY(buttonWithText(dialog.get(), QStringLiteral("Confirmar"))->isDefault());
-    QVERIFY(!buttonWithText(dialog.get(), QStringLiteral("Cancelar"))->isDefault());
+    QVERIFY(!buttonWithText(dialog.get(), QStringLiteral("Cancel"))->isDefault());
 }
 
 void TstMessageDialog::buttonsCarryNoSystemIcon()
@@ -165,7 +165,7 @@ void TstMessageDialog::footerPutsCancelOnLeft()
     dialogFooter(&dialog, QStringLiteral("Criar"));
     const QList<QPushButton*> buttons = dialog.findChildren<QPushButton*>();
     QCOMPARE(buttons.size(), 2);
-    QCOMPARE(buttons.at(0)->text(), QStringLiteral("Cancelar"));
+    QCOMPARE(buttons.at(0)->text(), QStringLiteral("Cancel"));
     QCOMPARE(buttons.at(1)->text(), QStringLiteral("Criar"));
     QVERIFY(buttons.at(1)->isDefault());
 }

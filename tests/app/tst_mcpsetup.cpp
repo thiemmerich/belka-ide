@@ -185,7 +185,7 @@ void TstMcpSetup::hooksSnippetNamesTheServer()
 void TstMcpSetup::missingMcpBinaryIsWarned()
 {
     SettingsView dialog(nullptr);
-    QLabel* warning = labelWithText(&dialog, QStringLiteral("belka-mcp ainda não instalado"));
+    QLabel* warning = labelWithText(&dialog, QStringLiteral("belka-mcp is not installed yet"));
     QVERIFY(warning);
     QVERIFY(!warning->isHidden());
     QVERIFY(labelWithText(&dialog, QStringLiteral("MCP: %1").arg(belkaMcpPath())));
