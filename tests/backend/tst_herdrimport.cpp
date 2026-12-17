@@ -1,6 +1,6 @@
 #include "backend/belkabackend.h"
-#include "backend/herdrimport.h"
-#include "herdr/herdrtypes.h"
+#include "backend/herdr/herdrimport.h"
+#include "backend/herdr/herdrprotocol.h"
 #include "server/controlserver.h"
 #include "server/serverstate.h"
 

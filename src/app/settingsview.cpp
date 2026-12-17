@@ -12,8 +12,8 @@
 #include "backend/agentbackend.h"
 #include "backend/belkabackend.h"
 #include "protocol/protocol.h"
-#include "herdr/herdrclient.h"
-#include "herdr/herdrtypes.h"
+#include "backend/herdr/herdrclient.h"
+#include "backend/herdr/herdrprotocol.h"
 
 #include <QButtonGroup>
 #include <QCoreApplication>

@@ -1,7 +1,7 @@
 #include "consoleview.h"
 
 #include "backend/agentbackend.h"
-#include "herdr/herdrtypes.h"
+#include "backend/herdr/herdrprotocol.h"
 #include "perf/perflog.h"
 #include "icons.h"
 #include "island.h"

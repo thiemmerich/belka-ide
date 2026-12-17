@@ -1,7 +1,7 @@
 #include "app/boardview.h"
 #include "app/noteitem.h"
 #include "backend/agentbackend.h"
-#include "herdr/herdrtypes.h"
+#include "backend/herdr/herdrprotocol.h"
 #include "theme/theme.h"
 #include "comboprobe.h"
 

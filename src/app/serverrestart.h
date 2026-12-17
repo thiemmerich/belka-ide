@@ -1,7 +1,7 @@
 #pragma once
 
 #include "app/messagedialog.h"
-#include "herdr/herdrtypes.h"
+#include "backend/herdr/herdrprotocol.h"
 
 #include <QString>
 

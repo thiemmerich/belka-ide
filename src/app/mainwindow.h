@@ -1,7 +1,7 @@
 #pragma once
 
 #include "git/worktreescanner.h"
-#include "herdr/herdrtypes.h"
+#include "backend/herdr/herdrprotocol.h"
 #include "protocol/protocol.h"
 
 #include <QElapsedTimer>

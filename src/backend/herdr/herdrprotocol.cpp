@@ -1,4 +1,4 @@
-#include "herdr/herdrtypes.h"
+#include "backend/herdr/herdrprotocol.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>

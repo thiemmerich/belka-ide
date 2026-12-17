@@ -2,7 +2,7 @@
 #include "app/agentinstructions.h"
 #include "app/toolrail.h"
 #include "backend/agentbackend.h"
-#include "herdr/herdrtypes.h"
+#include "backend/herdr/herdrprotocol.h"
 #include "theme/theme.h"
 
 #include <QCoreApplication>
