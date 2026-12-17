@@ -49,7 +49,7 @@ void TstServerRestart::noticeAppearsOnlyWhenOutdatedAndConnected()
 
     const app::ServerNotice notice =
         app::serverNotice(true, false, true, QStringLiteral("0.1.1"), QStringLiteral("0.2.0"));
-    QCOMPARE(notice.text, QStringLiteral("Servidor 0.1.1 · reiniciar para 0.2.0"));
+    QCOMPARE(notice.text, QStringLiteral("Server 0.1.1 · restart to use 0.2.0"));
     QVERIFY(!notice.busy);
 }
 
@@ -57,24 +57,24 @@ void TstServerRestart::noticeIsBusyWhileRestarting()
 {
     const app::ServerNotice notice =
         app::serverNotice(false, true, true, QStringLiteral("0.1.1"), QStringLiteral("0.2.0"));
-    QCOMPARE(notice.text, QStringLiteral("Reiniciando servidor…"));
+    QCOMPARE(notice.text, QStringLiteral("Restarting server…"));
     QVERIFY(notice.busy);
 }
 
 void TstServerRestart::restartButtonCountsWorkingTerminals()
 {
-    QCOMPARE(app::restartButtonText(0), QStringLiteral("Reiniciar servidor"));
-    QCOMPARE(app::restartButtonText(2), QStringLiteral("Reiniciar mesmo assim (2 trabalhando)"));
+    QCOMPARE(app::restartButtonText(0), QStringLiteral("Restart server"));
+    QCOMPARE(app::restartButtonText(2), QStringLiteral("Restart anyway (2 working)"));
 
     const ConfirmRequest idle = app::restartRequest(snapshotWith({agent(QStringLiteral("worker2"), herdr::AgentStatus::Idle)}),
                                                     true, QStringLiteral("0.1.1"), QStringLiteral("0.2.0"));
-    QCOMPARE(idle.confirmText, QStringLiteral("Reiniciar servidor"));
+    QCOMPARE(idle.confirmText, QStringLiteral("Restart server"));
 
     const ConfirmRequest busy = app::restartRequest(
         snapshotWith({agent(QStringLiteral("manager"), herdr::AgentStatus::Working),
                       agent(QStringLiteral("worker1"), herdr::AgentStatus::Working)}),
         true, QStringLiteral("0.1.1"), QStringLiteral("0.2.0"));
-    QCOMPARE(busy.confirmText, QStringLiteral("Reiniciar mesmo assim (2 trabalhando)"));
+    QCOMPARE(busy.confirmText, QStringLiteral("Restart anyway (2 working)"));
 }
 
 void TstServerRestart::requestListsOnlyLiveTerminals()
@@ -88,11 +88,11 @@ void TstServerRestart::requestListsOnlyLiveTerminals()
     QCOMPARE(request.rows.size(), 2);
     QCOMPARE(request.rows.at(0).label, QStringLiteral("manager · Belka IDE"));
     QVERIFY(request.rows.at(0).highlighted);
-    QCOMPARE(request.rows.at(0).status, QStringLiteral("trabalhando"));
-    QCOMPARE(request.rows.at(1).status, QStringLiteral("concluído"));
+    QCOMPARE(request.rows.at(0).status, QStringLiteral("working"));
+    QCOMPARE(request.rows.at(1).status, QStringLiteral("done"));
     QVERIFY(!request.rows.at(1).highlighted);
-    QCOMPARE(request.informative, QStringLiteral("Em execução: 0.1.1 · Esta janela: 0.2.0"));
-    QCOMPARE(request.listHeading, QStringLiteral("Estes terminais vão ser encerrados:"));
+    QCOMPARE(request.informative, QStringLiteral("Running: 0.1.1 · This window: 0.2.0"));
+    QCOMPARE(request.listHeading, QStringLiteral("These terminals will be closed:"));
 }
 
 void TstServerRestart::requestWarnsWhenNothingIsLive()
@@ -100,8 +100,8 @@ void TstServerRestart::requestWarnsWhenNothingIsLive()
     const ConfirmRequest request =
         app::restartRequest(snapshotWith({}), false, QString(), QStringLiteral("0.2.0"));
     QVERIFY(request.rows.isEmpty());
-    QCOMPARE(request.listHeading, QStringLiteral("Nenhum terminal aberto será encerrado."));
-    QCOMPARE(request.informative, QStringLiteral("Em execução: desconhecida · Esta janela: 0.2.0"));
+    QCOMPARE(request.listHeading, QStringLiteral("No open terminal will be closed."));
+    QCOMPARE(request.informative, QStringLiteral("Running: unknown · This window: 0.2.0"));
 }
 
 QTEST_MAIN(TstServerRestart)
