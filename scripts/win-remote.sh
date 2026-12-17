@@ -39,10 +39,10 @@ fi
 root="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 cd "$root"
 
+ssh "${ssh_opts[@]}" "$BELKA_WIN_HOST" "if exist $remote_src rmdir /s /q $remote_src" </dev/null
 git ls-files -co --exclude-standard \
     | tar -cf - -T - \
-    | ssh "${ssh_opts[@]}" "$BELKA_WIN_HOST" \
-        "if exist $remote_src rmdir /s /q $remote_src & mkdir $remote_src & tar -xf - -C $remote_src"
+    | ssh "${ssh_opts[@]}" "$BELKA_WIN_HOST" "mkdir $remote_src & tar -xf - -C $remote_src"
 
 args=""
 if [[ $test_run -eq 1 ]]; then
