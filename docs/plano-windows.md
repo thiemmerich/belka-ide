@@ -1,6 +1,6 @@
 # Plano do suporte a Windows
 
-Data: 17/12/2026. **Status: plano, aguardando aprovação.** Nenhum código de produção foi alterado. A implementação só começa depois da aprovação da pessoa.
+Data: 17/12/2026. **Status: aprovado em 17/12/2026; implementação na branch `feat/windows`, com PR próprio, antes do i18n.**
 
 Relaciona-se com a dúvida em aberto 5 de `contexto-inicial.md` (Multiplataforma) e com a decisão 4 de `plano-v2.md` ("Windows continua fora"). Essas duas decisões serão atualizadas na mesma mudança que aprovar este plano, não antes.
 
@@ -194,9 +194,9 @@ Ordem de dependência: F0 antes de todas. F1 e F2 antes de F3. F3 antes de F4 e 
 - Shells além do padrão: WSL e Git Bash como escolha da pessoa ficam para depois.
 - Agentes diferentes do Claude Code, como já estava decidido.
 
-## Decisões que a pessoa precisa tomar
+## Decisões tomadas (17/12/2026)
 
-1. **Instalador da primeira versão:** zip com `install.ps1` (recomendado) ou instalador Inno Setup já na primeira.
-2. **Shell padrão no Windows:** PowerShell (`powershell.exe`, recomendado) ou `cmd.exe`, com a escolha depois nas Configurações.
-3. **Herdr no Windows:** fica fora da primeira versão (recomendado), ou entra na F5 se o formato do pipe for confirmado.
-4. **Máquina Windows para teste manual:** sem ela, F3, F4 e F5 só são validadas pelo CI.
+1. **Instalador:** Inno Setup já na primeira versão (`setup.exe` com atalhos e desinstalador em "Adicionar ou remover programas"). O zip com `install.ps1` sai do plano; a F7 passa a gerar o instalador no `release.yml`.
+2. **Shell padrão no Windows:** PowerShell (`powershell.exe`).
+3. **Herdr no Windows:** fora da primeira versão; "Importar do herdr" fica desligado no Windows.
+4. **Teste manual:** a pessoa tem uma máquina Windows. F3, F4, F5 e F6 terminam com um roteiro de teste manual para ela.
