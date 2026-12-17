@@ -1808,6 +1808,32 @@ QStringList fakeClaudeCommand(const Harness& harness)
     return {fakeAgent, QStringLiteral("30")};
 }
 
+class ScopedEnvironment {
+public:
+    ScopedEnvironment(const QByteArray& name, const QString& value)
+        : m_name(name), m_wasSet(qEnvironmentVariableIsSet(name)), m_previous(qgetenv(name))
+    {
+        qputenv(name, value.toLocal8Bit());
+    }
+
+    ~ScopedEnvironment()
+    {
+        if (m_wasSet) {
+            qputenv(m_name, m_previous);
+        } else {
+            qunsetenv(m_name);
+        }
+    }
+
+    ScopedEnvironment(const ScopedEnvironment&) = delete;
+    ScopedEnvironment& operator=(const ScopedEnvironment&) = delete;
+
+private:
+    QByteArray m_name;
+    bool m_wasSet;
+    QByteArray m_previous;
+};
+
 bool isManagerInSnapshot(TestClient& client, const QString& terminalId)
 {
     const QJsonArray terminals = resultOf(client.request(QStringLiteral("state.snapshot")))
@@ -2013,6 +2039,9 @@ void TstServer::agentRefusesWhenOtherProgramIsInFront()
 void TstServer::agentStartOnShellSavesKnownCommand()
 {
     Harness harness;
+    fakeClaudeCommand(harness);
+    const ScopedEnvironment home(QByteArrayLiteral("HOME"), harness.workDir);
+    const ScopedEnvironment path(QByteArrayLiteral("PATH"), harness.workDir + QLatin1Char(':') + qEnvironmentVariable("PATH"));
     TestClient control(harness.socketPath);
     const QString spaceId = createSpace(control, harness);
     const QString terminalId = createTerminal(control, spaceId, {});
