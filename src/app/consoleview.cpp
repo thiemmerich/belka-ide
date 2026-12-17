@@ -22,6 +22,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
+#include "app/menustyle.h"
 #include <QPointer>
 #include <QMouseEvent>
 #include <QPainter>
@@ -1208,6 +1209,7 @@ struct ConsoleView::Private {
         const bool space = kindOf(item->data(0, kKindRole)) == RowKind::Space;
         const QString id = item->data(0, kIdRole).toString();
         auto* menu = new QMenu(tree);
+        applyMenuStyle(menu);
         menu->setAttribute(Qt::WA_DeleteOnClose);
         QAction* rename = menu->addAction(space ? QStringLiteral("Renomear space") : QStringLiteral("Renomear agente"));
         QObject::connect(rename, &QAction::triggered, tree, [this, space, id] { requestRename(space, id); });

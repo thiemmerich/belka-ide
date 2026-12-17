@@ -41,6 +41,7 @@
 #include <QEvent>
 #include <QFileInfo>
 #include <QMenu>
+#include "app/menustyle.h"
 #include <QSet>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -723,11 +724,7 @@ void MainWindow::showCounterMenu(herdr::AgentStatus status)
     });
 
     QMenu menu(this);
-    menu.setStyleSheet(QStringLiteral(
-        "QMenu { background: #2B2D30; color: #DFE1E5; border: 1px solid #43454A; padding: 4px; }"
-        "QMenu::item { padding: 4px 16px 4px 8px; border-radius: 4px; }"
-        "QMenu::item:selected { background: #2A4371; }"
-        "QMenu::item:disabled { color: #7F8691; background: transparent; }"));
+    applyMenuStyle(&menu);
     if (entries.isEmpty()) {
         menu.addAction(QStringLiteral("Nenhum agente"))->setEnabled(false);
     }
@@ -950,6 +947,7 @@ void MainWindow::changeEvent(QEvent* event)
 void MainWindow::showSpaceMenu(const QPoint& globalPos)
 {
     QMenu menu(this);
+    applyMenuStyle(&menu);
     const QString current = m_console->currentWorkspaceId();
     for (const herdr::Workspace& workspace : m_backend->snapshot().workspaces) {
         QAction* action = menu.addAction(workspace.label);

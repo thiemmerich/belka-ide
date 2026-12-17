@@ -29,6 +29,7 @@
 #include <QHideEvent>
 #include <QLabel>
 #include <QMenu>
+#include "app/menustyle.h"
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
@@ -1981,6 +1982,7 @@ GitToolView::GitToolView(QWidget* parent) : QWidget(parent), d(std::make_unique<
         if (const QTreeWidgetItem* item = d->tree->itemAt(pos); !item || !isFolder(item))
             return;
         QMenu menu(d->tree);
+        applyMenuStyle(&menu);
         menu.addAction(QStringLiteral("Expandir tudo"), [this] { d->setFoldersExpanded(true); });
         menu.addAction(QStringLiteral("Recolher tudo"), [this] { d->setFoldersExpanded(false); });
         menu.exec(d->tree->viewport()->mapToGlobal(pos));

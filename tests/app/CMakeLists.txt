@@ -21,3 +21,4 @@ belka_add_test(tst_agentinstructions SOURCES tst_agentinstructions.cpp LIBS belk
 belka_add_test(tst_accent SOURCES tst_accent.cpp LIBS belka_app)
 belka_add_test(tst_messagedialog SOURCES tst_messagedialog.cpp LIBS belka_app)
 belka_add_test(tst_serverrestart SOURCES tst_serverrestart.cpp LIBS belka_app)
+belka_add_test(tst_menustyle SOURCES tst_menustyle.cpp LIBS belka_app)
