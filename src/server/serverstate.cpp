@@ -1,6 +1,7 @@
 #include "perf/perflog.h"
 #include "server/serverstate.h"
 
+#include "server/agentdetector.h"
 #include "server/serverlog.h"
 #include "server/terminalsession.h"
 
@@ -66,6 +67,26 @@ bool isPlainShell(const QStringList& command)
         return true;
     }
     return command.size() == 1 && (command.first() == defaultShell() || isShellName(QFileInfo(command.first()).fileName()));
+}
+
+QString agentCommandError(const QStringList& command)
+{
+    if (command.isEmpty() || command.first().isEmpty()) {
+        return QStringLiteral("comando vazio");
+    }
+    if (agentForProcess(command.first()).isEmpty()) {
+        return QStringLiteral("o comando precisa começar por um agente conhecido, como claude ou codex");
+    }
+    static const QString metacharacters = QStringLiteral(";&|`<>\r\n");
+    for (const QString& argument : command) {
+        const bool unsafe = argument.contains(QStringLiteral("$(")) ||
+                            std::any_of(argument.cbegin(), argument.cend(),
+                                        [](QChar c) { return metacharacters.contains(c); });
+        if (unsafe) {
+            return QStringLiteral("o comando tem caracteres de shell não permitidos");
+        }
+    }
+    return {};
 }
 
 QString shellQuoted(const QString& argument)
@@ -189,7 +210,9 @@ ServerState::ServerState(const QString& dataDir, const QString& socketPath, QObj
         m_spaces.insert(space.id, space);
     }
     for (const StoredTerminal& stored : m_store->loadTerminals()) {
-        m_terminals.insert(stored.terminal.id, Entry {stored.terminal, stored.command, nullptr, {}});
+        protocol::Terminal terminal = stored.terminal;
+        terminal.agentCommand = isPlainShell(stored.command) ? QString() : stored.command.join(QLatin1Char(' '));
+        m_terminals.insert(terminal.id, Entry {terminal, stored.command, nullptr, {}});
     }
     m_ready = true;
     log(QStringLiteral("estado carregado: %1 spaces, %2 terminais").arg(m_spaces.size()).arg(m_terminals.size()));
@@ -372,6 +395,7 @@ Result<protocol::Terminal> ServerState::createTerminal(const QString& spaceId, c
     }
     entry.terminal.order = order;
     entry.command = argv;
+    entry.terminal.agentCommand = isPlainShell(argv) ? QString() : argv.join(QLatin1Char(' '));
 
     if (!m_store->saveTerminal({entry.terminal, entry.command})) {
         return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
@@ -1119,14 +1143,20 @@ Result<protocol::Terminal> ServerState::setTerminalManager(const QString& termin
     return R::success(it->terminal);
 }
 
-Result<protocol::Terminal> ServerState::startAgent(const QString& terminalId)
+Result<protocol::Terminal> ServerState::startAgent(const QString& terminalId,
+                                                   const std::optional<QStringList>& agentCommand)
 {
     using R = Result<protocol::Terminal>;
-    const auto it = m_terminals.constFind(terminalId);
-    if (it == m_terminals.constEnd()) {
+    const auto it = m_terminals.find(terminalId);
+    if (it == m_terminals.end()) {
         return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
     }
-    if (isPlainShell(it->command)) {
+    if (agentCommand) {
+        const QString error = agentCommandError(*agentCommand);
+        if (!error.isEmpty()) {
+            return R::failure(QStringLiteral("bad_request"), error);
+        }
+    } else if (isPlainShell(it->command)) {
         return R::failure(QStringLiteral("bad_request"), QStringLiteral("o terminal não tem comando de agente"));
     }
     if (it->session) {
@@ -1139,11 +1169,44 @@ Result<protocol::Terminal> ServerState::startAgent(const QString& terminalId)
         if (!it->session->shellInForeground()) {
             return R::failure(QStringLiteral("bad_request"), QStringLiteral("há outro programa rodando nesse terminal"));
         }
+        if (agentCommand && !useAgentCommand(*it, *agentCommand)) {
+            return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+        }
         it->session->write(shellLine(it->command));
         return R::success(it->terminal);
     }
+    if (agentCommand && !useAgentCommand(*it, *agentCommand)) {
+        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+    }
     const bool resume = !it->terminal.agentSession.isEmpty();
     return restartTerminal(terminalId, resume, it->terminal.cols, it->terminal.rows);
+}
+
+Result<protocol::Terminal> ServerState::forgetAgentCommand(const QString& terminalId)
+{
+    using R = Result<protocol::Terminal>;
+    const auto it = m_terminals.find(terminalId);
+    if (it == m_terminals.end()) {
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("terminal não encontrado"));
+    }
+    if (!it->terminal.agent.isEmpty()) {
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("desligue o agente antes de esquecer o comando"));
+    }
+    if (!useAgentCommand(*it, {defaultShell()})) {
+        return R::failure(QStringLiteral("internal"), QStringLiteral("falha ao gravar no banco"));
+    }
+    return R::success(it->terminal);
+}
+
+bool ServerState::useAgentCommand(Entry& entry, const QStringList& command)
+{
+    entry.command = command;
+    entry.terminal.agentCommand = isPlainShell(command) ? QString() : command.join(QLatin1Char(' '));
+    if (!persist(entry)) {
+        return false;
+    }
+    emit terminalUpdated(protocol::toJson(entry.terminal));
+    return true;
 }
 
 Result<Empty> ServerState::stopAgent(const QString& terminalId)

@@ -78,7 +78,8 @@ QJsonObject toJson(const Terminal& terminal)
             {QStringLiteral("order"), terminal.order},
             {QStringLiteral("canWriteGeneral"), terminal.canWriteGeneral},
             {QStringLiteral("mcpConnected"), terminal.mcpConnected},
-            {QStringLiteral("manager"), terminal.manager}};
+            {QStringLiteral("manager"), terminal.manager},
+            {QStringLiteral("agentCommand"), orNull(terminal.agentCommand)}};
 }
 
 QJsonObject toJson(const Snapshot& snapshot)
@@ -134,6 +135,7 @@ std::optional<Terminal> terminalFromJson(const QJsonObject& object)
     terminal.canWriteGeneral = object.value(QStringLiteral("canWriteGeneral")).toBool(false);
     terminal.mcpConnected = object.value(QStringLiteral("mcpConnected")).toBool(false);
     terminal.manager = object.value(QStringLiteral("manager")).toBool(false);
+    terminal.agentCommand = object.value(QStringLiteral("agentCommand")).toString();
     return terminal;
 }
 

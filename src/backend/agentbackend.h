@@ -75,6 +75,11 @@ public:
         Q_UNUSED(paneId); Q_UNUSED(manager);
         done(false, {}, unsupported());
     }
+    virtual void forgetAgentCommand(const QString& paneId, Done done)
+    {
+        Q_UNUSED(paneId);
+        done(false, {}, unsupported());
+    }
     virtual bool supportsNotes() const { return false; }
     virtual void listNotes(const QString& boardId, NotesDone done) { Q_UNUSED(boardId); done(false, {}, unsupported()); }
     virtual void listDoneNotes(const QString& boardId, NotesDone done) { Q_UNUSED(boardId); done(false, {}, unsupported()); }

@@ -269,7 +269,8 @@ QJsonObject McpServer::initialize(const QJsonValue& id, const QJsonObject& param
             "terminais (peça à pessoa); não leia o código nem o banco da Belka para descobrir como fazer algo. "
             "Manager: só o manager marcado no space usa open_agent, start_agent, stop_agent e clear_agent, e só "
             "com a pessoa pedindo. Desligue só agente ocioso; limpe só depois de conferir a entrega. Sem manager "
-            "marcado, peça à pessoa. "
+            "marcado, peça à pessoa. start_agent aceita command, um comando de agente conhecido, para ligar um terminal de shell; "
+            "o comando fica salvo nele. "
             "Workers sem memória: brief e entrega ficam em arquivo; a entrega termina com a linha FIM; uma tarefa "
             "por worker de cada vez. Estado ocioso não prova entrega: confira o git log e o diff. Só mande /clear ao "
             "worker depois de conferir a entrega, com ele ocioso e sem shell rodando.")},
@@ -301,6 +302,8 @@ QJsonObject McpServer::toolsList(const QJsonValue& id) const
                                   {QStringLiteral("base"), stringProp(QStringLiteral("Branch base da revisão, como main. Vazio: a Belka descobre a base sozinha."))}};
     QJsonObject worktreePathProps {{QStringLiteral("path"), stringProp(QStringLiteral("Pasta da worktree a tirar da revisão."))}};
     QJsonObject agentNameProps {{QStringLiteral("name"), stringProp(QStringLiteral("Nome do terminal, como agent-belka-worker1, ou o id que list_agents mostra."))}};
+    QJsonObject startAgentProps {{QStringLiteral("name"), stringProp(QStringLiteral("Nome do terminal, como agent-belka-worker1, ou o id que list_agents mostra."))},
+                                 {QStringLiteral("command"), stringProp(QStringLiteral("Comando do agente para um terminal de shell, como `claude --model haiku`. Fica salvo no terminal; depois basta `start_agent` com o nome."))}};
     QJsonObject readAgentProps {{QStringLiteral("name"), stringProp(QStringLiteral("Nome do terminal, como agent-belka-worker1, ou o id que list_agents mostra."))},
                                 {QStringLiteral("lines"), intProp(QStringLiteral("Quantas linhas da tela, de 1 a 200. Padrão: 30."))}};
     QJsonObject promptAgentProps {{QStringLiteral("name"), stringProp(QStringLiteral("Nome do terminal, como agent-belka-worker1, ou o id que list_agents mostra."))},
@@ -360,7 +363,7 @@ QJsonObject McpServer::toolsList(const QJsonValue& id) const
         openAgentProps, QJsonArray {QStringLiteral("name")}));
     tools.append(tool(QStringLiteral("start_agent"),
         QStringLiteral("Liga o agente de um terminal parado ou sem agente rodando. Só o manager do space pode usar."),
-        agentNameProps, QJsonArray {QStringLiteral("name")}));
+        startAgentProps, QJsonArray {QStringLiteral("name")}));
     tools.append(tool(QStringLiteral("stop_agent"),
         QStringLiteral("Encerra o agente ocioso de um terminal com /exit. Só o manager do space pode usar, e só quando a pessoa pedir."),
         agentNameProps, QJsonArray {QStringLiteral("name")}));
@@ -766,7 +769,10 @@ void McpServer::openAgent(const QJsonObject& args, QString* text, bool* isError)
 
 void McpServer::startAgent(const QJsonObject& args, QString* text, bool* isError) const
 {
-    managerAction(QStringLiteral("agent.start"), args, QStringLiteral("Agente ligado: %1."), text, isError);
+    QJsonObject extra;
+    if (args.contains(QStringLiteral("command")))
+        extra.insert(QStringLiteral("command"), args.value(QStringLiteral("command")).toString().trimmed());
+    managerAction(QStringLiteral("agent.start"), args, QStringLiteral("Agente ligado: %1."), text, isError, extra);
 }
 
 void McpServer::stopAgent(const QJsonObject& args, QString* text, bool* isError) const
@@ -780,7 +786,7 @@ void McpServer::clearAgent(const QJsonObject& args, QString* text, bool* isError
 }
 
 void McpServer::managerAction(const QString& method, const QJsonObject& args, const QString& done, QString* text,
-                              bool* isError) const
+                              bool* isError, const QJsonObject& extra) const
 {
     QString error;
     const std::optional<protocol::Terminal> agent = findAgent(args.value(QStringLiteral("name")).toString().trimmed(), &error);
@@ -788,7 +794,9 @@ void McpServer::managerAction(const QString& method, const QJsonObject& args, co
         fail(text, isError, error);
         return;
     }
-    const BoardClient::Reply reply = m_board->request(method, {{QStringLiteral("terminalId"), agent->id}});
+    QJsonObject params = extra;
+    params.insert(QStringLiteral("terminalId"), agent->id);
+    const BoardClient::Reply reply = m_board->request(method, params);
     if (!reply.ok) {
         fail(text, isError, agentFailure(reply.errorCode, reply.errorMessage));
         return;
