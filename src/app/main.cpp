@@ -12,12 +12,17 @@
 #include <QTextStream>
 #include <QTimer>
 
-#ifndef Q_OS_WIN
+#ifdef Q_OS_WIN
+#include <process.h>
+#include <windows.h>
+#else
 #include <unistd.h>
 #endif
 
 #include <cstdio>
 #include <cstring>
+#include <iterator>
+#include <string>
 #include <vector>
 
 #ifdef Q_OS_MACOS
@@ -26,11 +31,10 @@
 
 namespace {
 
+#ifndef Q_OS_WIN
 QString executablePath(const char* argv0)
 {
-#ifdef Q_OS_WIN
-    return QCoreApplication::applicationFilePath();
-#elif defined(Q_OS_MACOS)
+#ifdef Q_OS_MACOS
     char buffer[4096];
     uint32_t size = sizeof buffer;
     if (_NSGetExecutablePath(buffer, &size) == 0) {
@@ -44,15 +48,46 @@ QString executablePath(const char* argv0)
 #endif
     return QFileInfo(QString::fromLocal8Bit(argv0)).canonicalFilePath();
 }
+#endif
+
+#ifdef Q_OS_WIN
+std::wstring quotedArgument(const QString& text)
+{
+    const QString argument = text.isEmpty() || text.contains(QLatin1Char(' '))
+                                 ? QLatin1Char('"') + text + QLatin1Char('"')
+                                 : text;
+    return argument.toStdWString();
+}
 
 int runMcp(int argc, char** argv)
 {
-#ifdef Q_OS_WIN
-    Q_UNUSED(argc)
-    Q_UNUSED(argv)
-    QTextStream(stderr) << QStringLiteral("belka-mcp is not supported yet on Windows") << Qt::endl;
-    return 1;
+    wchar_t self[32768];
+    const DWORD length = GetModuleFileNameW(nullptr, self, static_cast<DWORD>(std::size(self)));
+    if (length == 0) {
+        QTextStream(stderr) << QStringLiteral("belka-mcp: cannot locate this program") << Qt::endl;
+        return 1;
+    }
+    const std::wstring mcpPath = (QFileInfo(QString::fromWCharArray(self, static_cast<qsizetype>(length)))
+                                      .absolutePath() + QStringLiteral("/belka-mcp.exe")).toStdWString();
+    std::vector<std::wstring> words {quotedArgument(QString::fromStdWString(mcpPath))};
+    for (int i = 2; i < argc; ++i) {
+        words.push_back(quotedArgument(QString::fromLocal8Bit(argv[i])));
+    }
+    std::vector<const wchar_t*> arguments;
+    for (const std::wstring& word : words) {
+        arguments.push_back(word.c_str());
+    }
+    arguments.push_back(nullptr);
+    const intptr_t status = _wspawnv(_P_WAIT, mcpPath.c_str(), arguments.data());
+    if (status == -1) {
+        std::perror("belka-mcp");
+        return 1;
+    }
+    return static_cast<int>(status);
+}
 #else
+int runMcp(int argc, char** argv)
+{
     const QString mcpPath = QFileInfo(executablePath(argv[0])).absolutePath() + QStringLiteral("/belka-mcp");
     const QByteArray mcpPathBytes = QFile::encodeName(mcpPath);
     std::vector<char*> arguments {const_cast<char*>(mcpPathBytes.constData())};
@@ -63,8 +98,8 @@ int runMcp(int argc, char** argv)
     execv(mcpPathBytes.constData(), arguments.data());
     std::perror("belka-mcp");
     return 1;
-#endif
 }
+#endif
 
 }
 
