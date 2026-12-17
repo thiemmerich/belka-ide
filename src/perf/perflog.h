@@ -13,6 +13,7 @@
 #    define NOMINMAX
 #  endif
 #  include <windows.h>
+#  undef small // rpcndr.h defines small as char, which breaks the libvterm struct fields
 #else
 #  include <time.h>
 #endif

@@ -9,7 +9,11 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#ifdef Q_OS_WIN
+#include <sys/utime.h>
+#else
 #include <sys/time.h>
+#endif
 
 using belka::git::DiscoveredWorktree;
 using belka::git::discoverWorktrees;
@@ -66,10 +70,15 @@ void setOldGitTimes(const QString& worktree, const QString& date)
     const QStringList files = QString::fromUtf8(git.readAllStandardOutput()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
     QCOMPARE(files.size(), 2);
     const auto seconds = static_cast<time_t>(QDate::fromString(date, Qt::ISODate).startOfDay().toSecsSinceEpoch());
-    const timeval times[2] {{seconds, 0}, {seconds, 0}};
     for (const QString& file : files) {
         const QByteArray path = QDir(worktree).absoluteFilePath(file).toLocal8Bit();
+#ifdef Q_OS_WIN
+        __utimbuf64 times {seconds, seconds};
+        QVERIFY2(_utime64(path.constData(), &times) == 0, path.constData());
+#else
+        const timeval times[2] {{seconds, 0}, {seconds, 0}};
         QVERIFY2(::utimes(path.constData(), times) == 0, path.constData());
+#endif
     }
 }
 
