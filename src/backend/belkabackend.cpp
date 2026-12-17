@@ -12,9 +12,42 @@
 
 #include <utility>
 
+#ifdef Q_OS_WIN
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 namespace belka::backend {
 
 namespace {
+
+#ifdef Q_OS_WIN
+bool createDetached(const QString& executable, DWORD flags)
+{
+    std::wstring commandLine = L"\"" + executable.toStdWString() + L"\"";
+    STARTUPINFOW startup {};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process {};
+    const BOOL created = CreateProcessW(nullptr, commandLine.data(), nullptr, nullptr, FALSE, flags,
+                                        nullptr, nullptr, &startup, &process);
+    if (created) {
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+    }
+    return created;
+}
+
+bool startServerDetached(const QString& executable)
+{
+    const DWORD flags = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB;
+    if (createDetached(executable, flags)) {
+        return true;
+    }
+    return GetLastError() == ERROR_ACCESS_DENIED
+           && createDetached(executable, DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
+}
+#endif
 
 constexpr int kFastRetryMs = 100;
 constexpr int kReconnectMs = 2000;
@@ -832,7 +865,12 @@ void BelkaBackend::handleConnectFailed()
 {
     if (!m_lastLaunch.isValid() || m_lastLaunch.elapsed() >= kLaunchGapMs) {
         m_lastLaunch.start();
-        if (!QProcess::startDetached(serverExecutable(), {})) {
+#ifdef Q_OS_WIN
+        const bool started = startServerDetached(serverExecutable());
+#else
+        const bool started = QProcess::startDetached(serverExecutable(), {});
+#endif
+        if (!started) {
             emit errorOccurred(QCoreApplication::translate("BelkaBackend", "could not start belka-server"));
         }
         if (installed::serverOutsideInstall() && !m_installWarned) {
