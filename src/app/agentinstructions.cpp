@@ -1,5 +1,6 @@
 #include "agentinstructions.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -131,7 +132,8 @@ bool writeFile(const QString& path, const QString& content, QString* error)
     const QFileInfo info(path);
     if (!QDir().mkpath(info.absolutePath())) {
         if (error)
-            *error = QStringLiteral("Não foi possível criar a pasta %1").arg(info.absolutePath());
+            *error = QCoreApplication::translate("AgentInstructions", "Could not create the folder %1")
+                         .arg(info.absolutePath());
         return false;
     }
     QSaveFile file(path);

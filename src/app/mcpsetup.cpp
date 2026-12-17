@@ -75,7 +75,7 @@ QString installCommandText()
 
 QString installNoticeText()
 {
-    return QStringLiteral("Instale a Belka com o install.sh para ligar o MCP:");
+    return QCoreApplication::translate("McpSetup", "Install Belka with install.sh to connect the MCP:");
 }
 
 QString shellQuoted(const QString& text)
