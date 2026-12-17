@@ -52,6 +52,18 @@ void makeRepository(const QString& path)
     runGit(path, {QStringLiteral("commit"), QStringLiteral("-q"), QStringLiteral("-m"), QStringLiteral("init")});
 }
 
+void makeDirectoryLink(const QString& target, const QString& link)
+{
+#ifdef Q_OS_WIN
+    // QFile::link cria um atalho .lnk no Windows, não um link de pasta.
+    runCommand(QStringLiteral("cmd"), QDir::currentPath(),
+               {QStringLiteral("/c"), QStringLiteral("mklink"), QStringLiteral("/J"),
+                QDir::toNativeSeparators(link), QDir::toNativeSeparators(target)});
+#else
+    QVERIFY(QFile::link(target, link));
+#endif
+}
+
 void addWorktree(const QString& repo, const QString& path, const QString& branch)
 {
     QDir().mkpath(QFileInfo(path).dir().absolutePath());
@@ -188,7 +200,7 @@ void TstWorktreeDiscovery::mainCheckoutsOnlyWhenRequested()
     makeRepository(space + QStringLiteral("/RepoA"));
     makeRepository(space + QStringLiteral("/.worktrees/t3/Deep"));
     makeRepository(m_dir.path() + QStringLiteral("/ext/RepoB"));
-    QVERIFY(QFile::link(m_dir.path() + QStringLiteral("/ext/RepoB"), space + QStringLiteral("/RepoB")));
+    makeDirectoryLink(m_dir.path() + QStringLiteral("/ext/RepoB"), space + QStringLiteral("/RepoB"));
 
     QVERIFY(discoverWorktrees(space, {QStringLiteral("*")}).isEmpty());
     const QList<DiscoveredWorktree> found = discoverWorktrees(space, {QStringLiteral("*")}, true);
