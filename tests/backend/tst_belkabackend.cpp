@@ -231,7 +231,7 @@ void TstBelkaBackend::promptIsRefusedWhenAgentBlocked()
                                  });
     QTRY_VERIFY(called);
     QVERIFY(!ok);
-    QCOMPARE(error, QStringLiteral("agente bloqueado"));
+    QCOMPARE(error, QStringLiteral("blocked agent"));
 }
 
 void TstBelkaBackend::attachCommandConnectsTerminalToServer()
@@ -510,7 +510,7 @@ void TstBelkaBackend::outdatedServerIsReportedOnceAndHintsUnknownMethods()
     agentBackend.start();
     QTRY_VERIFY(agentBackend.isConnected());
     QTRY_COMPARE(outdated.count(), 1);
-    QVERIFY(outdated.first().first().toString().contains(QStringLiteral("versão anterior")));
+    QVERIFY(outdated.first().first().toString().contains(QStringLiteral("earlier version")));
     QCOMPARE(agentBackend.serverVersion(), QStringLiteral("0.1.0"));
     QVERIFY(agentBackend.outdated());
 
@@ -521,7 +521,7 @@ void TstBelkaBackend::outdatedServerIsReportedOnceAndHintsUnknownMethods()
         listError = error;
     });
     QTRY_VERIFY(listed);
-    QVERIFY(listError.contains(QStringLiteral("versão anterior")));
+    QVERIFY(listError.contains(QStringLiteral("earlier version")));
     QCOMPARE(outdated.count(), 1);
 }
 

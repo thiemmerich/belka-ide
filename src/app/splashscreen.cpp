@@ -60,7 +60,7 @@ void SplashScreen::bind(backend::AgentBackend* source)
         markReady();
         return;
     }
-    setProgress(kStartingPercent, QStringLiteral("Iniciando servidor…"));
+    setProgress(kStartingPercent, tr("Starting server…"));
 }
 
 void SplashScreen::setTimeLimitMs(int ms)
@@ -76,7 +76,7 @@ void SplashScreen::setMinimumDurationMs(int ms)
 void SplashScreen::onConnectedChanged(bool connected)
 {
     if (connected && !m_ready)
-        setProgress(kLoadingPercent, QStringLiteral("Carregando spaces…"));
+        setProgress(kLoadingPercent, tr("Loading spaces…"));
 }
 
 void SplashScreen::onSnapshotChanged()
@@ -88,7 +88,7 @@ void SplashScreen::onSnapshotChanged()
 void SplashScreen::markReady()
 {
     m_ready = true;
-    setProgress(kDonePercent, QStringLiteral("Pronto"));
+    setProgress(kDonePercent, tr("Ready"));
     tryFinish();
 }
 
@@ -153,7 +153,7 @@ void SplashScreen::paintEvent(QPaintEvent* event)
     painter.setFont(theme::uiFont(9));
     painter.setPen(theme::statusIdle);
     painter.drawText(QRect(0, 276, width(), 22), Qt::AlignHCenter | Qt::AlignVCenter,
-                     QStringLiteral("Versão %1").arg(QCoreApplication::applicationVersion()));
+                     tr("Version %1").arg(QCoreApplication::applicationVersion()));
     painter.drawText(QRect(0, 326, width(), 22), Qt::AlignHCenter | Qt::AlignVCenter, m_status);
 
     painter.fillRect(QRect(0, height() - kBarHeight, width() * m_progress / 100, kBarHeight), kProgress);

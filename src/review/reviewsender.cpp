@@ -1,5 +1,6 @@
 #include "review/reviewsender.h"
 
+#include <QCoreApplication>
 #include <QProcess>
 
 #include <functional>
@@ -88,11 +89,11 @@ void ReviewSender::setBackend(backend::AgentBackend* backend)
 void ReviewSender::sendToAgent(const QString& paneId, const QString& prompt, const QString&)
 {
     if (!d->backend) {
-        emit finished(false, QStringLiteral("Nenhum backend de agentes"));
+        emit finished(false, QCoreApplication::translate("ReviewSender", "No agent backend"));
         return;
     }
     d->backend->prompt(paneId, prompt, [this](bool ok, const QString&, const QString& error) {
-        emit finished(ok, ok ? QStringLiteral("Revisão enviada ao agente") : error);
+        emit finished(ok, ok ? QCoreApplication::translate("ReviewSender", "Review sent to the agent") : error);
     });
 }
 
@@ -130,7 +131,7 @@ void ReviewSender::sendToPullRequest(int pullRequest, const QList<PullRequestCom
             std::weak_ptr<std::function<void(int)>> weakStep = step;
             *step = [this, weakStep, pullRequest, comments, workingDirectory, programOverride, slug, commit](int index) {
                 if (index == comments.size()) {
-                    emit finished(true, QStringLiteral("%1 comentários publicados no PR #%2")
+                    emit finished(true, QCoreApplication::translate("ReviewSender", "%1 comments posted on PR #%2")
                                             .arg(comments.size())
                                             .arg(pullRequest));
                     return;

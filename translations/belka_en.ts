@@ -2,10 +2,102 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en" sourcelanguage="en">
 <context>
+    <name>AgentInstructions</name>
+    <message>
+        <source>Could not create the folder %1</source>
+        <translation>Could not create the folder %1</translation>
+    </message>
+</context>
+<context>
+    <name>BelkaBackend</name>
+    <message>
+        <source>blocked agent</source>
+        <translation>blocked agent</translation>
+    </message>
+    <message>
+        <source>invalid response from belka-server</source>
+        <translation>invalid response from belka-server</translation>
+    </message>
+    <message>
+        <source>The running belka-server is from an earlier version. Restart the server to use the new features; open terminals will be closed.</source>
+        <translation>The running belka-server is from an earlier version. Restart the server to use the new features; open terminals will be closed.</translation>
+    </message>
+    <message>
+        <source>belka-server did not come back after the restart; trying again</source>
+        <translation>belka-server did not come back after the restart; trying again</translation>
+    </message>
+    <message>
+        <source>could not start belka-server</source>
+        <translation>could not start belka-server</translation>
+    </message>
+    <message>
+        <source>belka-server is running from inside the AppImage: it stops when the window closes. Run install.sh to fix it.</source>
+        <translation>belka-server is running from inside the AppImage: it stops when the window closes. Run install.sh to fix it.</translation>
+    </message>
+    <message>
+        <source>belka-server is not responding; trying again</source>
+        <translation>belka-server is not responding; trying again</translation>
+    </message>
+    <message>
+        <source>belka-server is not connected</source>
+        <translation>belka-server is not connected</translation>
+    </message>
+    <message>
+        <source>connection to belka-server dropped</source>
+        <translation>connection to belka-server dropped</translation>
+    </message>
+</context>
+<context>
+    <name>CloseSpaceDialog</name>
+    <message>
+        <source>%1 (blocked)</source>
+        <translation>%1 (blocked)</translation>
+    </message>
+    <message>
+        <source>%1 (working)</source>
+        <translation>%1 (working)</translation>
+    </message>
+    <message numerus="yes">
+        <source>The %n terminal(s) of this space will be closed, including the running agent(s).</source>
+        <translation>
+            <numerusform>The %n terminal of this space will be closed, including the running agent.</numerusform>
+            <numerusform>The %n terminals of this space will be closed, including the running agents.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>and %1 more</source>
+        <translation>and %1 more</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n board note(s) of this space will also be deleted.</source>
+        <translation>
+            <numerusform>%n board note of this space will also be deleted.</numerusform>
+            <numerusform>%n board notes of this space will also be deleted.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>DialogFrame</name>
     <message>
         <source>Cancel</source>
         <translation>Cancel</translation>
+    </message>
+</context>
+<context>
+    <name>ImportDialog</name>
+    <message numerus="yes">
+        <source>%n agent(s)</source>
+        <translation>
+            <numerusform>%n agent</numerusform>
+            <numerusform>%n agents</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>McpSetup</name>
+    <message>
+        <source>Install Belka with install.sh to connect the MCP:</source>
+        <translation>Install Belka with install.sh to connect the MCP:</translation>
     </message>
 </context>
 <context>
@@ -17,6 +109,172 @@
     <message>
         <source>Cancel</source>
         <translation>Cancel</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewSender</name>
+    <message>
+        <source>No agent backend</source>
+        <translation>No agent backend</translation>
+    </message>
+    <message>
+        <source>Review sent to the agent</source>
+        <translation>Review sent to the agent</translation>
+    </message>
+    <message>
+        <source>%1 comments posted on PR #%2</source>
+        <translation>%1 comments posted on PR #%2</translation>
+    </message>
+</context>
+<context>
+    <name>ServerRestart</name>
+    <message>
+        <source>working</source>
+        <translation>working</translation>
+    </message>
+    <message>
+        <source>blocked</source>
+        <translation>blocked</translation>
+    </message>
+    <message>
+        <source>done</source>
+        <translation>done</translation>
+    </message>
+    <message>
+        <source>idle</source>
+        <translation>idle</translation>
+    </message>
+    <message>
+        <source>Restarting server…</source>
+        <translation>Restarting server…</translation>
+    </message>
+    <message>
+        <source>previous</source>
+        <translation>previous</translation>
+    </message>
+    <message>
+        <source>Server %1 · restart to use %2</source>
+        <translation>Server %1 · restart to use %2</translation>
+    </message>
+    <message>
+        <source>Restart anyway (%1 working)</source>
+        <translation>Restart anyway (%1 working)</translation>
+    </message>
+    <message>
+        <source>Restart server</source>
+        <translation>Restart server</translation>
+    </message>
+    <message>
+        <source>Restart the server</source>
+        <translation>Restart the server</translation>
+    </message>
+    <message>
+        <source>The running server is from an earlier version. Restart to use the new features.</source>
+        <translation>The running server is from an earlier version. Restart to use the new features.</translation>
+    </message>
+    <message>
+        <source>Restarts belka-server. Use it to unstick a server with a problem.</source>
+        <translation>Restarts belka-server. Use it to unstick a server with a problem.</translation>
+    </message>
+    <message>
+        <source>Running: %1 · This window: %2</source>
+        <translation>Running: %1 · This window: %2</translation>
+    </message>
+    <message>
+        <source>unknown</source>
+        <translation>unknown</translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation>Not now</translation>
+    </message>
+    <message>
+        <source>No open terminal will be closed.</source>
+        <translation>No open terminal will be closed.</translation>
+    </message>
+    <message>
+        <source>These terminals will be closed:</source>
+        <translation>These terminals will be closed:</translation>
+    </message>
+    <message>
+        <source>Files, worktrees, board and activities stay. The agents&apos; conversations can be resumed (in Claude Code, claude --resume).</source>
+        <translation>Files, worktrees, board and activities stay. The agents&apos; conversations can be resumed (in Claude Code, claude --resume).</translation>
+    </message>
+</context>
+<context>
+    <name>SpaceConfigDialog</name>
+    <message>
+        <source>+%1 changes</source>
+        <translation>+%1 changes</translation>
+    </message>
+</context>
+<context>
+    <name>belka::app::CloseSpaceDialog</name>
+    <message>
+        <source>Close the space %1?</source>
+        <translation>Close the space %1?</translation>
+    </message>
+    <message>
+        <source>Files and worktrees on disk are not deleted.</source>
+        <translation>Files and worktrees on disk are not deleted.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Close space</source>
+        <translation>Close space</translation>
+    </message>
+</context>
+<context>
+    <name>belka::app::ImportDialog</name>
+    <message>
+        <source>Import from herdr</source>
+        <translation>Import from herdr</translation>
+    </message>
+    <message>
+        <source>Choose the herdr spaces to create in Belka. Agents with a session come back with claude --resume.</source>
+        <translation>Choose the herdr spaces to create in Belka. Agents with a session come back with claude --resume.</translation>
+    </message>
+    <message>
+        <source> (already exists)</source>
+        <translation> (already exists)</translation>
+    </message>
+    <message>
+        <source>No spaces in herdr to import.</source>
+        <translation>No spaces in herdr to import.</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Import</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>No space selected.</source>
+        <translation>No space selected.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n space(s) imported</source>
+        <translation>
+            <numerusform>%n space imported</numerusform>
+            <numerusform>%n spaces imported</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>
+%1 failed:
+%2</source>
+        <translation>
+%1 failed:
+%2</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Close</translation>
     </message>
 </context>
 <context>
@@ -291,57 +549,107 @@
     </message>
 </context>
 <context>
-    <name>belka::review::CommentPopover</name>
+    <name>belka::app::SpaceConfigDialog</name>
     <message>
-        <source>Cancelar</source>
-        <translation>Cancelar</translation>
+        <source>Configure space</source>
+        <translation>Configure space</translation>
     </message>
     <message>
-        <source>Adicionar à revisão</source>
-        <translation>Adicionar à revisão</translation>
+        <source>Worktree folder patterns (one line per pattern)</source>
+        <translation>Worktree folder patterns (one line per pattern)</translation>
+    </message>
+    <message>
+        <source>One pattern per line, relative to the space folder. Example: .worktrees/*/*. Empty: Belka looks in .worktrees/ and in ../%1-wt/.</source>
+        <translation>One pattern per line, relative to the space folder. Example: .worktrees/*/*. Empty: Belka looks in .worktrees/ and in ../%1-wt/.</translation>
+    </message>
+    <message>
+        <source>Worktrees found</source>
+        <translation>Worktrees found</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Save</translation>
+    </message>
+    <message>
+        <source>Worktrees found (%1)</source>
+        <translation>Worktrees found (%1)</translation>
+    </message>
+    <message>
+        <source>No worktree found</source>
+        <translation>No worktree found</translation>
+    </message>
+</context>
+<context>
+    <name>belka::app::SplashScreen</name>
+    <message>
+        <source>Starting server…</source>
+        <translation>Starting server…</translation>
+    </message>
+    <message>
+        <source>Loading spaces…</source>
+        <translation>Loading spaces…</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Ready</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Version %1</translation>
+    </message>
+</context>
+<context>
+    <name>belka::review::CommentPopover</name>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Add to review</source>
+        <translation>Add to review</translation>
     </message>
 </context>
 <context>
     <name>belka::review::SendReviewDialog</name>
     <message>
-        <source>Enviar revisão</source>
-        <translation>Enviar revisão</translation>
+        <source>Send review</source>
+        <translation>Send review</translation>
     </message>
     <message>
-        <source>Prompt para o agente</source>
-        <translation>Prompt para o agente</translation>
+        <source>Prompt to the agent</source>
+        <translation>Prompt to the agent</translation>
     </message>
     <message>
-        <source>%1 (aguardando permissão)</source>
-        <translation>%1 (aguardando permissão)</translation>
+        <source>%1 (waiting for permission)</source>
+        <translation>%1 (waiting for permission)</translation>
     </message>
     <message>
-        <source>nenhum agente neste space</source>
-        <translation>nenhum agente neste space</translation>
+        <source>no agent in this space</source>
+        <translation>no agent in this space</translation>
     </message>
     <message>
-        <source>O agente está aguardando permissão. Responda no terminal antes de enviar.</source>
-        <translation>O agente está aguardando permissão. Responda no terminal antes de enviar.</translation>
+        <source>The agent is waiting for permission. Answer in the terminal before sending.</source>
+        <translation>The agent is waiting for permission. Answer in the terminal before sending.</translation>
     </message>
     <message>
-        <source>Comentários no PR</source>
-        <translation>Comentários no PR</translation>
+        <source>Comments on the PR</source>
+        <translation>Comments on the PR</translation>
     </message>
     <message>
-        <source>Número do PR</source>
-        <translation>Número do PR</translation>
+        <source>PR number</source>
+        <translation>PR number</translation>
     </message>
     <message>
-        <source>não informado</source>
-        <translation>não informado</translation>
+        <source>not set</source>
+        <translation>not set</translation>
     </message>
     <message>
-        <source>Enviar (%1)</source>
-        <translation>Enviar (%1)</translation>
+        <source>Send (%1)</source>
+        <translation>Send (%1)</translation>
     </message>
     <message>
-        <source>Cancelar</source>
-        <translation>Cancelar</translation>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
     </message>
 </context>
 </TS>
