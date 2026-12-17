@@ -200,3 +200,13 @@ Ordem de dependência: F0 antes de todas. F1 e F2 antes de F3. F3 antes de F4 e 
 2. **Shell padrão no Windows:** PowerShell (`powershell.exe`).
 3. **Herdr no Windows:** fora da primeira versão; "Importar do herdr" fica desligado no Windows.
 4. **Teste manual:** a pessoa tem uma máquina Windows. F3, F4, F5 e F6 terminam com um roteiro de teste manual para ela.
+
+## Compilação na máquina Windows
+
+Para compilar e testar sem sair do Linux, `scripts/win-remote.sh` envia a worktree atual (com as mudanças não commitadas, sem `build/`) por ssh para uma pasta fixa da máquina Windows (`C:\belka-build`), roda lá `scripts/win-build.bat` e devolve o log. O destino vem da variável `BELKA_WIN_HOST` (`usuario@host`), que a pessoa exporta no shell; nenhum endereço entra no repositório.
+
+- `BELKA_WIN_HOST=usuario@host scripts/win-remote.sh`: configura e compila (Debug, Ninja, toolchain do vcpkg, Qt pelo `CMAKE_PREFIX_PATH`).
+- `... --test`: roda o `ctest --output-on-failure` depois do build.
+- `... --clean`: apaga `C:\belka-build` e sai.
+
+Requer ssh sem senha para o destino e as ferramentas da máquina (Visual Studio Build Tools 2022, CMake, Ninja, Qt 6.8.3 MSVC e vcpkg com libgit2). Os caminhos dessas ferramentas estão no `win-build.bat`.
