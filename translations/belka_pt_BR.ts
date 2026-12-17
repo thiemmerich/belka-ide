@@ -232,6 +232,63 @@
     </message>
 </context>
 <context>
+    <name>belka::app::ConsoleView</name>
+    <message><source>working</source><translation>trabalhando</translation></message>
+    <message><source>blocked</source><translation>bloqueado</translation></message>
+    <message><source>done</source><translation>concluído</translation></message>
+    <message><source>idle</source><translation>ocioso</translation></message>
+    <message><source>unknown</source><translation>desconhecido</translation></message>
+    <message><source>0 changes</source><translation>0 alterações</translation></message>
+    <message numerus="yes"><source>%n change(s)</source><translation><numerusform>%n alteração</numerusform><numerusform>%n alterações</numerusform></translation></message>
+    <message><source>0 changed files</source><translation>0 arquivos alterados</translation></message>
+    <message numerus="yes"><source>%n changed file(s)</source><translation><numerusform>%n arquivo alterado</numerusform><numerusform>%n arquivos alterados</numerusform></translation></message>
+    <message><source>New space</source><translation>Novo space</translation></message>
+    <message><source>Create agent</source><translation>Criar agente</translation></message>
+    <message><source>stopped</source><translation>parado</translation></message>
+    <message><source>%1 · manager</source><translation>%1 · manager</translation></message>
+    <message><source>Rename space</source><translation>Renomear space</translation></message>
+    <message><source>Rename agent</source><translation>Renomear agente</translation></message>
+    <message><source>Configure space…</source><translation>Configurar space…</translation></message>
+    <message><source>Close space…</source><translation>Fechar space…</translation></message>
+    <message><source>Can write to the General board</source><translation>Pode escrever no quadro Geral</translation></message>
+    <message><source>Unmark manager</source><translation>Desmarcar manager</translation></message>
+    <message><source>Mark as space manager</source><translation>Marcar como manager do space</translation></message>
+    <message><source>Agent command: %1</source><translation>Comando do agente: %1</translation></message>
+    <message><source>Forget agent command</source><translation>Esquecer comando do agente</translation></message>
+    <message><source>Close terminal</source><translation>Fechar terminal</translation></message>
+    <message><source>Agent command</source><translation>Comando do agente</translation></message>
+    <message><source>Space manager</source><translation>Manager do space</translation></message>
+    <message><source>General board</source><translation>Quadro Geral</translation></message>
+    <message><source>%1 · stopped</source><translation>%1 · parado</translation></message>
+    <message><source>Local shell</source><translation>Shell local</translation></message>
+    <message><source>+ Terminal</source><translation>+ Terminal</translation></message>
+    <message><source>New terminal in this space</source><translation>Novo terminal neste space</translation></message>
+    <message><source>Set up MCP through the agent: not connected to Belka yet.</source><translation>Configurar MCP pelo agente: ainda não está ligado à Belka.</translation></message>
+    <message><source>%1 in %2</source><translation>%1 em %2</translation></message>
+    <message><source>View activities (%1)</source><translation>Ver atividades (%1)</translation></message>
+    <message><source>View activities</source><translation>Ver atividades</translation></message>
+    <message><source>attach off: %1</source><translation>attach desligado: %1</translation></message>
+    <message><source>shell off: %1</source><translation>shell desligado: %1</translation></message>
+    <message><source>No space yet</source><translation>Nenhum space ainda</translation></message>
+    <message><source>A space groups the terminals of a project.</source><translation>Um space agrupa os terminais de um projeto.</translation></message>
+    <message><source>Create space</source><translation>Criar space</translation></message>
+    <message><source>No terminal in this space</source><translation>Nenhum terminal neste space</translation></message>
+    <message><source>New terminal</source><translation>Novo terminal</translation></message>
+    <message><source>This terminal stopped.</source><translation>Este terminal parou.</translation></message>
+    <message><source>Reopen</source><translation>Reabrir</translation></message>
+    <message><source>Resume Claude session</source><translation>Retomar sessão do Claude</translation></message>
+    <message><source>The process will be stopped.</source><translation>O processo será encerrado.</translation></message>
+    <message><source>Spaces</source><translation>Spaces</translation></message>
+    <message><source>Show list (Ctrl+Shift+B)</source><translation>Mostrar lista (Ctrl+Shift+B)</translation></message>
+    <message><source>Agent waiting for permission. Answer in its own terminal.</source><translation>Agente aguardando permissão. Responda no próprio terminal.</translation></message>
+    <message><source>Local shell: what runs here is not kept on the server and closes with Belka. For an agent, use the +.</source><translation>Shell local: o que rodar aqui não fica no servidor e fecha com a Belka. Para um agente, use o +.</translation></message>
+    <message><source>Hide until Belka restarts</source><translation>Esconder até reiniciar a Belka</translation></message>
+    <message><source>Review changes</source><translation>Revisar alterações</translation></message>
+    <message><source>Send to agent</source><translation>Enviar ao agente</translation></message>
+    <message><source>Copy</source><translation>Copiar</translation></message>
+    <message><source>Not now</source><translation>Agora não</translation></message>
+</context>
+<context>
     <name>belka::app::ImportDialog</name>
     <message>
         <source>Import from herdr</source>
@@ -284,6 +341,20 @@
         <source>0 spaces imported</source>
         <translation>0 spaces importados</translation>
     </message>
+</context>
+<context>
+    <name>belka::app::NewAgentDialog</name>
+    <message><source>New terminal</source><translation>Novo terminal</translation></message>
+    <message><source>New agent</source><translation>Novo agente</translation></message>
+    <message><source>Name (optional)</source><translation>Nome (opcional)</translation></message>
+    <message><source>Agent name</source><translation>Nome do agente</translation></message>
+    <message><source>Terminal</source><translation>Terminal</translation></message>
+    <message><source>Choose…</source><translation>Escolher…</translation></message>
+    <message><source>Agent folder</source><translation>Pasta do agente</translation></message>
+    <message><source>Name</source><translation>Nome</translation></message>
+    <message><source>Type</source><translation>Tipo</translation></message>
+    <message><source>Folder</source><translation>Pasta</translation></message>
+    <message><source>Create</source><translation>Criar</translation></message>
 </context>
 <context>
     <name>belka::app::SettingsView</name>
@@ -605,6 +676,27 @@
         <source>Version %1</source>
         <translation>Versão %1</translation>
     </message>
+</context>
+<context>
+    <name>belka::app::ToolRail</name>
+    <message><source>Spaces and terminals</source><translation>Spaces e terminais</translation></message>
+    <message><source>Git</source><translation>Git</translation></message>
+    <message><source>Activity</source><translation>Atividade</translation></message>
+    <message><source>Board</source><translation>Quadro</translation></message>
+    <message><source>Settings</source><translation>Configurações</translation></message>
+</context>
+<context>
+    <name>belka::app::TopBar</name>
+    <message><source>About Belka IDE</source><translation>Sobre o Belka IDE</translation></message>
+    <message><source>Minimize</source><translation>Minimizar</translation></message>
+    <message><source>Maximize</source><translation>Maximizar</translation></message>
+    <message><source>Close</source><translation>Fechar</translation></message>
+    <message><source>Restart the server</source><translation>Reiniciar o servidor</translation></message>
+    <message numerus="yes"><source>%n working</source><translation><numerusform>%n trabalhando</numerusform><numerusform>%n trabalhando</numerusform></translation></message>
+    <message><source>0 blocked</source><translation>0 bloqueados</translation></message>
+    <message numerus="yes"><source>%n blocked</source><translation><numerusform>%n bloqueado</numerusform><numerusform>%n bloqueados</numerusform></translation></message>
+    <message><source>0 done</source><translation>0 concluídos</translation></message>
+    <message numerus="yes"><source>%n done</source><translation><numerusform>%n concluído</numerusform><numerusform>%n concluídos</numerusform></translation></message>
 </context>
 <context>
     <name>belka::review::CommentPopover</name>
