@@ -15,7 +15,7 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Network Concurrent Svg
 if(WIN32)
     find_package(libgit2 CONFIG REQUIRED)
     add_library(belka_libgit2 INTERFACE)
-    target_link_libraries(belka_libgit2 INTERFACE libgit2::libgit2)
+    target_link_libraries(belka_libgit2 INTERFACE libgit2::libgit2package)
     add_subdirectory(third_party/libvterm)
 else()
     find_package(PkgConfig REQUIRED)
