@@ -15,8 +15,12 @@
 
 namespace belka::server {
 
-int runAttach(const QStringList&)
+int runAttach(const QStringList& arguments)
 {
+    if (arguments.size() != 3) {
+        QTextStream(stderr) << QCoreApplication::translate("CLI", "usage: belka-server attach <terminalId>") << Qt::endl;
+        return 1;
+    }
     QTextStream(stderr) << QStringLiteral("attach is not supported yet on Windows") << Qt::endl;
     return 1;
 }
