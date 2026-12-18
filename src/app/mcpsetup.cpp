@@ -54,7 +54,7 @@ Launcher launcher()
     }
     if (!appImage.isEmpty())
         return {appImage, {QStringLiteral("mcp")}};
-    return {appDir + QStringLiteral("/belka-mcp"), {}};
+    return {appDir + QLatin1Char('/') + backend::installed::binaryName(QStringLiteral("belka-mcp")), {}};
 }
 
 bool isInstalled(const Launcher& launcher)
@@ -147,7 +147,7 @@ QString serverExecutable()
         if (!fixed.isEmpty())
             return fixed;
     }
-    return appDir + QStringLiteral("/belka-server");
+    return appDir + QLatin1Char('/') + backend::installed::binaryName(QStringLiteral("belka-server"));
 }
 
 QString agentSetupPromptText(const Launcher& launcher, const QString& agent)

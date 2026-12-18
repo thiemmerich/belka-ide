@@ -38,6 +38,10 @@ add_executable(belka-ide main.cpp)
 target_link_libraries(belka-ide PRIVATE belka_app)
 target_compile_definitions(belka-ide PRIVATE BELKA_VERSION="${PROJECT_VERSION}")
 
+if(WIN32)
+    set_target_properties(belka-ide PROPERTIES WIN32_EXECUTABLE TRUE)
+endif()
+
 if(APPLE)
     set_target_properties(belka-ide PROPERTIES
         MACOSX_BUNDLE TRUE

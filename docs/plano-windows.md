@@ -9,7 +9,7 @@ Relaciona-se com a dúvida em aberto 5 de `contexto-inicial.md` (Multiplataforma
 - O Windows precisa de quatro trocas de fundo, e o resto é adaptação: **pty** (`forkpty` vira ConPTY), **detecção de processo** (`tcgetpgrp` e `/proc` não existem), **attach no console** (`termios`, `poll` e `sockaddr_un`) e **instalador** (bash, `~/.local`, symlink).
 - Socket é a parte mais barata: `QLocalServer` e `QLocalSocket` já usam named pipe no Windows. Muda o caminho (vira nome de pipe) e a pasta de dados.
 - Ordem: primeiro o CI informativo (F0), para a lista de falhas reais guiar o resto; depois caminhos e build; depois o terminal (ConPTY), que é o maior risco; por fim janela, instalador e release.
-- Fora da primeira versão: importação do herdr, assinatura de código, instalador MSIX ou Store, Windows 10 anterior à 1809, Windows ARM.
+- Fora da primeira versão: importação do herdr, assinatura de código, instalador MSIX ou Store, atualização automática, Windows 10 anterior à 1809, Windows ARM.
 
 ## Premissas
 
@@ -104,12 +104,12 @@ Caminhos relativos à raiz do repositório. "Troca" aponta para a seção de tro
 
 | Arquivo:linha | O que quebra | Troca |
 |---|---|---|
-| `scripts/install.sh` (todo) | Bash, `~/.local`, `ln`, `readlink`, `ls -1dt`, substituição de processo | `scripts/install.ps1` (F7) |
-| `tests/scripts/test_install.sh` e `tests/CMakeLists.txt:21` | `add_test` roda `bash` | Desligado no Windows; o `install.ps1` ganha teste próprio |
+| `scripts/install.sh` (todo) | Bash, `~/.local`, `ln`, `readlink`, `ls -1dt`, substituição de processo | Não tem equivalente: o instalador do Windows é o Inno Setup (F7) |
+| `tests/scripts/test_install.sh` e `tests/CMakeLists.txt:21` | `add_test` roda `bash` | Desligado no Windows; o teste de fumaça do instalador roda no job `windows` |
 | `.github/workflows/build.yml:13` | Matriz só com `ubuntu-24.04` e `macos-latest` | Acrescentar `windows-latest` como job informativo (F0) |
 | `.github/workflows/build.yml:20-24` | Passos em bash (`scripts/install-deps.sh`, `scripts/build.sh`) | Passos próprios para Windows |
-| `.github/workflows/release.yml:9-52` | Job só para AppImage e Linux | Job `windows` com zip portátil (F7) |
-| `packaging/belka-ide.desktop`, `packaging/macos/make-icns.sh` | Específicos de Linux e macOS | Não se aplicam; ícone do Windows vem do `.exe` (a confirmar) |
+| `.github/workflows/release.yml:9-52` | Job só para AppImage e Linux | Job `windows` com setup Inno Setup (F7) |
+| `packaging/belka-ide.desktop`, `packaging/macos/make-icns.sh` | Específicos de Linux e macOS | Não se aplicam; o ícone do Windows é `packaging/windows/belka-ide.ico`, gerado do logo clássico |
 
 ### G. Testes que assumem POSIX
 
@@ -146,7 +146,7 @@ Já multiplataforma pelo Qt, ou só dependem de Qt: `QLocalServer`/`QLocalSocket
 
 7. **Build.** `find_package` no lugar de pkg-config quando `WIN32`. `util` só fora do Windows. Dependências pelo vcpkg com `CMAKE_TOOLCHAIN_FILE`. Qt pelo Qt online installer ou por ação de instalação do Qt no CI (a confirmar qual ação, e fixar por SHA).
 
-8. **Instalador e release.** Na primeira versão: zip portátil com os três executáveis e `windeployqt`, mais um `install.ps1` que cria o atalho e o ponteiro `current`. Instalador Inno Setup fica para depois. Binários sem assinatura geram o aviso do SmartScreen, o mesmo caso do `.dmg` sem assinatura.
+8. **Instalador e release.** Instalador Inno Setup (`packaging/windows/belka-ide.iss`), por usuário e sem administrador, em `%LOCALAPPDATA%\Programs\Belka IDE\<versão>`, com pasta por versão como no Linux: o `belka-server.exe` da versão anterior pode seguir rodando com os terminais abertos, e o instalador não o encerra. A janela usa os `.exe` da própria pasta. O desinstalador remove os arquivos instalados e não apaga `%LOCALAPPDATA%\belka`. O job `windows` do `release.yml` monta o staging com `windeployqt` e as DLLs do vcpkg e do CRT, gera o setup e faz um teste de fumaça (instala em silêncio, roda `belka-server --version` e `belka-mcp`, desinstala). Binários sem assinatura geram o aviso do SmartScreen, o mesmo caso do `.dmg` sem assinatura.
 
 ## Fases
 
@@ -166,7 +166,7 @@ Cada fase é entregável e testável por si. Estimativa relativa: P (pequena), M
 
 **F6. Janela (M).** Shell padrão (decisão 2), fallback do `consoleview`, caminhos mostrados nas Configurações, `runMcp` (`main.cpp:41-53`). Pronto quando: o fluxo completo funciona na janela no Windows: criar space, abrir terminal, iniciar agente, ver o estado.
 
-**F7. Instalação e release (M).** Troca 8: `install.ps1`, job `windows` em `release.yml`, zip publicado com as tags. Seção Windows em `docs/instalacao.md`. Atualização de `contexto-inicial.md` e `plano-v2.md` (decisão 4). Pronto quando: instalação e desinstalação limpas, e um pré-release com zip.
+**F7. Instalação e release (M).** Troca 8: instalador Inno Setup, job `windows` em `release.yml`, setup publicado com as tags. Seção Windows em `docs/instalacao.md`. Atualização de `contexto-inicial.md` e `plano-v2.md` (decisão 4). Pronto quando: instalação e desinstalação limpas, e um pré-release com o setup.
 
 **F8. Job obrigatório (P).** Depois de algumas semanas com o job verde, a pessoa decide se ele passa a bloquear o merge. Até lá continua informativo.
 
