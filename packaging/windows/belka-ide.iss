@@ -18,6 +18,7 @@ AppPublisherURL=https://github.com/thiemmerich/belka-ide
 AppSupportURL=https://github.com/thiemmerich/belka-ide/issues
 DefaultDirName={localappdata}\Programs\Belka IDE\{#AppVersion}
 DisableDirPage=yes
+UsePreviousAppDir=no
 DefaultGroupName=Belka IDE
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest

@@ -97,6 +97,24 @@ Problem agentCommandError(const QStringList& command)
     return {};
 }
 
+#ifdef Q_OS_WIN
+QString shellQuoted(const QString& argument)
+{
+    static const QRegularExpression safe(QStringLiteral("^[A-Za-z0-9_./:=+-][A-Za-z0-9_./:=@%+-]*$"));
+    if (safe.match(argument).hasMatch()) {
+        return argument;
+    }
+    QString quoted;
+    for (const QChar c : argument) {
+        quoted += c;
+        if (c == QLatin1Char('\'') || c == QChar(0x2018) || c == QChar(0x2019) || c == QChar(0x201A)
+            || c == QChar(0x201B)) {
+            quoted += c;
+        }
+    }
+    return QLatin1Char('\'') + quoted + QLatin1Char('\'');
+}
+#else
 QString shellQuoted(const QString& argument)
 {
     static const QRegularExpression safe(QStringLiteral("^[A-Za-z0-9_./:=@%+-]+$"));
@@ -107,6 +125,7 @@ QString shellQuoted(const QString& argument)
     quoted.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
     return QLatin1Char('\'') + quoted + QLatin1Char('\'');
 }
+#endif
 
 QByteArray shellLine(const QStringList& command)
 {
@@ -115,6 +134,11 @@ QByteArray shellLine(const QStringList& command)
     for (const QString& argument : command) {
         words.append(shellQuoted(argument));
     }
+#ifdef Q_OS_WIN
+    if (!words.isEmpty() && words.first() != command.first()) {
+        words.first().prepend(QStringLiteral("& "));
+    }
+#endif
     return words.join(QLatin1Char(' ')).toUtf8() + '\r';
 }
 
