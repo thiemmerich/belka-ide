@@ -107,7 +107,7 @@ void TstAttach::attachSendsInputAndReceivesOutput()
 #else
     const QJsonArray command {QStringLiteral("/bin/sh")};
     const QString input = QStringLiteral("echo mar''ca-123\n");
-    const QString prompt = QStringLiteral("$ ");
+    const QString prompt = QStringLiteral("$");
 #endif
     const QString terminalId = call(socketPath, QStringLiteral("terminal.create"),
                                     {{QStringLiteral("spaceId"), spaceId},

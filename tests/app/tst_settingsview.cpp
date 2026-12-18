@@ -293,8 +293,8 @@ void TstSettingsView::narrowWindowUsesOneColumn()
     view.showSection(2);
     QTest::qWait(20);
     QWidget* statusCard = labelWithText(&view, QStringLiteral("Belka server: disconnected"))->parentWidget();
-    QWidget* hooksCard = labelWithText(&view, QStringLiteral("Claude Code hooks (optional)"))->parentWidget();
-    QCOMPARE(hooksCard->width(), statusCard->width());
+    QWidget* instructionsCard = labelWithText(&view, QStringLiteral("Agent instructions"))->parentWidget();
+    QCOMPARE(instructionsCard->width(), statusCard->width());
 }
 
 void TstSettingsView::wideWindowUsesTwoColumns()
@@ -313,8 +313,8 @@ void TstSettingsView::wideWindowUsesTwoColumns()
     view.showSection(2);
     QTest::qWait(20);
     QWidget* statusCard = labelWithText(&view, QStringLiteral("Belka server: disconnected"))->parentWidget();
-    QWidget* hooksCard = labelWithText(&view, QStringLiteral("Claude Code hooks (optional)"))->parentWidget();
-    QCOMPARE(hooksCard->width(), statusCard->width());
+    QWidget* instructionsCard = labelWithText(&view, QStringLiteral("Agent instructions"))->parentWidget();
+    QCOMPARE(instructionsCard->width(), statusCard->width());
     QVERIFY(statusCard->width() > view.width() / 2);
 }
 
