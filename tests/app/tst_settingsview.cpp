@@ -1,4 +1,5 @@
 #include "app/agentinstructions.h"
+#include "app/language.h"
 #include "app/island.h"
 #include "app/mainwindow.h"
 #include "app/mcpsetup.h"
@@ -10,10 +11,12 @@
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QCheckBox>
+#include <QCoreApplication>
 #include <QComboBox>
 #include <QDialog>
 #include <QDir>
 #include <QFile>
+#include <QFontMetrics>
 #include <QFrame>
 #include <QLabel>
 #include <QTimer>
@@ -26,6 +29,7 @@
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTranslator>
 
 #include <memory>
 
@@ -131,6 +135,8 @@ private slots:
     void commandBlockDoesNotWrap();
     void screenshotsWhenRequested();
     void screenshotsFontSizes();
+    void choiceButtonsFitTheirTextInLarge();
+    void screenshotsPortugueseLarge();
 
 private:
     QTemporaryDir m_dir;
@@ -144,6 +150,57 @@ void confirmNextDialog()
         if (auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget()))
             dialog->findChild<QPushButton*>(QStringLiteral("primary"))->click();
     });
+}
+
+struct PortugueseScope {
+    PortugueseScope() { app::language::install(QCoreApplication::instance(), QStringLiteral("pt_BR")); }
+    ~PortugueseScope()
+    {
+        for (QTranslator* translator : QCoreApplication::instance()->findChildren<QTranslator*>()) {
+            QCoreApplication::removeTranslator(translator);
+            delete translator;
+        }
+    }
+};
+
+void verifyChoiceButtonsFit(app::SettingsView& view)
+{
+    const int padding = 2 * theme::px(12);
+    for (QPushButton* button : view.findChildren<QPushButton*>()) {
+        const QString kind = button->property("kind").toString();
+        const bool choice = kind == QLatin1String("segment") || kind == QLatin1String("swatch");
+        if (!choice || !button->isVisibleTo(&view))
+            continue;
+        QVERIFY2(button->width() >= button->sizeHint().width(),
+                 qPrintable(QStringLiteral("\"%1\" corta: largura %2, precisa %3")
+                                .arg(button->text())
+                                .arg(button->width())
+                                .arg(button->sizeHint().width())));
+        if (kind == QLatin1String("segment")) {
+            const int textWidth = QFontMetrics(button->font()).horizontalAdvance(button->text());
+            QVERIFY2(textWidth <= button->width() - padding,
+                     qPrintable(QStringLiteral("texto \"%1\" corta: texto %2, espaço %3")
+                                    .arg(button->text())
+                                    .arg(textWidth)
+                                    .arg(button->width() - padding)));
+        }
+    }
+}
+
+void verifySectionsFit()
+{
+    FakeBelkaBackend belka;
+    app::SettingsView view(&belka, nullptr);
+    view.resize(1280, 800);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    auto* sections = view.findChild<QListWidget*>(QStringLiteral("settingsSections"));
+    QVERIFY(sections && sections->count() > 0);
+    for (int row = 0; row < sections->count(); ++row) {
+        view.showSection(row);
+        QCoreApplication::processEvents();
+        verifyChoiceButtonsFit(view);
+    }
 }
 
 }
@@ -613,6 +670,39 @@ void TstSettingsView::fontSizeScalesLayout()
 
     theme::setFontSize(theme::FontSize::Small);
     QTRY_COMPARE(segmentMinWidth(), 96);
+}
+
+void TstSettingsView::choiceButtonsFitTheirTextInLarge()
+{
+    struct FontReset {
+        ~FontReset() { theme::setFontSize(theme::FontSize::Small); }
+    } reset;
+
+    theme::setFontSize(theme::FontSize::Large);
+    verifySectionsFit();
+    PortugueseScope scope;
+    verifySectionsFit();
+}
+
+void TstSettingsView::screenshotsPortugueseLarge()
+{
+    const QString dir = qEnvironmentVariable("BELKA_SCREENSHOT_DIR");
+    if (dir.isEmpty())
+        QSKIP("BELKA_SCREENSHOT_DIR não definido");
+
+    struct FontReset {
+        ~FontReset() { theme::setFontSize(theme::FontSize::Small); }
+    } reset;
+
+    theme::setFontSize(theme::FontSize::Large);
+    PortugueseScope scope;
+    FakeBelkaBackend belka;
+    app::SettingsView view(&belka, nullptr);
+    view.resize(1280, 800);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    QCoreApplication::processEvents();
+    QVERIFY(view.grab().save(QDir(dir).filePath(QStringLiteral("225-configuracoes-fonte-grande-ptbr.png"))));
 }
 
 QTEST_MAIN(TstSettingsView)

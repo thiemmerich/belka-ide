@@ -361,10 +361,12 @@ void styleSegment(QPushButton* button)
 {
     button->setStyleSheet(QStringLiteral(
         "QPushButton { color: #DFE1E5; background: transparent; border: none; border-radius: 4px;"
-        " padding: 4px 12px; }"
+        " padding: %2px %3px; }"
         "QPushButton:hover:!checked { background: #2E3034; }"
         "QPushButton:checked { background: %1; }")
-                              .arg(theme::css(theme::accentSoft())));
+                              .arg(theme::css(theme::accentSoft()))
+                              .arg(theme::px(4))
+                              .arg(theme::px(12)));
 }
 
 QFrame* makeSegmentedControl(QWidget* parent)
@@ -384,7 +386,6 @@ QPushButton* makeSegment(const QString& text, QWidget* parent)
     auto* button = new QPushButton(text, parent);
     button->setCheckable(true);
     button->setCursor(Qt::PointingHandCursor);
-    button->setMinimumWidth(theme::px(96));
     button->setProperty("kind", QStringLiteral("segment"));
     styleSegment(button);
     return button;
@@ -394,10 +395,12 @@ void styleSwatch(QPushButton* button)
 {
     button->setStyleSheet(QStringLiteral(
         "QPushButton { color: #DFE1E5; background: #2B2D30; border: 1px solid #43454A; border-radius: 4px;"
-        " padding: 4px 12px; }"
+        " padding: %3px %4px; }"
         "QPushButton:hover:!checked { background: #2E3034; }"
         "QPushButton:checked { border: 1px solid %1; background: %2; }")
-                              .arg(theme::accent().name(), theme::css(theme::accentSoft())));
+                              .arg(theme::accent().name(), theme::css(theme::accentSoft()))
+                              .arg(theme::px(4))
+                              .arg(theme::px(12)));
 }
 
 QIcon swatchIcon(const QColor& color)
@@ -422,6 +425,17 @@ QPushButton* makeSwatch(const char* text, theme::Accent choice, QWidget* parent)
     button->setProperty("kind", QStringLiteral("swatch"));
     styleSwatch(button);
     return button;
+}
+
+void fitChoiceButtons(QWidget* root)
+{
+    for (QPushButton* button : root->findChildren<QPushButton*>()) {
+        const QString kind = button->property("kind").toString();
+        if (kind == QLatin1String("segment"))
+            button->setMinimumWidth(std::max(theme::px(96), button->sizeHint().width()));
+        else if (kind == QLatin1String("swatch"))
+            button->setMinimumWidth(button->sizeHint().width());
+    }
 }
 
 }
@@ -504,6 +518,7 @@ void SettingsView::build()
     root->addWidget(leftIsland);
     root->addWidget(rightIsland, 1);
     applyUiFont(this);
+    fitChoiceButtons(this);
 }
 
 void SettingsView::rebuildPages()
@@ -519,6 +534,7 @@ void SettingsView::rebuildPages()
     m_pages->addWidget(withScroll(buildAgentsPage()));
     m_pages->setCurrentIndex(row);
     applyUiFont(this);
+    fitChoiceButtons(this);
 }
 
 void SettingsView::showSection(int row)
