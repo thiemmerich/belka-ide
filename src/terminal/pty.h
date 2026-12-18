@@ -27,7 +27,7 @@ public:
 
     bool isRunning() const;
     qint64 pid() const;
-    int masterFd() const;
+    qint64 foregroundPid() const;
 
 signals:
     void dataReceived(const QByteArray& data);

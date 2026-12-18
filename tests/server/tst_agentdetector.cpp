@@ -188,6 +188,16 @@ private slots:
         QTest::newRow("other node") << QStringList{QStringLiteral("node"), QStringLiteral("server.js")} << QString();
         QTest::newRow("claudette") << QStringList{QStringLiteral("claudette")} << QString();
         QTest::newRow("empty") << QStringList() << QString();
+        QTest::newRow("windows claude binary") << QStringList{QStringLiteral("C:\\Users\\u\\.local\\bin\\claude.exe")}
+                                               << QStringLiteral("claude");
+        QTest::newRow("windows node claude script")
+            << QStringList{QStringLiteral("C:\\Program Files\\nodejs\\node.exe"),
+                           QStringLiteral("C:\\Users\\u\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\cli.js")}
+            << QStringLiteral("claude");
+        QTest::newRow("windows node codex script")
+            << QStringList{QStringLiteral("C:\\Program Files\\nodejs\\node.exe"),
+                           QStringLiteral("C:\\Users\\u\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\bin\\codex.js")}
+            << QStringLiteral("codex");
     }
 
     void agentFromCommandLine()
@@ -243,16 +253,47 @@ private slots:
         QCOMPARE(belka::server::commandLineFromKernArgs(buffer), arguments);
     }
 
-    void foregroundProcessNameOfSleep()
+    void foregroundProcessNameOfChild()
     {
-#if !defined(Q_OS_LINUX) && !defined(Q_OS_MACOS)
-        QSKIP("foreground process lookup is implemented for Linux and macOS only");
+#if defined(Q_OS_WIN)
+        const QString program = QStringLiteral("ping");
+        const QStringList arguments = {QStringLiteral("-n"), QStringLiteral("30"), QStringLiteral("127.0.0.1")};
 #else
-        Pty pty;
-        QVERIFY(pty.start(QStringLiteral("sleep"), {QStringLiteral("5")}, QString(), QSize(80, 24)));
-        QTRY_COMPARE_WITH_TIMEOUT(foregroundProcessName(pty.masterFd()), QStringLiteral("sleep"), 3000);
-        pty.terminate();
+        const QString program = QStringLiteral("sleep");
+        const QStringList arguments = {QStringLiteral("5")};
 #endif
+        Pty pty;
+        QVERIFY(pty.start(program, arguments, QString(), QSize(80, 24)));
+        QTRY_COMPARE_WITH_TIMEOUT(foregroundProcessName(pty.foregroundPid()), program, 3000);
+        pty.terminate();
+    }
+
+    void foregroundChildThenBackToShell()
+    {
+#if defined(Q_OS_WIN)
+        const QString shell = QStringLiteral("cmd.exe");
+        const QStringList shellArguments = {QStringLiteral("/q")};
+        const QString shellName = QStringLiteral("cmd");
+        const QByteArray command = "ping -n 30 127.0.0.1\r";
+        const QString childName = QStringLiteral("ping");
+#elif defined(Q_OS_LINUX) || defined(Q_OS_MACOS)
+        const QString shell = QStringLiteral("/bin/bash");
+        if (!QFileInfo::exists(shell))
+            QSKIP("bash is not installed");
+        const QStringList shellArguments = {QStringLiteral("--norc"), QStringLiteral("--noprofile"), QStringLiteral("-i")};
+        const QString shellName = QStringLiteral("bash");
+        const QByteArray command = "sleep 30\n";
+        const QString childName = QStringLiteral("sleep");
+#endif
+        belka::terminal::clearInheritedCtrlCIgnore();
+        Pty pty;
+        QVERIFY(pty.start(shell, shellArguments, QString(), QSize(80, 24)));
+        QTRY_COMPARE_WITH_TIMEOUT(foregroundProcessName(pty.foregroundPid()), shellName, 5000);
+        pty.write(command);
+        QTRY_COMPARE_WITH_TIMEOUT(foregroundProcessName(pty.foregroundPid()), childName, 5000);
+        pty.write(QByteArray(1, '\x03'));
+        QTRY_COMPARE_WITH_TIMEOUT(foregroundProcessName(pty.foregroundPid()), shellName, 5000);
+        pty.terminate();
     }
 
     void foregroundCwdFollowsCd()
@@ -264,7 +305,7 @@ private slots:
         QVERIFY(pty.start(QStringLiteral("/bin/sh"), {QStringLiteral("-c"), QStringLiteral("cd /tmp && exec sleep 5")},
                           QString(), QSize(80, 24)));
         const QString tmp = QFileInfo(QStringLiteral("/tmp")).canonicalFilePath();
-        QTRY_COMPARE_WITH_TIMEOUT(QFileInfo(foregroundCwd(pty.masterFd())).canonicalFilePath(), tmp, 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(QFileInfo(foregroundCwd(pty.foregroundPid())).canonicalFilePath(), tmp, 3000);
         pty.terminate();
 #endif
     }
@@ -288,7 +329,7 @@ private slots:
 
         Pty pty;
         QVERIFY(pty.start(node, {script}, QString(), QSize(80, 24)));
-        QTRY_COMPARE_WITH_TIMEOUT(foregroundProcessName(pty.masterFd()), QStringLiteral("claude"), 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(foregroundProcessName(pty.foregroundPid()), QStringLiteral("claude"), 3000);
         pty.terminate();
 #endif
     }

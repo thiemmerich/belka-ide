@@ -12,6 +12,8 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #ifndef NOMINMAX
@@ -21,6 +23,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include <tlhelp32.h>
 
 namespace belka::terminal {
 
@@ -184,6 +187,58 @@ std::vector<wchar_t> environmentBlock(const QStringList& extra)
 COORD toCoord(QSize cells)
 {
     return COORD {static_cast<SHORT>(cells.width()), static_cast<SHORT>(cells.height())};
+}
+
+ULONGLONG creationTimeOf(DWORD pid)
+{
+    Handle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
+    FILETIME created {};
+    FILETIME exited {};
+    FILETIME kernel {};
+    FILETIME user {};
+    if (!process.get() || !GetProcessTimes(process.get(), &created, &exited, &kernel, &user)) {
+        return 0;
+    }
+    return (static_cast<ULONGLONG>(created.dwHighDateTime) << 32) | created.dwLowDateTime;
+}
+
+// Descendente vivo mais fundo do raiz; em empate, o criado por último. Sem filhos, devolve a raiz.
+DWORD deepestDescendant(HANDLE snapshot, DWORD root)
+{
+    std::unordered_map<DWORD, std::vector<DWORD>> children;
+    PROCESSENTRY32W entry {};
+    entry.dwSize = sizeof entry;
+    for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry)) {
+        children[entry.th32ParentProcessID].push_back(entry.th32ProcessID);
+    }
+
+    DWORD best = root;
+    std::size_t bestDepth = 0;
+    ULONGLONG bestCreated = creationTimeOf(root);
+    std::unordered_set<DWORD> seen {root};
+    std::vector<std::pair<DWORD, std::size_t>> stack {{root, 0}};
+    while (!stack.empty()) {
+        const auto [pid, depth] = stack.back();
+        stack.pop_back();
+        const auto found = children.find(pid);
+        if (found == children.end()) {
+            continue;
+        }
+        for (const DWORD child : found->second) {
+            if (!seen.insert(child).second) {
+                continue;
+            }
+            const std::size_t childDepth = depth + 1;
+            const ULONGLONG created = creationTimeOf(child);
+            if (childDepth > bestDepth || (childDepth == bestDepth && created > bestCreated)) {
+                best = child;
+                bestDepth = childDepth;
+                bestCreated = created;
+            }
+            stack.emplace_back(child, childDepth);
+        }
+    }
+    return best;
 }
 
 }
@@ -405,7 +460,18 @@ bool Pty::isRunning() const { return d->running; }
 
 qint64 Pty::pid() const { return d->pid == 0 ? -1 : static_cast<qint64>(d->pid); }
 
-int Pty::masterFd() const { return -1; }
+qint64 Pty::foregroundPid() const
+{
+    if (!d->running || d->pid == 0) {
+        return -1;
+    }
+    const HANDLE raw = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (raw == INVALID_HANDLE_VALUE) {
+        return d->pid;
+    }
+    Handle snapshot(raw);
+    return static_cast<qint64>(deepestDescendant(snapshot.get(), d->pid));
+}
 
 void clearInheritedCtrlCIgnore()
 {

@@ -327,7 +327,13 @@ void Pty::terminate()
 
 bool Pty::isRunning() const { return d->running; }
 qint64 Pty::pid() const { return d->pid; }
-int Pty::masterFd() const { return d->masterFd; }
+qint64 Pty::foregroundPid() const
+{
+    if (!d->running || d->masterFd < 0)
+        return -1;
+    const pid_t group = tcgetpgrp(d->masterFd);
+    return group > 0 ? static_cast<qint64>(group) : -1;
+}
 
 void clearInheritedCtrlCIgnore() {}
 
