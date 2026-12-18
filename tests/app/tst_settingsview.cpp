@@ -135,7 +135,7 @@ private slots:
     void commandBlockDoesNotWrap();
     void screenshotsWhenRequested();
     void screenshotsFontSizes();
-    void choiceButtonsFitTheirTextInLarge();
+    void choiceButtonsFitTheirTextInAllSizes();
     void screenshotsPortugueseLarge();
 
 private:
@@ -672,16 +672,18 @@ void TstSettingsView::fontSizeScalesLayout()
     QTRY_COMPARE(segmentMinWidth(), 96);
 }
 
-void TstSettingsView::choiceButtonsFitTheirTextInLarge()
+void TstSettingsView::choiceButtonsFitTheirTextInAllSizes()
 {
     struct FontReset {
         ~FontReset() { theme::setFontSize(theme::FontSize::Small); }
     } reset;
 
-    theme::setFontSize(theme::FontSize::Large);
-    verifySectionsFit();
-    PortugueseScope scope;
-    verifySectionsFit();
+    for (const theme::FontSize size : {theme::FontSize::Small, theme::FontSize::Medium, theme::FontSize::Large}) {
+        theme::setFontSize(size);
+        verifySectionsFit();
+        PortugueseScope scope;
+        verifySectionsFit();
+    }
 }
 
 void TstSettingsView::screenshotsPortugueseLarge()
