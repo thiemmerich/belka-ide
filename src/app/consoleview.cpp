@@ -965,6 +965,7 @@ struct ConsoleView::Private {
     {
         q->setFont(theme::uiFont());
         q->setStyleSheet(consoleStyleSheet());
+        tree->setFont(theme::uiFont());
         tabs->setFont(theme::monoFont(10));
         plusButton->setFont(theme::monoFont(10));
         reviewLabel->setFont(theme::monoFont(10));

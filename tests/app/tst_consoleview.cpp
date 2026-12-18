@@ -287,6 +287,7 @@ void closedTerminalSelectsNextOrEmpty();
     void consoleTerminalsSnapshot();
     void agentsChangedKeepsTreeAndTabs();
     void fontSizeScalesTabsAndToggles();
+    void fontSizeGrowsTreeAndTabs();
     void screenshotsFontSizes();
 };
 
@@ -2036,6 +2037,52 @@ void TestConsoleView::fontSizeScalesTabsAndToggles()
     QCOMPARE(tabStrip->height(), 32);
     QCOMPARE(collapsed->width(), 28);
     QCOMPARE(newSpace->size(), QSize(24, 24));
+}
+
+void TestConsoleView::fontSizeGrowsTreeAndTabs()
+{
+    struct FontReset {
+        ~FontReset() { theme::setFontSize(theme::FontSize::Small); }
+    } reset;
+
+    auto measure = [](ConsoleView& view, double& tree, double& tabs) {
+        QTreeWidget* treeWidget = consoleTree(view);
+        auto* tabBar = view.findChild<QTabBar*>();
+        QVERIFY(treeWidget && tabBar);
+        tree = treeWidget->font().pointSizeF();
+        tabs = tabBar->font().pointSizeF();
+    };
+
+    ConsoleView view;
+    view.setAttachEnabled(false);
+    view.setSnapshot(makeSnapshot());
+    view.resize(1200, 700);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    double treeSmall = 0;
+    double tabsSmall = 0;
+    measure(view, treeSmall, tabsSmall);
+
+    theme::setFontSize(theme::FontSize::Large);
+    double treeLarge = 0;
+    double tabsLarge = 0;
+    measure(view, treeLarge, tabsLarge);
+    QVERIFY2(treeLarge > treeSmall, qPrintable(QStringLiteral("tree %1 -> %2").arg(treeSmall).arg(treeLarge)));
+    QVERIFY2(tabsLarge > tabsSmall, qPrintable(QStringLiteral("tabs %1 -> %2").arg(tabsSmall).arg(tabsLarge)));
+    theme::setFontSize(theme::FontSize::Small);
+
+    theme::setFontSize(theme::FontSize::Large);
+    ConsoleView opened;
+    opened.setAttachEnabled(false);
+    opened.setSnapshot(makeSnapshot());
+    opened.resize(1200, 700);
+    opened.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&opened));
+    double treeOpened = 0;
+    double tabsOpened = 0;
+    measure(opened, treeOpened, tabsOpened);
+    QVERIFY2(treeOpened > treeSmall, qPrintable(QStringLiteral("opened tree %1 vs small %2").arg(treeOpened).arg(treeSmall)));
+    QVERIFY2(tabsOpened > tabsSmall, qPrintable(QStringLiteral("opened tabs %1 vs small %2").arg(tabsOpened).arg(tabsSmall)));
 }
 
 void TestConsoleView::screenshotsFontSizes()
