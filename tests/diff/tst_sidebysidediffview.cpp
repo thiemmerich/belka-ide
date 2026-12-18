@@ -41,6 +41,7 @@ private slots:
     void minimapMarksFollowEachSide();
     void minimapClickScrollsBothSides();
     void headerFollowsFontSize();
+    void chunkPastTheLinesDoesNotCrash();
 
 private:
     static DiffDocument sampleDocument();
@@ -415,6 +416,21 @@ void tst_SideBySideDiffView::headerFollowsFontSize()
     measure(opened, openedLarge);
     QCOMPARE(openedLarge.pointSize, large.pointSize);
     QCOMPARE(openedLarge.height, belka::theme::px(26));
+}
+
+void tst_SideBySideDiffView::chunkPastTheLinesDoesNotCrash()
+{
+    SideBySideDiffView view;
+    DiffDocument doc;
+    doc.leftTitle = QStringLiteral("antes");
+    doc.rightTitle = QStringLiteral("depois");
+    doc.leftLines = {QStringLiteral("a")};
+    doc.chunks = {Chunk{0, 1, 0, 1, ChunkKind::Modified}};
+    view.setDocument(doc);
+    view.show();
+    QCOMPARE(view.chunkCount(), 1);
+    view.nextChunk();
+    QCOMPARE(view.currentChunk(), 0);
 }
 
 QTEST_MAIN(tst_SideBySideDiffView)

@@ -579,13 +579,15 @@ void SideBySideDiffView::Private::applyHighlights()
     QHash<int, QColor> leftFills;
     QHash<int, QColor> rightFills;
 
+    const int leftSize = document.leftLines.size();
+    const int rightSize = document.rightLines.size();
     for (int c = 0; c < document.chunks.size(); ++c) {
         const Chunk& chunk = document.chunks.at(c);
         const QColor fill = emphasized(chunkColor(chunk.kind), c == currentChunk);
-        for (int i = 0; i < chunk.leftCount; ++i) {
+        for (int i = 0; i < chunk.leftCount && chunk.leftStart + i < leftSize; ++i) {
             leftFills.insert(chunk.leftStart + i, fill);
         }
-        for (int i = 0; i < chunk.rightCount; ++i) {
+        for (int i = 0; i < chunk.rightCount && chunk.rightStart + i < rightSize; ++i) {
             rightFills.insert(chunk.rightStart + i, fill);
         }
         if (chunk.kind != ChunkKind::Modified) {
@@ -595,11 +597,13 @@ void SideBySideDiffView::Private::applyHighlights()
                                                   document.rightLines.mid(chunk.rightStart, chunk.rightCount));
         for (const LineRange& range : words.oldRanges) {
             const QTextBlock block = leftEditor->document()->findBlockByNumber(chunk.leftStart + range.line);
-            leftSelections.append(wordSelection(block, Range{range.start, range.length}));
+            if (block.isValid())
+                leftSelections.append(wordSelection(block, Range{range.start, range.length}));
         }
         for (const LineRange& range : words.newRanges) {
             const QTextBlock block = rightEditor->document()->findBlockByNumber(chunk.rightStart + range.line);
-            rightSelections.append(wordSelection(block, Range{range.start, range.length}));
+            if (block.isValid())
+                rightSelections.append(wordSelection(block, Range{range.start, range.length}));
         }
     }
 
@@ -631,10 +635,10 @@ void SideBySideDiffView::Private::refresh()
     QList<bool> leftChanged(document.leftLines.size(), false);
     QList<bool> rightChanged(document.rightLines.size(), false);
     for (const Chunk& chunk : document.chunks) {
-        for (int i = 0; i < chunk.leftCount; ++i) {
+        for (int i = 0; i < chunk.leftCount && chunk.leftStart + i < leftChanged.size(); ++i) {
             leftChanged[chunk.leftStart + i] = true;
         }
-        for (int i = 0; i < chunk.rightCount; ++i) {
+        for (int i = 0; i < chunk.rightCount && chunk.rightStart + i < rightChanged.size(); ++i) {
             rightChanged[chunk.rightStart + i] = true;
         }
     }
