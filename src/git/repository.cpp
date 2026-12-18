@@ -5,9 +5,15 @@
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QFile>
+#include <QFileInfo>
 #include <QIODevice>
 
+#ifndef _WIN32
+#include <unistd.h>
+#endif
+
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -233,8 +239,28 @@ QString baseText(git_repository* repo, git_tree* tree, const QString& path)
     return QString::fromUtf8(content, qsizetype(git_blob_rawsize(blob.get())));
 }
 
+QString symlinkText(const QString& link)
+{
+#ifdef _WIN32
+    Q_UNUSED(link);
+    return {};
+#else
+    const QByteArray encoded = QFile::encodeName(link);
+    std::array<char, 4096> buffer{};
+    const ssize_t length = ::readlink(encoded.constData(), buffer.data(), buffer.size());
+    if (length < 0 || static_cast<std::size_t>(length) >= buffer.size())
+        return {};
+    return QString::fromUtf8(buffer.data(), static_cast<qsizetype>(length));
+#endif
+}
+
 QString workdirText(const QString& file)
 {
+    const QFileInfo info(file);
+    if (info.isSymLink())
+        return symlinkText(file);
+    if (!info.isFile())
+        return {};
     QFile device(file);
     if (!device.open(QIODevice::ReadOnly))
         return {};
