@@ -315,6 +315,16 @@ void importFromHerdr(QWidget* dialog, backend::AgentBackend* source, QPushButton
     });
 }
 
+void applyUiFont(QWidget* root)
+{
+    const QFont font = theme::uiFont(10);
+    root->setFont(font);
+    for (QWidget* child : root->findChildren<QWidget*>()) {
+        if (!qobject_cast<QPlainTextEdit*>(child))
+            child->setFont(font);
+    }
+}
+
 QString settingsStyleSheet()
 {
     return QStringLiteral(
@@ -426,10 +436,10 @@ SettingsView::SettingsView(backend::AgentBackend* backend, QWidget* parent)
 
 void SettingsView::build()
 {
-    setFont(theme::uiFont(10));
     setObjectName(QStringLiteral("settingsView"));
     setAttribute(Qt::WA_StyledBackground);
     setStyleSheet(settingsStyleSheet());
+    setFont(theme::uiFont(10));
     connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::accentChanged, this,
             [this] { setStyleSheet(settingsStyleSheet()); });
 
@@ -454,8 +464,8 @@ void SettingsView::build()
     leftIsland->setFixedWidth(theme::px(kSectionsWidth));
     connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::fontSizeChanged, this, [this, leftIsland] {
         leftIsland->setFixedWidth(theme::px(kSectionsWidth));
-        setFont(theme::uiFont(10));
         setStyleSheet(settingsStyleSheet());
+        applyUiFont(this);
         QTimer::singleShot(0, this, [this] {
             rebuildPages();
             refresh();
@@ -493,6 +503,7 @@ void SettingsView::build()
     root->setSpacing(theme::islandGap);
     root->addWidget(leftIsland);
     root->addWidget(rightIsland, 1);
+    applyUiFont(this);
 }
 
 void SettingsView::rebuildPages()
@@ -507,6 +518,7 @@ void SettingsView::rebuildPages()
     m_pages->addWidget(withScroll(buildServerPage()));
     m_pages->addWidget(withScroll(buildAgentsPage()));
     m_pages->setCurrentIndex(row);
+    applyUiFont(this);
 }
 
 void SettingsView::showSection(int row)

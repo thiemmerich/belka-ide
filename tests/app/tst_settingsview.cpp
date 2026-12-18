@@ -14,6 +14,7 @@
 #include <QDialog>
 #include <QDir>
 #include <QFile>
+#include <QFrame>
 #include <QLabel>
 #include <QTimer>
 #include <QListWidget>
@@ -125,6 +126,7 @@ private slots:
     void narrowWindowUsesOneColumn();
     void wideWindowUsesTwoColumns();
     void fontSizeScalesLayout();
+    void fontSizeGrowsItemsAndLabels();
     void loneCardSpansFullWidth();
     void commandBlockDoesNotWrap();
     void screenshotsWhenRequested();
@@ -402,6 +404,54 @@ void TstSettingsView::screenshotsFontSizes()
         QTest::qWait(50);
         QVERIFY(view.grab().save(QDir(dir).filePath(QStringLiteral("225-configuracoes-fonte-%1.png").arg(name))));
     }
+}
+
+void TstSettingsView::fontSizeGrowsItemsAndLabels()
+{
+    struct FontReset {
+        ~FontReset() { theme::setFontSize(theme::FontSize::Small); }
+    } reset;
+
+    auto measure = [](app::SettingsView& view, double& item, double& label) {
+        auto* sections = view.findChild<QListWidget*>(QStringLiteral("settingsSections"));
+        QVERIFY(sections && sections->count() > 0);
+        item = sections->font().pointSizeF();
+        auto* card = view.findChild<QFrame*>(QStringLiteral("settingsCard"));
+        QVERIFY(card);
+        auto* text = card->findChild<QLabel*>();
+        QVERIFY(text);
+        label = text->font().pointSizeF();
+    };
+
+    FakeBelkaBackend belka;
+    app::SettingsView view(&belka, nullptr);
+    view.resize(1280, 800);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    double itemSmall = 0;
+    double labelSmall = 0;
+    measure(view, itemSmall, labelSmall);
+
+    theme::setFontSize(theme::FontSize::Large);
+    QTRY_VERIFY([&] { double i = 0; double l = 0; measure(view, i, l); return i > itemSmall; }());
+    double itemLarge = 0;
+    double labelLarge = 0;
+    measure(view, itemLarge, labelLarge);
+    QVERIFY2(itemLarge > itemSmall, qPrintable(QStringLiteral("item %1 -> %2").arg(itemSmall).arg(itemLarge)));
+    QVERIFY2(labelLarge > labelSmall, qPrintable(QStringLiteral("label %1 -> %2").arg(labelSmall).arg(labelLarge)));
+    theme::setFontSize(theme::FontSize::Small);
+    QTRY_COMPARE(view.findChild<QListWidget*>(QStringLiteral("settingsSections"))->font().pointSizeF(), itemSmall);
+
+    theme::setFontSize(theme::FontSize::Large);
+    app::SettingsView opened(&belka, nullptr);
+    opened.resize(1280, 800);
+    opened.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&opened));
+    double itemOpened = 0;
+    double labelOpened = 0;
+    measure(opened, itemOpened, labelOpened);
+    QVERIFY2(itemOpened > itemSmall, qPrintable(QStringLiteral("opened item %1 vs small %2").arg(itemOpened).arg(itemSmall)));
+    QVERIFY2(labelOpened > labelSmall, qPrintable(QStringLiteral("opened label %1 vs small %2").arg(labelOpened).arg(labelSmall)));
 }
 
 void TstSettingsView::instructionsInstallAndRemoveKeepRestOfFile()
