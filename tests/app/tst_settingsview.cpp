@@ -12,10 +12,12 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
+#include <QDir>
 #include <QFile>
 #include <QLabel>
 #include <QTimer>
 #include <QListWidget>
+#include <QPair>
 #include <QPlainTextEdit>
 #include <QScrollBar>
 #include <QSignalSpy>
@@ -122,9 +124,11 @@ private slots:
     void rightTitleFollowsSection();
     void narrowWindowUsesOneColumn();
     void wideWindowUsesTwoColumns();
+    void fontSizeScalesLayout();
     void loneCardSpansFullWidth();
     void commandBlockDoesNotWrap();
     void screenshotsWhenRequested();
+    void screenshotsFontSizes();
 
 private:
     QTemporaryDir m_dir;
@@ -374,6 +378,32 @@ void TstSettingsView::screenshotsWhenRequested()
     }
 }
 
+void TstSettingsView::screenshotsFontSizes()
+{
+    const QString dir = qEnvironmentVariable("BELKA_SCREENSHOT_DIR");
+    if (dir.isEmpty())
+        QSKIP("BELKA_SCREENSHOT_DIR não definido");
+
+    struct FontReset {
+        ~FontReset() { theme::setFontSize(theme::FontSize::Small); }
+    } reset;
+
+    FakeBelkaBackend belka;
+    app::SettingsView view(&belka, nullptr);
+    view.resize(1280, 800);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    const QList<QPair<theme::FontSize, QString>> sizes{
+        {theme::FontSize::Small, QStringLiteral("pequena")},
+        {theme::FontSize::Large, QStringLiteral("grande")}};
+    for (const auto& [size, name] : sizes) {
+        theme::setFontSize(size);
+        view.showSection(0);
+        QTest::qWait(50);
+        QVERIFY(view.grab().save(QDir(dir).filePath(QStringLiteral("225-configuracoes-fonte-%1.png").arg(name))));
+    }
+}
+
 void TstSettingsView::instructionsInstallAndRemoveKeepRestOfFile()
 {
     QTemporaryDir dir;
@@ -501,6 +531,38 @@ void TstSettingsView::instructionsSpaceTargetIsStoredByKind()
     QCOMPARE(target->currentData().toString(), QStringLiteral("space"));
     view.setSpaceFolder(dir.path());
     QCOMPARE(state->text(), QStringLiteral("installed"));
+}
+
+void TstSettingsView::fontSizeScalesLayout()
+{
+    struct FontReset {
+        ~FontReset() { theme::setFontSize(theme::FontSize::Small); }
+    } reset;
+
+    FakeBelkaBackend belka;
+    app::SettingsView view(&belka, nullptr);
+    view.resize(1280, 800);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+
+    auto segmentMinWidth = [&view] {
+        for (QPushButton* button : view.findChildren<QPushButton*>()) {
+            if (button->property("kind").toString() == QLatin1String("segment"))
+                return button->minimumWidth();
+        }
+        return -1;
+    };
+    const QList<app::Island*> islands = view.findChildren<app::Island*>();
+    QVERIFY(!islands.isEmpty());
+    QCOMPARE(islands.first()->width(), theme::px(200));
+    QCOMPARE(segmentMinWidth(), theme::px(96));
+
+    theme::setFontSize(theme::FontSize::Large);
+    QCOMPARE(islands.first()->width(), theme::px(200));
+    QTRY_COMPARE(segmentMinWidth(), theme::px(96));
+
+    theme::setFontSize(theme::FontSize::Small);
+    QTRY_COMPARE(segmentMinWidth(), 96);
 }
 
 QTEST_MAIN(TstSettingsView)
