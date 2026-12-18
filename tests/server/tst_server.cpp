@@ -2120,6 +2120,7 @@ void TstServer::agentStartTypesCommandOnLiveTerminal()
 
 void TstServer::agentRefusesWhenOtherProgramIsInFront()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString spaceId = createSpace(control, harness);
@@ -2300,6 +2301,7 @@ void TstServer::agentStartWithCommandDoesNotResume()
 
 void TstServer::agentStartResumesStoppedTerminalAfterRestart()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     QString terminalId;
     {
