@@ -12,8 +12,6 @@
 #include <mutex>
 #include <string>
 #include <thread>
-#include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 #ifndef NOMINMAX
@@ -24,6 +22,7 @@
 #endif
 #include <windows.h>
 #include <tlhelp32.h>
+#include <wchar.h>
 
 namespace belka::terminal {
 
@@ -189,7 +188,8 @@ COORD toCoord(QSize cells)
     return COORD {static_cast<SHORT>(cells.width()), static_cast<SHORT>(cells.height())};
 }
 
-ULONGLONG creationTimeOf(DWORD pid)
+// Data de criação do processo, ou 0 se ele não existe mais ou já terminou.
+ULONGLONG liveCreationTimeOf(DWORD pid)
 {
     Handle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
     FILETIME created {};
@@ -199,43 +199,32 @@ ULONGLONG creationTimeOf(DWORD pid)
     if (!process.get() || !GetProcessTimes(process.get(), &created, &exited, &kernel, &user)) {
         return 0;
     }
+    if (exited.dwHighDateTime != 0 || exited.dwLowDateTime != 0) {
+        return 0;
+    }
     return (static_cast<ULONGLONG>(created.dwHighDateTime) << 32) | created.dwLowDateTime;
 }
 
-// Descendente vivo mais fundo do raiz; em empate, o criado por último. Sem filhos, devolve a raiz.
-DWORD deepestDescendant(HANDLE snapshot, DWORD root)
+bool isConsoleHelper(const PROCESSENTRY32W& entry)
 {
-    std::unordered_map<DWORD, std::vector<DWORD>> children;
+    return _wcsicmp(entry.szExeFile, L"conhost.exe") == 0 || _wcsicmp(entry.szExeFile, L"OpenConsole.exe") == 0;
+}
+
+// Filho direto vivo criado por último, sem conhost e OpenConsole. Sem filho vivo, devolve a raiz.
+DWORD newestLiveChild(HANDLE snapshot, DWORD root)
+{
+    DWORD best = root;
+    ULONGLONG bestCreated = 0;
     PROCESSENTRY32W entry {};
     entry.dwSize = sizeof entry;
     for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry)) {
-        children[entry.th32ParentProcessID].push_back(entry.th32ProcessID);
-    }
-
-    DWORD best = root;
-    std::size_t bestDepth = 0;
-    ULONGLONG bestCreated = creationTimeOf(root);
-    std::unordered_set<DWORD> seen {root};
-    std::vector<std::pair<DWORD, std::size_t>> stack {{root, 0}};
-    while (!stack.empty()) {
-        const auto [pid, depth] = stack.back();
-        stack.pop_back();
-        const auto found = children.find(pid);
-        if (found == children.end()) {
+        if (entry.th32ParentProcessID != root || isConsoleHelper(entry)) {
             continue;
         }
-        for (const DWORD child : found->second) {
-            if (!seen.insert(child).second) {
-                continue;
-            }
-            const std::size_t childDepth = depth + 1;
-            const ULONGLONG created = creationTimeOf(child);
-            if (childDepth > bestDepth || (childDepth == bestDepth && created > bestCreated)) {
-                best = child;
-                bestDepth = childDepth;
-                bestCreated = created;
-            }
-            stack.emplace_back(child, childDepth);
+        const ULONGLONG created = liveCreationTimeOf(entry.th32ProcessID);
+        if (created > bestCreated) {
+            best = entry.th32ProcessID;
+            bestCreated = created;
         }
     }
     return best;
@@ -470,7 +459,7 @@ qint64 Pty::foregroundPid() const
         return d->pid;
     }
     Handle snapshot(raw);
-    return static_cast<qint64>(deepestDescendant(snapshot.get(), d->pid));
+    return static_cast<qint64>(newestLiveChild(snapshot.get(), d->pid));
 }
 
 void clearInheritedCtrlCIgnore()

@@ -296,6 +296,24 @@ private slots:
         pty.terminate();
     }
 
+    void foregroundIsDirectChildNotGrandchild()
+    {
+#if !defined(Q_OS_WIN)
+        QSKIP("direct-child rule is implemented for Windows only");
+#else
+        belka::terminal::clearInheritedCtrlCIgnore();
+        Pty pty;
+        QVERIFY(pty.start(QStringLiteral("cmd.exe"), {QStringLiteral("/q")}, QString(), QSize(80, 24)));
+        QTRY_COMPARE_WITH_TIMEOUT(foregroundProcessName(pty.foregroundPid()), QStringLiteral("cmd"), 5000);
+        pty.write("cmd /c ping -n 30 127.0.0.1\r");
+        QTRY_VERIFY_WITH_TIMEOUT(pty.foregroundPid() != pty.pid(), 5000);
+        QTest::qWait(1500);
+        QVERIFY(pty.foregroundPid() != pty.pid());
+        QCOMPARE(foregroundProcessName(pty.foregroundPid()), QStringLiteral("cmd"));
+        pty.terminate();
+#endif
+    }
+
     void foregroundCwdFollowsCd()
     {
 #if !defined(Q_OS_LINUX) && !defined(Q_OS_MACOS)
