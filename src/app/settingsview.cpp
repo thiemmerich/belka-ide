@@ -80,8 +80,8 @@ public:
     explicit CardGrid(QWidget* parent) : QWidget(parent), m_grid(new QGridLayout(this))
     {
         m_grid->setContentsMargins(0, 0, 0, 0);
-        m_grid->setHorizontalSpacing(kGridSpacing);
-        m_grid->setVerticalSpacing(kGridSpacing);
+        m_grid->setHorizontalSpacing(theme::px(kGridSpacing));
+        m_grid->setVerticalSpacing(theme::px(kGridSpacing));
     }
 
     QVBoxLayout* addCard(bool wide)
@@ -90,8 +90,8 @@ public:
         card->setObjectName(QStringLiteral("settingsCard"));
         card->setAttribute(Qt::WA_StyledBackground);
         auto* layout = new QVBoxLayout(card);
-        layout->setContentsMargins(kCardPaddingX, kCardPaddingY, kCardPaddingX, kCardPaddingY);
-        layout->setSpacing(kCardSpacing);
+        layout->setContentsMargins(theme::px(kCardPaddingX), theme::px(kCardPaddingY), theme::px(kCardPaddingX), theme::px(kCardPaddingY));
+        layout->setSpacing(theme::px(kCardSpacing));
         m_cards.append({card, wide});
         m_columns = 0;
         flow();
@@ -113,7 +113,7 @@ private:
 
     void flow()
     {
-        const int columns = width() > kTwoColumnsWidth ? 2 : 1;
+        const int columns = width() > theme::px(kTwoColumnsWidth) ? 2 : 1;
         if (columns == m_columns)
             return;
         m_columns = columns;
@@ -198,7 +198,7 @@ QPlainTextEdit* snippetBox(const QString& text, QWidget* parent)
     box->setLineWrapMode(QPlainTextEdit::NoWrap);
     const QFontMetrics metrics(box->font());
     const int lines = text.count(QLatin1Char('\n')) + 1;
-    box->setFixedHeight(metrics.lineSpacing() * qMin(lines, kSnippetMaxLines) + kSnippetPadding);
+    box->setFixedHeight(metrics.lineSpacing() * qMin(lines, kSnippetMaxLines) + theme::px(kSnippetPadding));
     box->setStyleSheet(QStringLiteral("QPlainTextEdit { background: #1E1F22; color: #BCBEC4; border: 1px solid #3C3E42; }"));
     return box;
 }
@@ -315,6 +315,16 @@ void importFromHerdr(QWidget* dialog, backend::AgentBackend* source, QPushButton
     });
 }
 
+void applyUiFont(QWidget* root)
+{
+    const QFont font = theme::uiFont(10);
+    root->setFont(font);
+    for (QWidget* child : root->findChildren<QWidget*>()) {
+        if (!qobject_cast<QPlainTextEdit*>(child))
+            child->setFont(font);
+    }
+}
+
 QString settingsStyleSheet()
 {
     return QStringLiteral(
@@ -323,11 +333,11 @@ QString settingsStyleSheet()
                "QWidget#settingsSeparator { background: %3; }"
                "QFrame#settingsCard { background: %4; border: 1px solid %8; border-radius: 6px; }"
                "QListWidget#settingsSections { background: %5; color: #C8CCD4; border: none; outline: 0; }"
-               "QListWidget#settingsSections::item { padding: 6px 12px; margin: 1px 6px; border-radius: 4px;"
+               "QListWidget#settingsSections::item { padding: %9px %10px; margin: %11px %12px; border-radius: 4px;"
                " background: transparent; }"
                "QListWidget#settingsSections::item:hover:!selected { background: %6; }"
                "QListWidget#settingsSections::item:selected { background: %7; color: #FFFFFF; }"
-               "QPushButton { color: #C8CCD4; background: #3C3F41; border: none; border-radius: 4px; padding: 5px 14px; }"
+               "QPushButton { color: #C8CCD4; background: #3C3F41; border: none; border-radius: 4px; padding: %13px %14px; }"
                "QPushButton:hover { background: #4A4E55; }"
                "QPushButton:disabled { color: #7F8691; background: #35383D; }")
                .arg(theme::chrome.name())
@@ -338,6 +348,12 @@ QString settingsStyleSheet()
                .arg(theme::hover.name())
                .arg(theme::sidebarSelection.name())
                .arg(theme::separator.name())
+               .arg(theme::px(6))
+               .arg(theme::px(12))
+               .arg(theme::px(1))
+               .arg(theme::px(6))
+               .arg(theme::px(5))
+               .arg(theme::px(14))
            + theme::comboStyleSheet();
 }
 
@@ -345,10 +361,12 @@ void styleSegment(QPushButton* button)
 {
     button->setStyleSheet(QStringLiteral(
         "QPushButton { color: #DFE1E5; background: transparent; border: none; border-radius: 4px;"
-        " padding: 4px 12px; }"
+        " padding: %2px %3px; }"
         "QPushButton:hover:!checked { background: #2E3034; }"
         "QPushButton:checked { background: %1; }")
-                              .arg(theme::css(theme::accentSoft())));
+                              .arg(theme::css(theme::accentSoft()))
+                              .arg(theme::px(4))
+                              .arg(theme::px(12)));
 }
 
 QFrame* makeSegmentedControl(QWidget* parent)
@@ -368,7 +386,6 @@ QPushButton* makeSegment(const QString& text, QWidget* parent)
     auto* button = new QPushButton(text, parent);
     button->setCheckable(true);
     button->setCursor(Qt::PointingHandCursor);
-    button->setMinimumWidth(96);
     button->setProperty("kind", QStringLiteral("segment"));
     styleSegment(button);
     return button;
@@ -378,15 +395,17 @@ void styleSwatch(QPushButton* button)
 {
     button->setStyleSheet(QStringLiteral(
         "QPushButton { color: #DFE1E5; background: #2B2D30; border: 1px solid #43454A; border-radius: 4px;"
-        " padding: 4px 12px; }"
+        " padding: %3px %4px; }"
         "QPushButton:hover:!checked { background: #2E3034; }"
         "QPushButton:checked { border: 1px solid %1; background: %2; }")
-                              .arg(theme::accent().name(), theme::css(theme::accentSoft())));
+                              .arg(theme::accent().name(), theme::css(theme::accentSoft()))
+                              .arg(theme::px(4))
+                              .arg(theme::px(12)));
 }
 
 QIcon swatchIcon(const QColor& color)
 {
-    constexpr int kSwatchSize = 12;
+    const int kSwatchSize = theme::px(12);
     QPixmap pixmap(kSwatchSize, kSwatchSize);
     pixmap.fill(Qt::transparent);
     QPainter painter(&pixmap);
@@ -408,6 +427,17 @@ QPushButton* makeSwatch(const char* text, theme::Accent choice, QWidget* parent)
     return button;
 }
 
+void fitChoiceButtons(QWidget* root)
+{
+    for (QPushButton* button : root->findChildren<QPushButton*>()) {
+        const QString kind = button->property("kind").toString();
+        if (kind == QLatin1String("segment"))
+            button->setMinimumWidth(std::max(theme::px(96), button->sizeHint().width()));
+        else if (kind == QLatin1String("swatch"))
+            button->setMinimumWidth(button->sizeHint().width());
+    }
+}
+
 }
 
 SettingsView::SettingsView(QWidget* parent) : SettingsView(nullptr, parent) {}
@@ -420,10 +450,10 @@ SettingsView::SettingsView(backend::AgentBackend* backend, QWidget* parent)
 
 void SettingsView::build()
 {
-    setFont(theme::uiFont(10));
     setObjectName(QStringLiteral("settingsView"));
     setAttribute(Qt::WA_StyledBackground);
     setStyleSheet(settingsStyleSheet());
+    setFont(theme::uiFont(10));
     connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::accentChanged, this,
             [this] { setStyleSheet(settingsStyleSheet()); });
 
@@ -445,12 +475,19 @@ void SettingsView::build()
     sideLayout->addWidget(m_sections, 1);
 
     auto* leftIsland = new Island(sidebar);
-    leftIsland->setFixedWidth(kSectionsWidth);
+    leftIsland->setFixedWidth(theme::px(kSectionsWidth));
+    connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::fontSizeChanged, this, [this, leftIsland] {
+        leftIsland->setFixedWidth(theme::px(kSectionsWidth));
+        setStyleSheet(settingsStyleSheet());
+        applyUiFont(this);
+        QTimer::singleShot(0, this, [this] {
+            rebuildPages();
+            refresh();
+        });
+    });
 
     m_pages = new QStackedWidget;
-    m_pages->addWidget(withScroll(buildAppearancePage()));
-    m_pages->addWidget(withScroll(buildServerPage()));
-    m_pages->addWidget(withScroll(buildAgentsPage()));
+    rebuildPages();
 
     m_sectionTitle = new QLabel;
     m_sectionTitle->setObjectName(QStringLiteral("islandTitle"));
@@ -458,7 +495,7 @@ void SettingsView::build()
     auto* paneLayout = new QVBoxLayout(pane);
     paneLayout->setContentsMargins(0, 0, 0, 0);
     paneLayout->setSpacing(0);
-    paneLayout->addWidget(islandHeader(m_sectionTitle, kMargin));
+    paneLayout->addWidget(islandHeader(m_sectionTitle, theme::px(kMargin)));
     paneLayout->addWidget(islandSeparator());
     paneLayout->addWidget(m_pages, 1);
 
@@ -480,6 +517,24 @@ void SettingsView::build()
     root->setSpacing(theme::islandGap);
     root->addWidget(leftIsland);
     root->addWidget(rightIsland, 1);
+    applyUiFont(this);
+    fitChoiceButtons(this);
+}
+
+void SettingsView::rebuildPages()
+{
+    const int row = std::max(m_pages->currentIndex(), 0);
+    while (m_pages->count() > 0) {
+        QWidget* old = m_pages->widget(0);
+        m_pages->removeWidget(old);
+        old->deleteLater();
+    }
+    m_pages->addWidget(withScroll(buildAppearancePage()));
+    m_pages->addWidget(withScroll(buildServerPage()));
+    m_pages->addWidget(withScroll(buildAgentsPage()));
+    m_pages->setCurrentIndex(row);
+    applyUiFont(this);
+    fitChoiceButtons(this);
 }
 
 void SettingsView::showSection(int row)
@@ -536,7 +591,7 @@ QWidget* SettingsView::buildAppearancePage()
 {
     auto* page = new QWidget;
     auto* root = new QVBoxLayout(page);
-    root->setContentsMargins(kMargin, kMargin, kMargin, kMargin);
+    root->setContentsMargins(theme::px(kMargin), theme::px(kMargin), theme::px(kMargin), theme::px(kMargin));
     auto* grid = new CardGrid(page);
     root->addWidget(grid);
     root->addStretch(1);
@@ -669,7 +724,7 @@ QWidget* SettingsView::buildServerPage()
 {
     auto* page = new QWidget;
     auto* root = new QVBoxLayout(page);
-    root->setContentsMargins(kMargin, kMargin, kMargin, kMargin);
+    root->setContentsMargins(theme::px(kMargin), theme::px(kMargin), theme::px(kMargin), theme::px(kMargin));
     root->setSpacing(12);
 
     auto* grid = new CardGrid(page);
@@ -747,7 +802,7 @@ QWidget* SettingsView::buildAgentsPage()
 {
     auto* page = new QWidget;
     auto* root = new QVBoxLayout(page);
-    root->setContentsMargins(kMargin, kMargin, kMargin, kMargin);
+    root->setContentsMargins(theme::px(kMargin), theme::px(kMargin), theme::px(kMargin), theme::px(kMargin));
     root->setSpacing(12);
 
     auto* grid = new CardGrid(page);
@@ -838,7 +893,7 @@ QWidget* SettingsView::buildAgentsPage()
     instructionsCard->addWidget(instructionsHelp);
     auto* preview = snippetBox(agentinstructions::instructionsText(), page);
     preview->setLineWrapMode(QPlainTextEdit::WidgetWidth);
-    preview->setFixedHeight(kInstructionsPreviewHeight);
+    preview->setFixedHeight(theme::px(kInstructionsPreviewHeight));
     instructionsCard->addWidget(preview);
     auto* copyInstructions = new QPushButton(tr("Copy"), page);
     copyInstructions->setCursor(Qt::PointingHandCursor);

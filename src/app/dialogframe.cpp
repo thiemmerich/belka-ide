@@ -53,8 +53,8 @@ QSize storedSize(const QString& key)
 {
     QSettings settings(QStringLiteral("belka"), QStringLiteral("belka-ide"));
     const QSize size = settings.value(sizeSettingsKey(key)).toSize();
-    if (size.width() < kDialogWidth || size.height() < kDialogHeight)
-        return QSize(kDialogWidth, kDialogHeight);
+    if (size.width() < theme::px(kDialogWidth) || size.height() < theme::px(kDialogHeight))
+        return QSize(theme::px(kDialogWidth), theme::px(kDialogHeight));
     return size;
 }
 
@@ -83,13 +83,13 @@ void applyDialogFrame(QDialog* dialog, DialogSizing sizing, const QString& setti
 
     if (sizing == DialogSizing::Content) {
         dialog->layout()->activate();
-        dialog->setFixedSize(kDialogWidth, dialog->sizeHint().height());
+        dialog->setFixedSize(theme::px(kDialogWidth), dialog->sizeHint().height());
         centerOnParent(dialog);
         return;
     }
 
-    dialog->setMinimumSize(kDialogWidth, kDialogHeight);
-    dialog->resize(settingsKey.isEmpty() ? QSize(kDialogWidth, kDialogHeight) : storedSize(settingsKey));
+    dialog->setMinimumSize(theme::px(kDialogWidth), theme::px(kDialogHeight));
+    dialog->resize(settingsKey.isEmpty() ? QSize(theme::px(kDialogWidth), theme::px(kDialogHeight)) : storedSize(settingsKey));
     centerOnParent(dialog);
     if (!settingsKey.isEmpty()) {
         QObject::connect(dialog, &QDialog::finished, dialog, [dialog, settingsKey] {

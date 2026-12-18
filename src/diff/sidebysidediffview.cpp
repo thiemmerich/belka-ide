@@ -325,8 +325,17 @@ class SideHeader : public QWidget {
 public:
     explicit SideHeader(QWidget* parent) : QWidget(parent)
     {
-        setFont(parent->font());
-        setFixedHeight(kHeaderHeight);
+        setObjectName(QStringLiteral("diffHeader"));
+        applyFont();
+        connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::fontSizeChanged, this,
+                [this] { applyFont(); });
+    }
+
+    void applyFont()
+    {
+        setFont(theme::uiFont());
+        setFixedHeight(theme::px(kHeaderHeight));
+        update();
     }
 
     void setText(const QString& value)
@@ -341,7 +350,7 @@ protected:
         QPainter painter(this);
         painter.fillRect(rect(), theme::island);
         painter.setPen(theme::text);
-        painter.drawText(rect().adjusted(kHeaderTextLeftMargin, 0, -kTextLeftMargin, 0),
+        painter.drawText(rect().adjusted(theme::px(kHeaderTextLeftMargin), 0, -theme::px(kTextLeftMargin), 0),
                          Qt::AlignLeft | Qt::AlignVCenter, text);
         painter.setPen(theme::separator);
         painter.drawLine(0, height() - 1, width(), height() - 1);

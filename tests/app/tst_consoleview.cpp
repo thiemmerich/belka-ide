@@ -29,6 +29,7 @@
 namespace model = belka::model;
 namespace terminal = belka::terminal;
 using belka::app::ConsoleView;
+namespace theme = belka::theme;
 
 namespace {
 
@@ -285,6 +286,9 @@ void closedTerminalSelectsNextOrEmpty();
     void closeSpaceSnapshot();
     void consoleTerminalsSnapshot();
     void agentsChangedKeepsTreeAndTabs();
+    void fontSizeScalesTabsAndToggles();
+    void fontSizeGrowsTreeAndTabs();
+    void screenshotsFontSizes();
 };
 
 void TestConsoleView::initTestCase()
@@ -2004,6 +2008,107 @@ void TestConsoleView::recreatedTabsKeepCurrentVisible()
     const QRect rect = tabs->tabRect(current);
     QVERIFY(rect.right() > 0);
     QVERIFY(rect.left() < tabs->width());
+}
+
+void TestConsoleView::fontSizeScalesTabsAndToggles()
+{
+    struct FontReset {
+        ~FontReset() { theme::setFontSize(theme::FontSize::Small); }
+    } reset;
+
+    ConsoleView view;
+    view.setAttachEnabled(false);
+    view.setSnapshot(makeSnapshot());
+    auto* tabs = view.findChild<QTabBar*>();
+    QVERIFY(tabs);
+    auto* tabStrip = view.findChild<QWidget*>(QStringLiteral("tabStrip"));
+    auto* collapsed = view.findChild<QWidget*>(QStringLiteral("collapsedStrip"));
+    auto* newSpace = view.findChild<QToolButton*>(QStringLiteral("newSpaceButton"));
+    QVERIFY(tabStrip && collapsed && newSpace);
+
+    theme::setFontSize(theme::FontSize::Large);
+    QCOMPARE(tabs->iconSize(), QSize(theme::px(16), theme::px(16)));
+    QCOMPARE(tabStrip->height(), theme::px(32));
+    QCOMPARE(collapsed->width(), theme::px(28));
+    QCOMPARE(newSpace->size(), QSize(theme::px(24), theme::px(24)));
+
+    theme::setFontSize(theme::FontSize::Small);
+    QCOMPARE(tabs->iconSize(), QSize(16, 16));
+    QCOMPARE(tabStrip->height(), 32);
+    QCOMPARE(collapsed->width(), 28);
+    QCOMPARE(newSpace->size(), QSize(24, 24));
+}
+
+void TestConsoleView::fontSizeGrowsTreeAndTabs()
+{
+    struct FontReset {
+        ~FontReset() { theme::setFontSize(theme::FontSize::Small); }
+    } reset;
+
+    auto measure = [](ConsoleView& view, double& tree, double& tabs) {
+        QTreeWidget* treeWidget = consoleTree(view);
+        auto* tabBar = view.findChild<QTabBar*>();
+        QVERIFY(treeWidget && tabBar);
+        tree = treeWidget->font().pointSizeF();
+        tabs = tabBar->font().pointSizeF();
+    };
+
+    ConsoleView view;
+    view.setAttachEnabled(false);
+    view.setSnapshot(makeSnapshot());
+    view.resize(1200, 700);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    double treeSmall = 0;
+    double tabsSmall = 0;
+    measure(view, treeSmall, tabsSmall);
+
+    theme::setFontSize(theme::FontSize::Large);
+    double treeLarge = 0;
+    double tabsLarge = 0;
+    measure(view, treeLarge, tabsLarge);
+    QVERIFY2(treeLarge > treeSmall, qPrintable(QStringLiteral("tree %1 -> %2").arg(treeSmall).arg(treeLarge)));
+    QVERIFY2(tabsLarge > tabsSmall, qPrintable(QStringLiteral("tabs %1 -> %2").arg(tabsSmall).arg(tabsLarge)));
+    theme::setFontSize(theme::FontSize::Small);
+
+    theme::setFontSize(theme::FontSize::Large);
+    ConsoleView opened;
+    opened.setAttachEnabled(false);
+    opened.setSnapshot(makeSnapshot());
+    opened.resize(1200, 700);
+    opened.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&opened));
+    double treeOpened = 0;
+    double tabsOpened = 0;
+    measure(opened, treeOpened, tabsOpened);
+    QVERIFY2(treeOpened > treeSmall, qPrintable(QStringLiteral("opened tree %1 vs small %2").arg(treeOpened).arg(treeSmall)));
+    QVERIFY2(tabsOpened > tabsSmall, qPrintable(QStringLiteral("opened tabs %1 vs small %2").arg(tabsOpened).arg(tabsSmall)));
+}
+
+void TestConsoleView::screenshotsFontSizes()
+{
+    const QString dir = qEnvironmentVariable("BELKA_SCREENSHOT_DIR");
+    if (dir.isEmpty())
+        QSKIP("BELKA_SCREENSHOT_DIR não definido");
+
+    struct FontReset {
+        ~FontReset() { theme::setFontSize(theme::FontSize::Small); }
+    } reset;
+
+    ConsoleView view;
+    view.setAttachEnabled(false);
+    view.setSnapshot(makeSnapshot());
+    view.resize(1200, 700);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    const QList<QPair<theme::FontSize, QString>> sizes{
+        {theme::FontSize::Small, QStringLiteral("pequena")},
+        {theme::FontSize::Large, QStringLiteral("grande")}};
+    for (const auto& [size, name] : sizes) {
+        theme::setFontSize(size);
+        QTest::qWait(50);
+        QVERIFY(view.grab().save(QDir(dir).filePath(QStringLiteral("225-console-fonte-%1.png").arg(name))));
+    }
 }
 
 QTEST_MAIN(TestConsoleView)

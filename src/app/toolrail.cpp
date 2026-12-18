@@ -58,7 +58,7 @@ QString labelFor(ToolRail::Tool tool)
 
 void applyIcon(QToolButton* button, ToolRail::Tool tool)
 {
-    button->setIcon(icons::icon(iconFor(tool), button->isChecked() ? kIconActive : kIconIdle, kIconSize));
+    button->setIcon(icons::icon(iconFor(tool), button->isChecked() ? kIconActive : kIconIdle, theme::px(kIconSize)));
 }
 
 class ToolButton : public QToolButton {
@@ -149,14 +149,14 @@ struct ToolRail::Private {
 
 ToolRail::ToolRail(QWidget* parent) : QWidget(parent), d(std::make_unique<Private>())
 {
-    setFixedWidth(kRailWidth);
+    setFixedWidth(theme::px(kRailWidth));
     setObjectName(QStringLiteral("toolRail"));
     setAttribute(Qt::WA_StyledBackground);
     setStyleSheet(QStringLiteral("#toolRail { background: #26282C; border: none; }"));
 
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(kMargin, kMargin, kMargin, kMargin);
-    layout->setSpacing(kSpacing);
+    layout->setContentsMargins(theme::px(kMargin), theme::px(kMargin), theme::px(kMargin), theme::px(kMargin));
+    layout->setSpacing(theme::px(kSpacing));
 
     const std::array<Tool, 5> tools{Tool::Console, Tool::Git, Tool::Activity, Tool::Board, Tool::Settings};
     for (const Tool tool : tools) {
@@ -167,8 +167,8 @@ ToolRail::ToolRail(QWidget* parent) : QWidget(parent), d(std::make_unique<Privat
         auto* button = new ToolButton(this);
         button->setCheckable(true);
         button->setToolTip(labelFor(tool));
-        button->setFixedSize(kButtonSize, kButtonSize);
-        button->setIconSize(QSize(kIconSize, kIconSize));
+        button->setFixedSize(theme::px(kButtonSize), theme::px(kButtonSize));
+        button->setIconSize(QSize(theme::px(kIconSize), theme::px(kIconSize)));
         applyButtonStyle(button);
         d->buttons[index] = button;
         d->group.addButton(button, index);
@@ -185,9 +185,17 @@ ToolRail::ToolRail(QWidget* parent) : QWidget(parent), d(std::make_unique<Privat
 
     setCurrent(Tool::Console);
 
-    connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::fontSizeChanged, this, [this] {
-        for (ToolButton* button : d->buttons)
+    connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::fontSizeChanged, this, [this, layout] {
+        setFixedWidth(theme::px(kRailWidth));
+        layout->setContentsMargins(theme::px(kMargin), theme::px(kMargin), theme::px(kMargin), theme::px(kMargin));
+        layout->setSpacing(theme::px(kSpacing));
+        for (std::size_t i = 0; i < d->buttons.size(); ++i) {
+            ToolButton* button = d->buttons[i];
+            button->setFixedSize(theme::px(kButtonSize), theme::px(kButtonSize));
+            button->setIconSize(QSize(theme::px(kIconSize), theme::px(kIconSize)));
+            applyIcon(button, static_cast<Tool>(i));
             button->update();
+        }
     });
     connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::accentChanged, this, [this] {
         for (ToolButton* button : d->buttons) {
