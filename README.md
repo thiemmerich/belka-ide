@@ -32,7 +32,7 @@ A interface está em inglês e em português. A escolha fica em Configurações 
 |---|---|---|
 | Linux x86_64 | instalador (`install.sh`) sobre AppImage | testado no Ubuntu 24.04 |
 | macOS Apple Silicon | `.dmg`, sem assinatura | compila e passa nos testes no CI |
-| Windows 10 1809+ e 11, x64 | instalador (`setup.exe`), sem assinatura | testado à mão no Windows |
+| Windows 10 1809+ e 11, x64 | instalador (`setup.exe`), sem assinatura | instala e desinstala no CI; testado à mão |
 
 ### Linux
 
@@ -99,7 +99,7 @@ Com a instalação pelo `install.sh`, o `belka-server` fica em `~/.local/bin`; s
 
 ## Importar do herdr
 
-A Belka não depende do [herdr](https://herdr.dev). Se você já usa o herdr, em **Configurações → Servidor de terminais**, "Importar do herdr…" cria na Belka, uma vez, os spaces que existem lá. Depois disso a Belka não se conecta mais ao herdr. Não existe no Windows.
+A Belka não depende do [herdr](https://herdr.dev). Se você já usa o herdr, em **Configurações → Servidor de terminais**, "Importar do herdr…" cria na Belka, uma vez, os spaces que existem lá. Depois disso a Belka não se conecta mais ao herdr. No Windows essa opção não aparece.
 
 ## Compilar do código
 
@@ -116,7 +116,7 @@ scripts/build.sh            # release (padrão); use --debug para depuração
 scripts/run.sh              # compila se preciso e abre a IDE
 ```
 
-Os testes ficam em `ctest --test-dir build --output-on-failure`. No macOS, use os mesmos scripts, com as dependências pelo Homebrew.
+Os testes ficam em `ctest --test-dir build --output-on-failure`. No macOS, use os mesmos scripts, com as dependências pelo Homebrew. No Windows, o build é com MSVC e vcpkg, como no job `windows` do `release.yml`.
 
 ## Documentação
 
