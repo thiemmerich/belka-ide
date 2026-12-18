@@ -68,7 +68,7 @@ Cada versão vai para a sua própria pasta: `%LOCALAPPDATA%\Programs\Belka IDE\<
 
 ### Atualizar
 
-Baixe o instalador da versão nova e execute. Cada versão tem a sua pasta, então a instalação anterior fica no lugar até você desinstalá-la.
+Baixe o instalador da versão nova e execute. Cada versão tem a sua pasta, então os arquivos da anterior ficam no lugar. *Adicionar ou remover programas* mostra só a versão mais nova, e o desinstalador dela remove só a pasta dela: depois de reiniciar o servidor pela janela nova, apague à mão a pasta da versão anterior.
 
 O `belka-server` da versão anterior pode continuar rodando, com os terminais dos agentes abertos. O instalador não o encerra. Quando a janela nova abrir, ela avisa que o servidor está desatualizado e oferece reiniciar em **Configurações → Servidor de terminais**. Reiniciar encerra os terminais que estiverem abertos, e a janela mostra a lista antes.
 

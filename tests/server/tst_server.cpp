@@ -2212,6 +2212,18 @@ void TstServer::agentCommandBypassFlagsDependOnClient()
                                                    {QStringLiteral("command"), QJsonArray {QStringLiteral("claude"),
                                                                                            QStringLiteral("--dangerously-skip-permissions")}}});
     QCOMPARE(errorKeyOf(created), bypassKey);
+    const QList<QJsonArray> wrapped {
+        {QStringLiteral("/bin/sh"), QStringLiteral("-c"), QStringLiteral("claude --dangerously-skip-permissions")},
+        {QStringLiteral("bash"), QStringLiteral("-c"), QStringLiteral("codex '--yolo'")},
+        {QStringLiteral("sh"), QStringLiteral("-c"), QStringLiteral("claude\t--permission-mode \"bypassPermissions\"")},
+    };
+    for (const QJsonArray& command : wrapped) {
+        const QJsonObject refusedCreate = asManager.request(QStringLiteral("terminal.create"),
+                                                            {{QStringLiteral("spaceId"), spaceId},
+                                                             {QStringLiteral("name"), QStringLiteral("byp-embrulhado")},
+                                                             {QStringLiteral("command"), command}});
+        QCOMPARE(errorKeyOf(refusedCreate), bypassKey);
+    }
     QVERIFY(asManager.request(QStringLiteral("agent.start"),
                               {{QStringLiteral("terminalId"), plainId},
                                {QStringLiteral("command"), QStringLiteral("claude --model haiku")}})
