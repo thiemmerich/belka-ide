@@ -258,6 +258,15 @@ void setSplashEnabled(bool enabled)
     settings.setValue(QStringLiteral("appearance/splash"), enabled);
 }
 
+bool herdrImportAvailable()
+{
+#ifdef Q_OS_WIN
+    return false;
+#else
+    return true;
+#endif
+}
+
 void fetchHerdrSnapshot(QObject* parent, std::function<void(const std::optional<model::Snapshot>&)> done)
 {
     auto* client = new herdr::HerdrClient(parent);
@@ -511,7 +520,7 @@ void SettingsView::refresh()
     refreshMcpStatus();
     refreshAgents();
 
-    m_importButton->setVisible(m_backend != nullptr);
+    m_importButton->setVisible(m_backend != nullptr && herdrImportAvailable());
     m_importButton->setEnabled(m_backend && m_backend->isConnected());
     m_shutdown->setVisible(m_backend != nullptr);
 }
@@ -711,7 +720,7 @@ QWidget* SettingsView::buildServerPage()
     auto* serverRow = new QHBoxLayout;
     m_importButton = new QPushButton(tr("Import from herdr…"), page);
     m_importButton->setCursor(Qt::PointingHandCursor);
-    m_importButton->setVisible(m_backend != nullptr);
+    m_importButton->setVisible(m_backend != nullptr && herdrImportAvailable());
     m_importButton->setEnabled(m_backend && m_backend->isConnected());
     if (m_backend) {
         connect(m_backend, &backend::AgentBackend::connectedChanged, m_importButton,
@@ -810,12 +819,14 @@ QWidget* SettingsView::buildAgentsPage()
     snippetCard->addWidget(tabBar);
     snippetCard->addWidget(panel);
 
-    auto* hooksCard = grid->addCard(true);
-    auto* hooksTitle = new QLabel(tr("Claude Code hooks (optional)"), page);
-    hooksTitle->setStyleSheet(QStringLiteral("color: #DFE1E5; font-weight: bold;"));
-    hooksCard->addWidget(hooksTitle);
-    hooksCard->addWidget(snippetBlock(tr("Without hooks, Belka reads the terminal screen. With these, Claude Code tells Belka when it asks for permission, finishes or starts working again. Paste into ~/.claude/settings.json; Belka does not edit your files."),
-                                      mcp::hooksSnippet(), page));
+    if (mcp::hooksAvailable()) {
+        auto* hooksCard = grid->addCard(true);
+        auto* hooksTitle = new QLabel(tr("Claude Code hooks (optional)"), page);
+        hooksTitle->setStyleSheet(QStringLiteral("color: #DFE1E5; font-weight: bold;"));
+        hooksCard->addWidget(hooksTitle);
+        hooksCard->addWidget(snippetBlock(tr("Without hooks, Belka reads the terminal screen. With these, Claude Code tells Belka when it asks for permission, finishes or starts working again. Paste into ~/.claude/settings.json; Belka does not edit your files."),
+                                          mcp::hooksSnippet(), page));
+    }
 
     auto* instructionsCard = grid->addCard(true);
     auto* instructionsTitle = new QLabel(tr("Agent instructions"), page);

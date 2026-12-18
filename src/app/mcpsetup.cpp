@@ -3,6 +3,7 @@
 #include "backend/installedtools.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -54,7 +55,7 @@ Launcher launcher()
     }
     if (!appImage.isEmpty())
         return {appImage, {QStringLiteral("mcp")}};
-    return {appDir + QStringLiteral("/belka-mcp"), {}};
+    return {QDir::toNativeSeparators(appDir + QLatin1Char('/') + backend::installed::fileName(QStringLiteral("belka-mcp"))), {}};
 }
 
 bool isInstalled(const Launcher& launcher)
@@ -147,7 +148,16 @@ QString serverExecutable()
         if (!fixed.isEmpty())
             return fixed;
     }
-    return appDir + QStringLiteral("/belka-server");
+    return QDir::toNativeSeparators(appDir + QLatin1Char('/') + backend::installed::fileName(QStringLiteral("belka-server")));
+}
+
+bool hooksAvailable()
+{
+#ifdef Q_OS_WIN
+    return false;
+#else
+    return true;
+#endif
 }
 
 QString agentSetupPromptText(const Launcher& launcher, const QString& agent)
@@ -164,7 +174,7 @@ QString agentSetupPromptText(const Launcher& launcher, const QString& agent)
         "with %1. Do not change anything else in the configuration. After registering, tell the person that this "
         "session must be restarted to load the server.")
                       .arg(command);
-    if (agent == QLatin1String(kClaudeAgent)) {
+    if (agent == QLatin1String(kClaudeAgent) && hooksAvailable()) {
         const QString server = shellQuoted(serverExecutable());
         prompt += QStringLiteral(
             " Since this agent is Claude Code, also add to ~/.claude/settings.json, inside hooks, "

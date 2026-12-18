@@ -1,5 +1,6 @@
 #include "backend/installedtools.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
 #include <QStandardPaths>
@@ -25,10 +26,19 @@ QString installRoot()
 
 }
 
+QString fileName(const QString& name)
+{
+#ifdef Q_OS_WIN
+    return name + QStringLiteral(".exe");
+#else
+    return name;
+#endif
+}
+
 QString executable(const QString& name)
 {
 #ifdef Q_OS_WIN
-    const QString path = installRoot() + QLatin1Char('/') + name + QStringLiteral(".exe");
+    const QString path = QDir::toNativeSeparators(QCoreApplication::applicationDirPath()) + QDir::separator() + fileName(name);
 #else
     const QString path = QDir::homePath() + QStringLiteral("/.local/bin/") + name;
 #endif
@@ -45,7 +55,7 @@ bool runsFromInstall(const QString& appDir)
 
 QString serverExecutable(const QString& bundledDir)
 {
-    const QString bundled = bundledDir + QStringLiteral("/belka-server");
+    const QString bundled = bundledDir + QLatin1Char('/') + fileName(QStringLiteral("belka-server"));
     if (!insideAppImage() && !runsFromInstall(bundledDir))
         return bundled;
     const QString fixed = executable(QStringLiteral("belka-server"));
