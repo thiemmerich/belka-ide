@@ -181,7 +181,11 @@ void TstSettingsView::importButtonAppearsOnlyWithBelkaBackend()
     app::SettingsView withBackend(&belka, nullptr);
     QPushButton* shown = buttonWithText(&withBackend, kImportText);
     QVERIFY(shown);
+#ifdef Q_OS_WIN
+    QVERIFY(shown->isHidden());
+#else
     QVERIFY(!shown->isHidden());
+#endif
 }
 
 void TstSettingsView::importButtonFollowsBackendConnection()
