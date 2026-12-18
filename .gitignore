@@ -5,3 +5,4 @@ CMakeLists.txt.user
 coordenacao/
 tests/img_test/
 .idea/
+dist/
