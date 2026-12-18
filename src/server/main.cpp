@@ -3,6 +3,7 @@
 #include "server/controlserver.h"
 #include "server/serverlog.h"
 #include "server/serverstate.h"
+#include "terminal/pty.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -139,6 +140,7 @@ int runServer(QCoreApplication& app)
 
 int main(int argc, char* argv[])
 {
+    belka::terminal::clearInheritedCtrlCIgnore();
     QCoreApplication app(argc, argv);
     QCoreApplication::setApplicationName(QStringLiteral("belka-server"));
     QCoreApplication::setApplicationVersion(QLatin1String(server::kServerVersion));

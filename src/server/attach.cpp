@@ -9,8 +9,245 @@
 #include <QTextStream>
 
 #include <cerrno>
-#include <csignal>
 #include <cstring>
+
+#ifdef Q_OS_WIN
+
+#include <QEventLoop>
+#include <QLocalSocket>
+#include <QMetaObject>
+#include <QTimer>
+
+#include <windows.h>
+
+#include <thread>
+
+namespace belka::server {
+
+namespace {
+
+constexpr int kConnectTimeoutMs = 5000;
+constexpr int kReplyTimeoutMs = 10000;
+constexpr int kSizePollMs = 200;
+constexpr DWORD kWriteChunk = 1 << 16;
+
+struct ConsoleState {
+    HANDLE input = INVALID_HANDLE_VALUE;
+    HANDLE output = INVALID_HANDLE_VALUE;
+    DWORD inputMode = 0;
+    DWORD outputMode = 0;
+    UINT inputCodePage = 0;
+    UINT outputCodePage = 0;
+    bool inputChanged = false;
+    bool outputChanged = false;
+};
+
+ConsoleState g_console;
+
+void restoreConsole()
+{
+    if (g_console.inputChanged) {
+        SetConsoleMode(g_console.input, g_console.inputMode);
+        SetConsoleCP(g_console.inputCodePage);
+        g_console.inputChanged = false;
+    }
+    if (g_console.outputChanged) {
+        SetConsoleMode(g_console.output, g_console.outputMode);
+        SetConsoleOutputCP(g_console.outputCodePage);
+        g_console.outputChanged = false;
+    }
+}
+
+BOOL WINAPI onConsoleControl(DWORD event)
+{
+    if ((event == CTRL_C_EVENT || event == CTRL_BREAK_EVENT) && g_console.inputChanged) {
+        return TRUE;
+    }
+    restoreConsole();
+    ExitProcess(0);
+}
+
+void enterConsoleMode()
+{
+    SetConsoleCtrlHandler(onConsoleControl, TRUE);
+    DWORD mode = 0;
+    const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    if (GetConsoleMode(input, &mode)) {
+        g_console.input = input;
+        g_console.inputMode = mode;
+        g_console.inputCodePage = GetConsoleCP();
+        SetConsoleCP(CP_UTF8);
+        SetConsoleMode(input, (mode | ENABLE_VIRTUAL_TERMINAL_INPUT) & ~(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT | ENABLE_PROCESSED_INPUT));
+        g_console.inputChanged = true;
+    }
+    const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (GetConsoleMode(output, &mode)) {
+        g_console.output = output;
+        g_console.outputMode = mode;
+        g_console.outputCodePage = GetConsoleOutputCP();
+        SetConsoleOutputCP(CP_UTF8);
+        SetConsoleMode(output, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+        g_console.outputChanged = true;
+    }
+}
+
+bool connectSocket(QLocalSocket& socket, const QString& path)
+{
+    socket.connectToServer(path);
+    return socket.waitForConnected(kConnectTimeoutMs);
+}
+
+bool readLine(QLocalSocket& socket, QByteArray& pending, QByteArray& line)
+{
+    for (;;) {
+        const qsizetype newline = pending.indexOf('\n');
+        if (newline >= 0) {
+            line = pending.left(newline);
+            pending.remove(0, newline + 1);
+            return true;
+        }
+        const bool ready = socket.waitForReadyRead(kReplyTimeoutMs);
+        if (!ready && socket.bytesAvailable() == 0) {
+            return false;
+        }
+        pending.append(socket.readAll());
+    }
+}
+
+bool writeStdout(const QByteArray& data)
+{
+    const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
+    qsizetype offset = 0;
+    while (offset < data.size()) {
+        DWORD written = 0;
+        const DWORD chunk = static_cast<DWORD>(qMin<qsizetype>(data.size() - offset, kWriteChunk));
+        if (!WriteFile(output, data.constData() + offset, chunk, &written, nullptr)) {
+            return false;
+        }
+        offset += written;
+    }
+    return true;
+}
+
+bool currentWindowSize(int& cols, int& rows)
+{
+    CONSOLE_SCREEN_BUFFER_INFO info {};
+    if (!GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &info)) {
+        return false;
+    }
+    cols = info.srWindow.Right - info.srWindow.Left + 1;
+    rows = info.srWindow.Bottom - info.srWindow.Top + 1;
+    return cols > 0 && rows > 0;
+}
+
+void sendSize(const QString& socketPath, const QString& terminalId, int cols, int rows)
+{
+    QLocalSocket socket;
+    if (!connectSocket(socket, socketPath)) {
+        return;
+    }
+    const QJsonObject params {{QStringLiteral("terminalId"), terminalId},
+                              {QStringLiteral("cols"), cols},
+                              {QStringLiteral("rows"), rows}};
+    socket.write(protocol::encodeLine({{QStringLiteral("id"), 1},
+                                       {QStringLiteral("method"), QStringLiteral("terminal.resize")},
+                                       {QStringLiteral("params"), params}}));
+    QByteArray pending;
+    QByteArray line;
+    if (socket.waitForBytesWritten(kConnectTimeoutMs)) {
+        readLine(socket, pending, line);
+    }
+    socket.disconnectFromServer();
+}
+
+void forwardInput(HANDLE input, QLocalSocket* socket, QEventLoop* loop)
+{
+    char buffer[4096];
+    for (;;) {
+        DWORD count = 0;
+        if (!ReadFile(input, buffer, sizeof buffer, &count, nullptr) || count == 0) {
+            QMetaObject::invokeMethod(qApp, [loop] { loop->quit(); }, Qt::QueuedConnection);
+            return;
+        }
+        const QByteArray bytes(buffer, static_cast<qsizetype>(count));
+        QMetaObject::invokeMethod(qApp, [socket, bytes] { socket->write(bytes); }, Qt::QueuedConnection);
+    }
+}
+
+int printAttachError(const QString& message)
+{
+    QTextStream(stderr) << message << Qt::endl;
+    return 1;
+}
+
+}
+
+int runAttach(const QStringList& arguments)
+{
+    if (arguments.size() != 3) {
+        return printAttachError(QCoreApplication::translate("CLI", "usage: belka-server attach <terminalId>"));
+    }
+    const QString terminalId = arguments.at(2);
+    const QString socketPath = protocol::defaultSocketPath();
+
+    QLocalSocket socket;
+    if (!connectSocket(socket, socketPath)) {
+        return printAttachError(QCoreApplication::translate("CLI", "server does not respond"));
+    }
+
+    const QJsonObject params {{QStringLiteral("terminalId"), terminalId}};
+    socket.write(protocol::encodeLine({{QStringLiteral("id"), 1},
+                                       {QStringLiteral("method"), QStringLiteral("terminal.attach")},
+                                       {QStringLiteral("params"), params}}));
+    QByteArray pending;
+    QByteArray line;
+    if (!readLine(socket, pending, line)) {
+        return printAttachError(QCoreApplication::translate("CLI", "server did not respond"));
+    }
+    const QJsonObject reply = QJsonDocument::fromJson(line).object();
+    if (reply.contains(QStringLiteral("error"))) {
+        return printAttachError(
+            reply.value(QStringLiteral("error")).toObject().value(QStringLiteral("message")).toString());
+    }
+
+    enterConsoleMode();
+    int cols = 0;
+    int rows = 0;
+    if (currentWindowSize(cols, rows)) {
+        sendSize(socketPath, terminalId, cols, rows);
+    }
+    if (!pending.isEmpty()) {
+        writeStdout(pending);
+    }
+
+    QEventLoop loop;
+    QObject::connect(&socket, &QLocalSocket::readyRead, &socket, [&socket] { writeStdout(socket.readAll()); });
+    QObject::connect(&socket, &QLocalSocket::disconnected, &loop, &QEventLoop::quit);
+
+    QTimer sizeTimer;
+    QObject::connect(&sizeTimer, &QTimer::timeout, &socket, [&] {
+        int newCols = 0;
+        int newRows = 0;
+        if (currentWindowSize(newCols, newRows) && (newCols != cols || newRows != rows)) {
+            cols = newCols;
+            rows = newRows;
+            sendSize(socketPath, terminalId, cols, rows);
+        }
+    });
+    sizeTimer.start(kSizePollMs);
+
+    std::thread(forwardInput, GetStdHandle(STD_INPUT_HANDLE), &socket, &loop).detach();
+    loop.exec();
+
+    restoreConsole();
+    return 0;
+}
+
+}
+
+#else
+
+#include <csignal>
 #include <poll.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
@@ -268,3 +505,5 @@ int runAttach(const QStringList& arguments)
 }
 
 }
+
+#endif

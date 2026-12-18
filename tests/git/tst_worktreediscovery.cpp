@@ -9,7 +9,11 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#ifdef Q_OS_WIN
+#include <sys/utime.h>
+#else
 #include <sys/time.h>
+#endif
 
 using belka::git::DiscoveredWorktree;
 using belka::git::discoverWorktrees;
@@ -48,6 +52,18 @@ void makeRepository(const QString& path)
     runGit(path, {QStringLiteral("commit"), QStringLiteral("-q"), QStringLiteral("-m"), QStringLiteral("init")});
 }
 
+void makeDirectoryLink(const QString& target, const QString& link)
+{
+#ifdef Q_OS_WIN
+    // QFile::link cria um atalho .lnk no Windows, não um link de pasta.
+    runCommand(QStringLiteral("cmd"), QDir::currentPath(),
+               {QStringLiteral("/c"), QStringLiteral("mklink"), QStringLiteral("/J"),
+                QDir::toNativeSeparators(link), QDir::toNativeSeparators(target)});
+#else
+    QVERIFY(QFile::link(target, link));
+#endif
+}
+
 void addWorktree(const QString& repo, const QString& path, const QString& branch)
 {
     QDir().mkpath(QFileInfo(path).dir().absolutePath());
@@ -66,10 +82,15 @@ void setOldGitTimes(const QString& worktree, const QString& date)
     const QStringList files = QString::fromUtf8(git.readAllStandardOutput()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
     QCOMPARE(files.size(), 2);
     const auto seconds = static_cast<time_t>(QDate::fromString(date, Qt::ISODate).startOfDay().toSecsSinceEpoch());
-    const timeval times[2] {{seconds, 0}, {seconds, 0}};
     for (const QString& file : files) {
         const QByteArray path = QDir(worktree).absoluteFilePath(file).toLocal8Bit();
+#ifdef Q_OS_WIN
+        __utimbuf64 times {seconds, seconds};
+        QVERIFY2(_utime64(path.constData(), &times) == 0, path.constData());
+#else
+        const timeval times[2] {{seconds, 0}, {seconds, 0}};
         QVERIFY2(::utimes(path.constData(), times) == 0, path.constData());
+#endif
     }
 }
 
@@ -179,7 +200,7 @@ void TstWorktreeDiscovery::mainCheckoutsOnlyWhenRequested()
     makeRepository(space + QStringLiteral("/RepoA"));
     makeRepository(space + QStringLiteral("/.worktrees/t3/Deep"));
     makeRepository(m_dir.path() + QStringLiteral("/ext/RepoB"));
-    QVERIFY(QFile::link(m_dir.path() + QStringLiteral("/ext/RepoB"), space + QStringLiteral("/RepoB")));
+    makeDirectoryLink(m_dir.path() + QStringLiteral("/ext/RepoB"), space + QStringLiteral("/RepoB"));
 
     QVERIFY(discoverWorktrees(space, {QStringLiteral("*")}).isEmpty());
     const QList<DiscoveredWorktree> found = discoverWorktrees(space, {QStringLiteral("*")}, true);

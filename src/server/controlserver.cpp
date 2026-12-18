@@ -203,7 +203,11 @@ Problem bypassDenial(const QString& method, const QJsonObject& params)
 {
     QStringList command;
     if (method == QLatin1String("terminal.create")) {
-        command = stringList(params, QStringLiteral("command"));
+        static const QRegularExpression quoting(QStringLiteral("[\"'`\\\\]"));
+        static const QRegularExpression blanks(QStringLiteral("\\s+"));
+        for (const QString& argument : stringList(params, QStringLiteral("command"))) {
+            command += QString(argument).remove(quoting).split(blanks, Qt::SkipEmptyParts);
+        }
     } else if (method == QLatin1String("agent.start") && params.contains(QStringLiteral("command"))) {
         command = text(params, QStringLiteral("command"))
                       .split(QRegularExpression(QStringLiteral("[ \t]+")), Qt::SkipEmptyParts);
@@ -629,7 +633,11 @@ ControlServer::~ControlServer()
 
 bool ControlServer::start(const QString& socketPath, QString* errorMessage)
 {
+#ifdef Q_OS_WIN
+    const QString directory = protocol::defaultDataDir();
+#else
     const QString directory = QFileInfo(socketPath).absolutePath();
+#endif
     if (!QDir().mkpath(directory)) {
         *errorMessage = QStringLiteral("could not create folder %1").arg(directory);
         return false;

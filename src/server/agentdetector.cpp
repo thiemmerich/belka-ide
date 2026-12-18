@@ -6,14 +6,16 @@
 #include <QRegularExpression>
 
 #include <cstring>
-#include <unistd.h>
-#include <utility>
 
-#if defined(Q_OS_MACOS)
+#if defined(Q_OS_WIN)
+#include "server/processinfo_win.h"
+#elif defined(Q_OS_MACOS)
 #include <libproc.h>
 #include <sys/sysctl.h>
 #include <sys/types.h>
 #endif
+
+#include <utility>
 
 namespace belka::server {
 
@@ -21,6 +23,20 @@ namespace {
 
 constexpr int kReportWindowSeconds = 30;
 constexpr qint64 kGenericWorkingMs = 2000;
+
+#if defined(Q_OS_WIN)
+
+QString executableNameOf(qint64 pid)
+{
+    return winproc::imageName(pid);
+}
+
+QStringList commandLineOf(qint64 pid)
+{
+    return winproc::commandLine(pid);
+}
+
+#else
 
 QString readProcFile(const QString& path)
 {
@@ -30,11 +46,11 @@ QString readProcFile(const QString& path)
     return QString::fromLocal8Bit(file.readAll());
 }
 
-QString executableNameOf(pid_t pid)
+QString executableNameOf(qint64 pid)
 {
 #if defined(Q_OS_MACOS)
     char buffer[PROC_PIDPATHINFO_MAXSIZE];
-    if (proc_pidpath(pid, buffer, sizeof buffer) <= 0)
+    if (proc_pidpath(static_cast<pid_t>(pid), buffer, sizeof buffer) <= 0)
         return {};
     return QFileInfo(QString::fromLocal8Bit(buffer)).fileName();
 #else
@@ -42,10 +58,10 @@ QString executableNameOf(pid_t pid)
 #endif
 }
 
-QStringList commandLineOf(pid_t pid)
+QStringList commandLineOf(qint64 pid)
 {
 #if defined(Q_OS_MACOS)
-    int mib[3] = {CTL_KERN, KERN_PROCARGS2, pid};
+    int mib[3] = {CTL_KERN, KERN_PROCARGS2, static_cast<int>(pid)};
     size_t size = 0;
     if (sysctl(mib, 3, nullptr, &size, nullptr, 0) != 0 || size == 0)
         return {};
@@ -59,6 +75,8 @@ QStringList commandLineOf(pid_t pid)
     return raw.split(QLatin1Char('\0'), Qt::SkipEmptyParts);
 #endif
 }
+
+#endif
 
 int optionNumber(const QString& line)
 {
@@ -96,7 +114,11 @@ bool hasTrustDialog(const QStringList& lines)
 
 QString baseNameOf(const QString& path)
 {
-    return path.section(QLatin1Char('/'), -1);
+    const qsizetype separator = qMax(path.lastIndexOf(QLatin1Char('/')), path.lastIndexOf(QLatin1Char('\\')));
+    QString name = path.mid(separator + 1);
+    if (name.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive))
+        name.chop(4);
+    return name;
 }
 
 QString scriptNameOf(const QString& path)
@@ -147,31 +169,31 @@ QStringList commandLineFromKernArgs(const QByteArray& buffer)
     return arguments;
 }
 
-QString foregroundCwd(int ptyMasterFd)
+QString foregroundCwd(qint64 pid)
 {
-    const pid_t group = tcgetpgrp(ptyMasterFd);
-    if (group <= 0)
+    if (pid <= 0)
         return {};
-#if defined(Q_OS_MACOS)
+#if defined(Q_OS_WIN)
+    return {}; // sem API documentada para o diretório de outro processo: vale o do terminal
+#elif defined(Q_OS_MACOS)
     proc_vnodepathinfo info {};
-    if (proc_pidinfo(group, PROC_PIDVNODEPATHINFO, 0, &info, sizeof info) <= 0)
+    if (proc_pidinfo(static_cast<pid_t>(pid), PROC_PIDVNODEPATHINFO, 0, &info, sizeof info) <= 0)
         return {};
     return QString::fromLocal8Bit(info.pvi_cdir.vip_path);
 #else
-    return QFile::symLinkTarget(QStringLiteral("/proc/%1/cwd").arg(group));
+    return QFile::symLinkTarget(QStringLiteral("/proc/%1/cwd").arg(pid));
 #endif
 }
 
-QString foregroundProcessName(int ptyMasterFd)
+QString foregroundProcessName(qint64 pid)
 {
-    const pid_t group = tcgetpgrp(ptyMasterFd);
-    if (group <= 0)
+    if (pid <= 0)
         return {};
 
-    const QString name = executableNameOf(group);
+    const QString name = executableNameOf(pid);
     if (!agentForProcess(name).isEmpty())
         return name;
-    const QString agent = agentFromCommandLine(commandLineOf(group));
+    const QString agent = agentFromCommandLine(commandLineOf(pid));
     return agent.isEmpty() ? name : agent;
 }
 
@@ -181,7 +203,8 @@ QString agentFromCommandLine(const QStringList& arguments)
         return {};
 
     for (const QString& argument : arguments) {
-        if (argument.contains(QLatin1String("@anthropic-ai/claude-code")))
+        const QString path = QString(argument).replace(QLatin1Char('\\'), QLatin1Char('/'));
+        if (path.contains(QLatin1String("@anthropic-ai/claude-code")))
             return QStringLiteral("claude");
     }
 

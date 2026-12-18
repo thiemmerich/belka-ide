@@ -31,3 +31,47 @@ jobs:
           fi
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  build-windows:
+    runs-on: windows-2022
+    continue-on-error: true
+    env:
+      QT_QPA_PLATFORM: offscreen
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Qt 6.8 (MSVC 2022, x64)
+        # jurplel/install-qt-action v4.5.0, fixado por SHA
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06
+        with:
+          version: "6.8.*"
+          arch: win64_msvc2022_64
+      - name: Install dependencies (vcpkg)
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install libgit2:x64-windows
+      - name: Configure
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR" > windows-build.log 2>&1
+          if ($LASTEXITCODE -ne 0) { Get-Content windows-build.log -Tail 200; exit $LASTEXITCODE }
+      - name: Build
+        run: |
+          cmake --build build --config Debug >> windows-build.log 2>&1
+          if ($LASTEXITCODE -ne 0) { Get-Content windows-build.log -Tail 200; exit $LASTEXITCODE }
+      - name: Test
+        run: |
+          ctest --test-dir build -C Debug --output-on-failure > windows-test.log 2>&1
+          Get-Content windows-test.log -Tail 200
+          exit $LASTEXITCODE
+      - name: Save logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-logs
+          path: |
+            windows-build.log
+            windows-test.log
+          if-no-files-found: ignore

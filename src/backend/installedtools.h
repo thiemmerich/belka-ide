@@ -4,6 +4,7 @@
 
 namespace belka::backend::installed {
 
+QString fileName(const QString& name);
 QString executable(const QString& name);
 bool runsFromInstall(const QString& appDir);
 QString serverExecutable(const QString& bundledDir);

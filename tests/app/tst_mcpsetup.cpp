@@ -2,6 +2,7 @@
 #include "app/namedialog.h"
 #include "app/newagentdialog.h"
 #include "app/settingsview.h"
+#include "backend/installedtools.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -24,8 +25,11 @@ namespace {
 
 QString belkaMcpPath()
 {
-    return QCoreApplication::applicationDirPath() + QStringLiteral("/belka-mcp");
+    return QDir::toNativeSeparators(QCoreApplication::applicationDirPath() + QLatin1Char('/')
+                                    + belka::backend::installed::fileName(QStringLiteral("belka-mcp")));
 }
+
+const QString kWindowsLauncherPath = QStringLiteral("C:\\Users\\dev\\AppData\\Local\\Programs\\Belka IDE\\0.1.0\\belka-mcp.exe");
 
 QLabel* labelWithText(QWidget* parent, const QString& text)
 {
@@ -59,6 +63,7 @@ private slots:
     void cleanup();
     void launcherUsesBelkaMcpNextToExecutable();
     void launcherUsesAppImageWhenSet();
+    void promptsQuoteWindowsPathsAndOmitHooksOnWindows();
     void launcherUsesInstalledMcpInsideAppImage();
     void claudeAddCommandTextIsExact();
     void shellQuotingProtectsSpaces();
@@ -115,6 +120,24 @@ void TstMcpSetup::launcherUsesBelkaMcpNextToExecutable()
     const mcp::Launcher launcher = mcp::launcher();
     QCOMPARE(launcher.program, belkaMcpPath());
     QVERIFY(launcher.args.isEmpty());
+}
+
+void TstMcpSetup::promptsQuoteWindowsPathsAndOmitHooksOnWindows()
+{
+    const mcp::Launcher launcher{kWindowsLauncherPath, {}};
+    const QString quoted = QStringLiteral("'C:\\Users\\dev\\AppData\\Local\\Programs\\Belka IDE\\0.1.0\\belka-mcp.exe'");
+    QVERIFY(mcp::claudeAddCommandText(launcher).endsWith(QStringLiteral("-- ") + quoted));
+    QVERIFY(mcp::agentSetupPromptText(launcher, QStringLiteral("codex")).contains(quoted));
+
+    const QString claude = mcp::agentSetupPromptText(launcher, QStringLiteral("claude"));
+    QVERIFY(claude.contains(quoted));
+#ifdef Q_OS_WIN
+    QVERIFY(!mcp::hooksAvailable());
+    QVERIFY(!claude.contains(QStringLiteral("UserPromptSubmit")));
+#else
+    QVERIFY(mcp::hooksAvailable());
+    QVERIFY(claude.contains(QStringLiteral("UserPromptSubmit")));
+#endif
 }
 
 void TstMcpSetup::launcherUsesAppImageWhenSet()

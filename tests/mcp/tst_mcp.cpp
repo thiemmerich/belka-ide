@@ -227,7 +227,7 @@ private:
                                                  worktreeObject(QStringLiteral("t7"), QStringLiteral("/wt/b"), QStringLiteral("main"))}}});
         }
         if (method == QLatin1String("worktree.set")) {
-            if (params.value(QStringLiteral("path")).toString() == QLatin1String("/nao-git")) {
+            if (params.value(QStringLiteral("path")).toString() == QDir::rootPath() + QStringLiteral("nao-git")) {
                 return errorReply(id, QStringLiteral("bad_request"), QStringLiteral("não é um repositório git"));
             }
             return resultReply(id, {{QStringLiteral("worktrees"),
@@ -750,17 +750,18 @@ private slots:
 
     void setWorktreeSendsOwnTerminalAndBase()
     {
+        const QString nova = QDir::rootPath() + QStringLiteral("wt/nova");
         const Run run = runMcp(BELKA_MCP_PATH, {}, {
-            toolCall(1, QStringLiteral("set_worktree"), {{QStringLiteral("path"), QStringLiteral("/wt/nova")},
+            toolCall(1, QStringLiteral("set_worktree"), {{QStringLiteral("path"), nova},
                                                         {QStringLiteral("base"), QStringLiteral("main")}}),
         }, kToken);
         const QJsonObject params = findRequest(QStringLiteral("worktree.set")).value(QStringLiteral("params")).toObject();
         QCOMPARE(params.value(QStringLiteral("terminalId")).toString(), QStringLiteral("t3"));
-        QCOMPARE(params.value(QStringLiteral("path")).toString(), QStringLiteral("/wt/nova"));
+        QCOMPARE(params.value(QStringLiteral("path")).toString(), nova);
         QCOMPARE(params.value(QStringLiteral("base")).toString(), QStringLiteral("main"));
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("Worktree set: /wt/nova · base: main"));
+        QCOMPARE(resultText(result), QStringLiteral("Worktree set: %1 · base: main").arg(nova));
     }
 
     void setWorktreeResolvesRelativePathAgainstAgentFolder()
@@ -778,12 +779,13 @@ private slots:
 
     void setWorktreeNotGitBecomesReadableError()
     {
+        const QString naoGit = QDir::rootPath() + QStringLiteral("nao-git");
         const Run run = runMcp(BELKA_MCP_PATH, {}, {
-            toolCall(1, QStringLiteral("set_worktree"), {{QStringLiteral("path"), QStringLiteral("/nao-git")}}),
+            toolCall(1, QStringLiteral("set_worktree"), {{QStringLiteral("path"), naoGit}}),
         }, kToken);
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("This folder is not a git repository: /nao-git"));
+        QCOMPARE(resultText(result), QStringLiteral("This folder is not a git repository: %1").arg(naoGit));
     }
 
     void setWorktreeRequiresPath()
@@ -799,15 +801,16 @@ private slots:
 
     void clearWorktreeSendsOwnTerminalAndPath()
     {
+        const QString wtA = QDir::rootPath() + QStringLiteral("wt/a");
         const Run run = runMcp(BELKA_MCP_PATH, {}, {
-            toolCall(1, QStringLiteral("clear_worktree"), {{QStringLiteral("path"), QStringLiteral("/wt/a")}}),
+            toolCall(1, QStringLiteral("clear_worktree"), {{QStringLiteral("path"), wtA}}),
         }, kToken);
         const QJsonObject params = findRequest(QStringLiteral("worktree.clear")).value(QStringLiteral("params")).toObject();
         QCOMPARE(params.value(QStringLiteral("terminalId")).toString(), QStringLiteral("t3"));
-        QCOMPARE(params.value(QStringLiteral("path")).toString(), QStringLiteral("/wt/a"));
+        QCOMPARE(params.value(QStringLiteral("path")).toString(), wtA);
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result), QStringLiteral("Worktree removed from review: /wt/a."));
+        QCOMPARE(resultText(result), QStringLiteral("Worktree removed from review: %1.").arg(wtA));
     }
 
     void listWorktreesShowsOnlyOwnTerminal()

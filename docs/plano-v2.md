@@ -78,5 +78,5 @@ Aprovado em 16/12/2026.
 1. **Reinício da máquina:** o servidor recria spaces e abas e **oferece** retomar cada agente (`claude --resume <sessão>`); não reabre sozinho.
 2. **Agentes na primeira versão:** só o Claude Code. A tabela de regras de detecção fica pronta para somar outros depois.
 3. **Transição:** o `HerdrBackend` ficou atrás da configuração até a fase D, que o removeu (16/12/2026).
-4. **Windows** continua fora.
+4. **Windows** continua fora. Atualizado em 17/12/2026: entra pelo `docs/plano-windows.md`.
 5. **Escopo por space:** um agente só fala com agentes do próprio space (token por terminal; a janela tem acesso total). Detalhes em `protocolo-servidor.md`, *Escopo por space*.

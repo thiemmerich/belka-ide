@@ -326,6 +326,12 @@ QJsonArray activitiesOf(TestClient& client, const QString& spaceId)
 
 }
 
+#ifdef Q_OS_WIN
+#define SKIP_ON_WINDOWS(reason) QSKIP(reason)
+#else
+#define SKIP_ON_WINDOWS(reason) do {} while (false)
+#endif
+
 class TstServer : public QObject {
     Q_OBJECT
 
@@ -448,6 +454,7 @@ void TstServer::terminalRunsCommandAndReadsOutput()
 
 void TstServer::commandRunsInsideShellThatSurvivesIt()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient client(harness.socketPath);
     const QString spaceId = createSpace(client, harness);
@@ -474,6 +481,7 @@ void TstServer::commandRunsInsideShellThatSurvivesIt()
 
 void TstServer::commandArgumentsReachProgramIntact()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient client(harness.socketPath);
     const QString spaceId = createSpace(client, harness);
@@ -493,6 +501,7 @@ void TstServer::commandArgumentsReachProgramIntact()
 
 void TstServer::restartTypesCommandInNewShell()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     QString terminalId;
     const QString marker = harness.workDir + QStringLiteral("/runs");
@@ -703,6 +712,7 @@ void TstServer::stateSurvivesRestartWithTerminalsDead()
 
 void TstServer::spaceConfigureStoresPatternsAndRefusesAgents()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     QString spaceId;
     {
@@ -749,6 +759,7 @@ void TstServer::spaceConfigureStoresPatternsAndRefusesAgents()
 
 void TstServer::identifyRequiresValidToken()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString spaceId = createSpace(control, harness);
@@ -767,6 +778,7 @@ void TstServer::identifyRequiresValidToken()
 
 void TstServer::mcpConnectedFollowsMcpClients()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     QVERIFY(control.request(QStringLiteral("events.subscribe")).contains(QStringLiteral("result")));
@@ -809,6 +821,7 @@ void TstServer::mcpConnectedFollowsMcpClients()
 
 void TstServer::identifiedClientSeesOnlyItsSpace()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString spaceA = createSpace(control, harness);
@@ -832,6 +845,7 @@ void TstServer::identifiedClientSeesOnlyItsSpace()
 
 void TstServer::identifiedClientIsRefusedOutsideItsSpace()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString spaceA = createSpace(control, harness);
@@ -893,6 +907,7 @@ void TstServer::identifiedClientIsRefusedOutsideItsSpace()
 
 void TstServer::identifiedClientReceivesOnlyItsEvents()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString spaceA = createSpace(control, harness);
@@ -1149,6 +1164,7 @@ void TstServer::closeSpaceDeletesItsNotes()
 
 void TstServer::identifiedAgentWritesOnlyItsBoardAndGeneralWhenAllowed()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString spaceA = createSpace(control, harness);
@@ -1200,6 +1216,7 @@ void TstServer::identifiedAgentWritesOnlyItsBoardAndGeneralWhenAllowed()
 
 void TstServer::identifiedAgentReceivesOnlyItsBoardNoteEvents()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString spaceA = createSpace(control, harness);
@@ -1380,6 +1397,7 @@ void TstServer::activityDeleteLeavesNoUndo()
 
 void TstServer::activityEventsReachOnlyTheirTerminal()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString space = createSpace(control, harness);
@@ -1404,6 +1422,7 @@ void TstServer::activityEventsReachOnlyTheirTerminal()
 
 void TstServer::identifiedAgentWorksOnlyItsOwnActivities()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString space = createSpace(control, harness);
@@ -1612,6 +1631,7 @@ void TstServer::queueUndoLeavesQueue()
 
 void TstServer::queueIsRefusedForAgents()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString space = createSpace(control, harness);
@@ -1777,6 +1797,7 @@ void TstServer::worktreeListsOnlyItsSpace()
 
 void TstServer::worktreeChangedReachesSpace()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString spaceA = createSpace(control, harness);
@@ -1800,6 +1821,7 @@ void TstServer::worktreeChangedReachesSpace()
 
 void TstServer::worktreeScopeRefusesOtherTerminal()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString spaceA = createSpace(control, harness);
@@ -1926,6 +1948,7 @@ bool isManagerInSnapshot(TestClient& client, const QString& terminalId)
 
 void TstServer::onlyWindowMarksManagerAndOnePerSpace()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString spaceId = createSpace(control, harness);
@@ -1964,6 +1987,7 @@ void TstServer::onlyWindowMarksManagerAndOnePerSpace()
 
 void TstServer::managerActsOnlyInItsSpaceAndOnItsWorkers()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString spaceA = createSpace(control, harness);
@@ -2017,6 +2041,7 @@ void TstServer::managerActsOnlyInItsSpaceAndOnItsWorkers()
 
 void TstServer::agentStopAndClearRespectWorkingAndBlocked()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString spaceId = createSpace(control, harness);
@@ -2071,6 +2096,7 @@ void TstServer::agentStopAndClearRespectWorkingAndBlocked()
 
 void TstServer::agentStartTypesCommandOnLiveTerminal()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString spaceId = createSpace(control, harness);
@@ -2094,6 +2120,7 @@ void TstServer::agentStartTypesCommandOnLiveTerminal()
 
 void TstServer::agentRefusesWhenOtherProgramIsInFront()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString spaceId = createSpace(control, harness);
@@ -2115,6 +2142,7 @@ void TstServer::agentRefusesWhenOtherProgramIsInFront()
 
 void TstServer::agentStartOnShellSavesKnownCommand()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     fakeClaudeCommand(harness);
     const ScopedEnvironment home(QByteArrayLiteral("HOME"), harness.workDir);
@@ -2153,6 +2181,7 @@ void TstServer::agentStartRefusesUnsafeOrUnknownCommand()
 
 void TstServer::agentCommandBypassFlagsDependOnClient()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     TestClient control(harness.socketPath);
     const QString spaceId = createSpace(control, harness);
@@ -2183,6 +2212,18 @@ void TstServer::agentCommandBypassFlagsDependOnClient()
                                                    {QStringLiteral("command"), QJsonArray {QStringLiteral("claude"),
                                                                                            QStringLiteral("--dangerously-skip-permissions")}}});
     QCOMPARE(errorKeyOf(created), bypassKey);
+    const QList<QJsonArray> wrapped {
+        {QStringLiteral("/bin/sh"), QStringLiteral("-c"), QStringLiteral("claude --dangerously-skip-permissions")},
+        {QStringLiteral("bash"), QStringLiteral("-c"), QStringLiteral("codex '--yolo'")},
+        {QStringLiteral("sh"), QStringLiteral("-c"), QStringLiteral("claude\t--permission-mode \"bypassPermissions\"")},
+    };
+    for (const QJsonArray& command : wrapped) {
+        const QJsonObject refusedCreate = asManager.request(QStringLiteral("terminal.create"),
+                                                            {{QStringLiteral("spaceId"), spaceId},
+                                                             {QStringLiteral("name"), QStringLiteral("byp-embrulhado")},
+                                                             {QStringLiteral("command"), command}});
+        QCOMPARE(errorKeyOf(refusedCreate), bypassKey);
+    }
     QVERIFY(asManager.request(QStringLiteral("agent.start"),
                               {{QStringLiteral("terminalId"), plainId},
                                {QStringLiteral("command"), QStringLiteral("claude --model haiku")}})
@@ -2272,6 +2313,7 @@ void TstServer::agentStartWithCommandDoesNotResume()
 
 void TstServer::agentStartResumesStoppedTerminalAfterRestart()
 {
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
     Harness harness;
     QString terminalId;
     {
@@ -2392,3 +2434,4 @@ void TstServer::unchangedTitleEmitsNothing()
 
 QTEST_GUILESS_MAIN(TstServer)
 #include "tst_server.moc"
+

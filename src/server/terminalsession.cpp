@@ -3,8 +3,6 @@
 #include <QLocalSocket>
 #include <QRegularExpression>
 
-#include <unistd.h>
-
 #include <utility>
 
 namespace belka::server {
@@ -156,12 +154,12 @@ protocol::Status TerminalSession::status() const
 
 QString TerminalSession::foregroundProcess() const
 {
-    return isRunning() ? foregroundProcessName(m_pty->masterFd()) : QString();
+    return foregroundProcessName(m_pty->foregroundPid());
 }
 
 bool TerminalSession::shellInForeground() const
 {
-    return isRunning() && tcgetpgrp(m_pty->masterFd()) == m_pty->pid();
+    return isRunning() && m_pty->foregroundPid() == m_pty->pid();
 }
 
 QString TerminalSession::foregroundCwd() const
@@ -201,7 +199,7 @@ void TerminalSession::handleExit(int exitCode)
 
 void TerminalSession::observe(const QDateTime& now)
 {
-    const QString process = isRunning() ? foregroundProcessName(m_pty->masterFd()) : QString();
+    const QString process = foregroundProcessName(m_pty->foregroundPid());
     const AgentTracker::Update update = m_tracker.observe(process, m_screen.lines(), now);
 
     QString agent = update.agent;
@@ -227,7 +225,7 @@ void TerminalSession::observe(const QDateTime& now)
         emit titleChanged(title);
     }
 
-    const QString cwd = isRunning() ? server::foregroundCwd(m_pty->masterFd()) : QString();
+    const QString cwd = server::foregroundCwd(m_pty->foregroundPid());
     if (cwd != m_foregroundCwd) {
         m_foregroundCwd = cwd;
         emit foregroundCwdChanged(cwd);
