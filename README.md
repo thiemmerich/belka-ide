@@ -52,14 +52,27 @@ Versão específica, instalação sem rede e o porquê de não rodar o AppImage 
 
 ### macOS
 
-Baixe `Belka_IDE-macos-arm64.dmg` na [página de releases](https://github.com/thiemmerich/belka-ide/releases/latest), abra-o e arraste o Belka IDE para a pasta Aplicativos.
-
-O app não é assinado, porque o projeto não tem conta de desenvolvedor Apple. Na primeira vez, clique com o botão direito sobre o ícone e escolha **Abrir**. Se o macOS ainda bloquear, rode no Terminal:
+Pelo Terminal, estas linhas baixam a última versão, copiam o app para `/Applications` e tiram a quarentena do macOS:
 
 ```
-xattr -dr com.apple.quarantine "/Applications/Belka IDE.app"
+curl -fL -o /tmp/Belka_IDE-macos-arm64.dmg https://github.com/thiemmerich/belka-ide/releases/latest/download/Belka_IDE-macos-arm64.dmg
+MNT=$(hdiutil attach -nobrowse -readonly /tmp/Belka_IDE-macos-arm64.dmg | tail -1 | cut -f3-)
+ditto "$MNT/belka-ide.app" /Applications/belka-ide.app
+hdiutil detach "$MNT"
+xattr -dr com.apple.quarantine /Applications/belka-ide.app
 ```
 
+Para atualizar, rode as mesmas linhas de novo com a Belka fechada.
+
+Pelo Finder: baixe `Belka_IDE-macos-arm64.dmg` na [página de releases](https://github.com/thiemmerich/belka-ide/releases/latest), abra-o e arraste o `belka-ide` para a pasta Aplicativos.
+
+O app não é assinado, porque o projeto não tem conta de desenvolvedor Apple. Por isso o macOS bloqueia a primeira abertura de um app baixado pelo navegador. No macOS 15 (Sequoia) ou mais novo, o clique direito → **Abrir** já não basta: rode no Terminal
+
+```
+xattr -dr com.apple.quarantine /Applications/belka-ide.app
+```
+
+ou, depois da primeira tentativa, vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
 ### Windows
 
 Baixe `Belka_IDE-<versão>-windows-x64-setup.exe` na [página de releases](https://github.com/thiemmerich/belka-ide/releases/latest) e execute. A instalação é por usuário e não pede administrador. O instalador não é assinado: no aviso do SmartScreen, clique em **Mais informações** e depois em **Executar assim mesmo**. Abra a Belka pelo menu Iniciar.

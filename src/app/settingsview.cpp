@@ -765,10 +765,10 @@ QWidget* SettingsView::buildServerPage()
     card->addLayout(restartRow);
 
     if (auto* belka = qobject_cast<backend::BelkaBackend*>(m_backend)) {
-        connect(belka, &backend::BelkaBackend::serverStateChanged, this, [this] { refreshServerInfo(); });
-        connect(belka, &backend::AgentBackend::snapshotChanged, this, [this] { refreshServerInfo(); });
-        connect(belka, &backend::AgentBackend::terminalChanged, this, [this] { refreshServerInfo(); });
-        connect(belka, &backend::AgentBackend::connectedChanged, this, [this](bool) { refreshServerInfo(); });
+        connect(belka, &backend::BelkaBackend::serverStateChanged, page, [this] { refreshServerInfo(); });
+        connect(belka, &backend::AgentBackend::snapshotChanged, page, [this] { refreshServerInfo(); });
+        connect(belka, &backend::AgentBackend::terminalChanged, page, [this] { refreshServerInfo(); });
+        connect(belka, &backend::AgentBackend::connectedChanged, page, [this](bool) { refreshServerInfo(); });
     }
     refreshServerInfo();
 
@@ -810,7 +810,7 @@ QWidget* SettingsView::buildAgentsPage()
     auto* statusCard = grid->addCard(false);
     m_serverStatus = new QLabel(page);
     if (m_backend) {
-        connect(m_backend, &backend::AgentBackend::connectedChanged, this, [this](bool) { refreshServerStatus(); });
+        connect(m_backend, &backend::AgentBackend::connectedChanged, page, [this](bool) { refreshServerStatus(); });
     }
     refreshServerStatus();
     statusCard->addWidget(m_serverStatus);
@@ -838,8 +838,8 @@ QWidget* SettingsView::buildAgentsPage()
             if (isVisible())
                 refreshAgents();
         };
-        connect(m_backend, &backend::AgentBackend::snapshotChanged, this, refreshWhenVisible);
-        connect(m_backend, &backend::AgentBackend::terminalChanged, this, refreshWhenVisible);
+        connect(m_backend, &backend::AgentBackend::snapshotChanged, page, refreshWhenVisible);
+        connect(m_backend, &backend::AgentBackend::terminalChanged, page, refreshWhenVisible);
     }
     refreshAgents();
 
