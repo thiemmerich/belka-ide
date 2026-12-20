@@ -20,6 +20,7 @@ add_library(belka_app STATIC
     noteitem.h noteitem.cpp
     boardview.h boardview.cpp
     activityview.h activityview.cpp
+    prsview.h prsview.cpp
     agentinstructions.h agentinstructions.cpp
     messagedialog.h messagedialog.cpp
     serverrestart.h serverrestart.cpp

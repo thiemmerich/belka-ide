@@ -1623,6 +1623,208 @@ Licença MIT.</translation>
     </message>
 </context>
 <context>
+    <name>belka::app::PrsView</name>
+    <message>
+        <source>PRs need an updated belka-server.</source>
+        <translation>PRs precisam de um belka-server atualizado.</translation>
+    </message>
+    <message>
+        <source>PRs</source>
+        <translation>PRs</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Atualizar</translation>
+    </message>
+    <message>
+        <source>Add a PR by URL</source>
+        <translation>Adicionar um PR pela URL</translation>
+    </message>
+    <message>
+        <source>The GitHub CLI (gh) was not found. Install it to follow PRs.</source>
+        <translation>A CLI do GitHub (gh) não foi encontrada. Instale-a para acompanhar os PRs.</translation>
+    </message>
+    <message>
+        <source>gh is not logged in. Run: gh auth login</source>
+        <translation>O gh não está logado. Rode: gh auth login</translation>
+    </message>
+    <message>
+        <source>%1 open</source>
+        <translation>%1 abertos</translation>
+    </message>
+    <message>
+        <source>updated %1</source>
+        <translation>atualizado %1</translation>
+    </message>
+    <message>
+        <source>No open PR in this space. The agent adds one with add_pr when it opens a PR, or use the +.</source>
+        <translation>Nenhum PR aberto neste space. O agente registra um com add_pr ao abrir o PR, ou use o +.</translation>
+    </message>
+    <message>
+        <source>Closed (%1)</source>
+        <translation>Fechados (%1)</translation>
+    </message>
+    <message>
+        <source>Select a PR to see its checks, reviews and comments.</source>
+        <translation>Escolha um PR para ver checks, revisões e comentários.</translation>
+    </message>
+    <message>
+        <source>added by you</source>
+        <translation>adicionado por você</translation>
+    </message>
+    <message>
+        <source>merged</source>
+        <translation>mesclado</translation>
+    </message>
+    <message>
+        <source>closed</source>
+        <translation>fechado</translation>
+    </message>
+    <message>
+        <source>Reopen tracking</source>
+        <translation>Voltar a acompanhar</translation>
+    </message>
+    <message>
+        <source>CI failed</source>
+        <translation>CI falhou</translation>
+    </message>
+    <message>
+        <source>CI failed: %1</source>
+        <translation>CI falhou: %1</translation>
+    </message>
+    <message>
+        <source>CI running (%1/%2)</source>
+        <translation>CI rodando (%1/%2)</translation>
+    </message>
+    <message>
+        <source>CI green</source>
+        <translation>CI verde</translation>
+    </message>
+    <message>
+        <source>approved</source>
+        <translation>aprovado</translation>
+    </message>
+    <message>
+        <source>changes requested</source>
+        <translation>mudanças pedidas</translation>
+    </message>
+    <message>
+        <source>review pending</source>
+        <translation>revisão pendente</translation>
+    </message>
+    <message>
+        <source>conflict with %1</source>
+        <translation>conflito com %1</translation>
+    </message>
+    <message>
+        <source>ready to merge</source>
+        <translation>pronto para merge</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n new comment(s)</source>
+        <translation>
+            <numerusform>%n comentário novo</numerusform>
+            <numerusform>%n comentários novos</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>draft</source>
+        <translation>rascunho</translation>
+    </message>
+    <message>
+        <source>opened by %1</source>
+        <translation>aberto por %1</translation>
+    </message>
+    <message>
+        <source>with conflict</source>
+        <translation>com conflito</translation>
+    </message>
+    <message>
+        <source>no conflict</source>
+        <translation>sem conflito</translation>
+    </message>
+    <message>
+        <source>Send to agent…</source>
+        <translation>Enviar ao agente…</translation>
+    </message>
+    <message>
+        <source>Added by you, so there is no agent to send it to.</source>
+        <translation>Adicionado por você, então não há agente para enviar.</translation>
+    </message>
+    <message>
+        <source>Open on GitHub</source>
+        <translation>Abrir no GitHub</translation>
+    </message>
+    <message>
+        <source>Mark as seen</source>
+        <translation>Marcar como visto</translation>
+    </message>
+    <message>
+        <source>Remove from list</source>
+        <translation>Remover da lista</translation>
+    </message>
+    <message>
+        <source>Checks · %1 failed, %2 passed</source>
+        <translation>Checks · %1 falharam, %2 passaram</translation>
+    </message>
+    <message>
+        <source>view log</source>
+        <translation>ver log</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>Revisão</translation>
+    </message>
+    <message>
+        <source>commented</source>
+        <translation>comentou</translation>
+    </message>
+    <message>
+        <source>pending</source>
+        <translation>pendente</translation>
+    </message>
+    <message>
+        <source>Comments · %1 new</source>
+        <translation>Comentários · %1 novos</translation>
+    </message>
+    <message>
+        <source>new</source>
+        <translation>novo</translation>
+    </message>
+    <message>
+        <source>Add PR</source>
+        <translation>Adicionar PR</translation>
+    </message>
+    <message>
+        <source>PR URL or owner/repo#number</source>
+        <translation>URL do PR ou owner/repo#número</translation>
+    </message>
+    <message>
+        <source>%1 s ago</source>
+        <translation>há %1 s</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>há %1 min</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>há %1 h</translation>
+    </message>
+    <message>
+        <source>%1 d ago</source>
+        <translation>há %1 d</translation>
+    </message>
+    <message>
+        <source>This PR is already in this space&apos;s list.</source>
+        <translation>Este PR já está na lista deste space.</translation>
+    </message>
+    <message>
+        <source>Could not read this PR. Use its URL or owner/repo#number.</source>
+        <translation>Não foi possível ler este PR. Use a URL ou owner/repo#número.</translation>
+    </message>
+</context>
+<context>
     <name>belka::app::SettingsView</name>
     <message>
         <source>Settings</source>
@@ -1964,6 +2166,10 @@ Licença MIT.</translation>
     <message>
         <source>Settings</source>
         <translation>Configurações</translation>
+    </message>
+    <message>
+        <source>Pull requests</source>
+        <translation>Pull requests</translation>
     </message>
 </context>
 <context>
