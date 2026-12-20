@@ -26,6 +26,7 @@ constexpr int kDefaultReadLines = 30;
 constexpr int kMaxReadLines = 200;
 constexpr int kStartupWaitMs = 8000;
 constexpr int kStartupPollMs = 500;
+constexpr int kIdleSettleMs = 2500;
 
 QJsonObject response(const QJsonValue& id, const QJsonObject& result)
 {
@@ -821,8 +822,10 @@ std::optional<protocol::Terminal> McpServer::awaitFolderTrust(const QString& ter
 {
     QElapsedTimer waited;
     waited.start();
+    QElapsedTimer idle;
     for (;;) {
         QString error;
+        bool isIdle = false;
         for (const protocol::Terminal& terminal : spaceTerminals(&error)) {
             if (terminal.id != terminalId) {
                 continue;
@@ -830,9 +833,17 @@ std::optional<protocol::Terminal> McpServer::awaitFolderTrust(const QString& ter
             if (terminal.blockedReason == QLatin1String("trust")) {
                 return terminal;
             }
-            if (terminal.status == protocol::Status::Idle || terminal.status == protocol::Status::Working) {
+            if (terminal.status == protocol::Status::Working) {
                 return std::nullopt;
             }
+            isIdle = terminal.status == protocol::Status::Idle;
+        }
+        if (!isIdle) {
+            idle.invalidate();
+        } else if (!idle.isValid()) {
+            idle.start();
+        } else if (idle.elapsed() >= kIdleSettleMs) {
+            return std::nullopt;
         }
         if (waited.elapsed() >= kStartupWaitMs) {
             return std::nullopt;
