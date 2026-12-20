@@ -31,7 +31,7 @@ Hoje, para saber se o CI de um PR passou ou se chegou comentário de revisão, a
 
 1. **Pelo agente, via MCP:** `add_pr` com a URL ou `dono/repo#n`, logo depois de abrir o PR. É o caminho principal, e o `belka-mcp` ensina isso nas instructions.
 2. **Pela pessoa:** botão `+` na tela, colando a URL. Serve para PR seu, de bot ou de outro repositório.
-3. **Descoberta pela worktree:** se o agente tem worktree informada (`set_worktree`), o servidor procura um PR aberto da branch dela (`gh pr list --head <branch>`) e o registra no nome do agente. Assim o PR entra mesmo que o agente esqueça o `add_pr`.
+3. **Busca nas worktrees, sob demanda:** o botão **Buscar PRs dos agentes** pede `pr.discover` ao servidor. Ele olha as worktrees informadas (`set_worktree`) do space e, para cada branch de trabalho, roda `gh pr list --head <branch>`. Os PRs achados viram candidatos numa caixa de seleção, e nada entra sozinho na lista: a pessoa marca e confirma, e a janela registra cada um com `pr.add` no terminal dono da worktree. A sincronização automática não procura PR novo.
 
 O mesmo PR não entra duas vezes no space. Um PR pode estar em dois spaces.
 
