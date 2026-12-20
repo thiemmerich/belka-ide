@@ -10,7 +10,9 @@
 #include <QCoreApplication>
 #include <QImage>
 #include <QMouseEvent>
+#include <QDialog>
 #include <QDir>
+#include <QTimer>
 #include <QLabel>
 #include <QPushButton>
 #include <QSettings>
@@ -221,6 +223,7 @@ private slots:
     void activityLineWithoutChanges();
     void activityButtonSnapshot111();
     void blockedBannerFollowsStatus();
+    void folderTrustBannerReplacesPermissionLine();
     void shellBannerFollowsSelection();
     void shellSnapshot();
     void snapshotWithoutCurrentPane();
@@ -275,6 +278,7 @@ void closedTerminalSelectsNextOrEmpty();
     void deadTerminalOffersReopenAndResume();
     void reopenCallsBackend();
     void closeTerminalMenuOnlyWithPlainBackend();
+    void tabCloseButtonAsksBeforeClosing();
     void closeIconRequestsCloseKeepingSelection();
     void closeSpaceMenuRequestsClose();
     void closeSpaceNeedsBackendSupport();
@@ -464,7 +468,7 @@ void TestConsoleView::reviewBarAndButton()
     QVERIFY(label);
     QVERIFY(label->isVisibleTo(&view));
 
-    auto* button = view.findChild<QPushButton*>();
+    auto* button = view.findChild<QPushButton*>(QStringLiteral("reviewButton"));
     QVERIFY(button);
     QSignalSpy reviewSpy(&view, &ConsoleView::reviewRequested);
     QTest::mouseClick(button, Qt::LeftButton);
@@ -597,6 +601,36 @@ void TestConsoleView::blockedBannerFollowsStatus()
 
     view.setAgentStatus(QStringLiteral("w1:p2"), model::AgentStatus::Idle);
     QVERIFY(!banner->isVisibleTo(&view));
+}
+
+void TestConsoleView::folderTrustBannerReplacesPermissionLine()
+{
+    ConsoleView view;
+    view.setAttachEnabled(false);
+    model::Snapshot snapshot = makeSnapshot();
+    for (model::Agent& a : snapshot.agents) {
+        if (a.paneId == QStringLiteral("w1:p2")) {
+            a.status = model::AgentStatus::Blocked;
+            a.blockedReason = QStringLiteral("trust");
+        }
+    }
+    view.setSnapshot(snapshot);
+    view.selectAgent(QStringLiteral("w1:p2"));
+
+    auto* trustBanner = view.findChild<QWidget*>(QStringLiteral("trustBanner"));
+    QVERIFY(trustBanner);
+    QVERIFY(trustBanner->isVisibleTo(&view));
+    QVERIFY(view.findChild<QPushButton*>(QStringLiteral("trustButton"))->isVisibleTo(&view));
+    QLabel* permission = findLabel(&view, QStringLiteral("Agent waiting for permission"));
+    QVERIFY(permission);
+    QVERIFY(!permission->isVisibleTo(&view));
+
+    for (model::Agent& a : snapshot.agents) {
+        a.blockedReason.clear();
+    }
+    view.setSnapshot(snapshot);
+    QVERIFY(!trustBanner->isVisibleTo(&view));
+    QVERIFY(permission->isVisibleTo(&view));
 }
 
 void TestConsoleView::snapshotWithoutCurrentPane()
@@ -1632,6 +1666,57 @@ void TestConsoleView::closeTerminalMenuOnlyWithPlainBackend()
         for (QAction* action : menu->actions())
             QVERIFY(action->text() != QStringLiteral("Close terminal"));
     }
+}
+
+void TestConsoleView::tabCloseButtonAsksBeforeClosing()
+{
+    FakeBackend backend;
+    ConsoleView view;
+    view.setAttachEnabled(false);
+    view.setBackend(&backend);
+    view.setSnapshot(makePlainSnapshot());
+    view.resize(1200, 700);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+
+    auto* tabs = view.findChild<QTabBar*>();
+    QVERIFY(tabs);
+    int shellIndex = -1;
+    int plusIndex = -1;
+    for (int i = 0; i < tabs->count(); ++i) {
+        const QString key = tabs->tabData(i).toString();
+        if (key == QStringLiteral("+")) {
+            plusIndex = i;
+            QVERIFY(!tabs->tabButton(i, QTabBar::RightSide));
+            continue;
+        }
+        QVERIFY(tabs->tabButton(i, QTabBar::RightSide));
+        if (key == QStringLiteral("w1:p1"))
+            shellIndex = i;
+    }
+    QVERIFY(shellIndex >= 0);
+    QVERIFY(plusIndex >= 0);
+    auto* closeButton = qobject_cast<QToolButton*>(tabs->tabButton(shellIndex, QTabBar::RightSide));
+    QVERIFY(closeButton);
+
+    QSignalSpy renameSpy(&view, &ConsoleView::renameAgentRequested);
+    QTest::mouseDClick(tabs, Qt::LeftButton, {}, QPoint(tabs->tabRect(shellIndex).left() + 8, tabs->tabRect(shellIndex).center().y()));
+    QCOMPARE(renameSpy.count(), 1);
+    QCOMPARE(renameSpy.first().first().toString(), QStringLiteral("w1:p1"));
+
+    QTimer::singleShot(0, [] {
+        if (auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget()))
+            dialog->reject();
+    });
+    closeButton->click();
+    QVERIFY(backend.closes.isEmpty());
+
+    QTimer::singleShot(0, [] {
+        if (auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget()))
+            dialog->accept();
+    });
+    closeButton->click();
+    QCOMPARE(backend.closes, QStringList{QStringLiteral("w1:p1")});
 }
 
 model::Snapshot spacesOf(const QStringList& ids)

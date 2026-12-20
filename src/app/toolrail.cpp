@@ -17,16 +17,16 @@ namespace belka::app {
 
 namespace {
 
-constexpr int kRailWidth = 44;
-constexpr int kButtonSize = 36;
+constexpr int kRailWidth = 48;
+constexpr int kButtonSize = 40;
 constexpr int kMargin = 4;
-constexpr int kSpacing = 4;
-constexpr int kIconSize = 18;
-constexpr int kBadgeHeight = 14;
+constexpr int kSpacing = 6;
+constexpr int kIconSize = 24;
+constexpr int kBadgeHeight = 16;
 constexpr int kBadgeInset = 2;
 constexpr int kBadgePadding = 8;
-constexpr qreal kDotInset = 7;
-constexpr qreal kDotRadius = 3.5;
+constexpr qreal kDotInset = 8;
+constexpr qreal kDotRadius = 4;
 
 const QColor kIconIdle{0x9D, 0xA0, 0xA8};
 const QColor kIconActive{0xFF, 0xFF, 0xFF};
@@ -37,6 +37,7 @@ icons::Icon iconFor(ToolRail::Tool tool)
     switch (tool) {
     case ToolRail::Tool::Console: return icons::Icon::Terminal;
     case ToolRail::Tool::Git: return icons::Icon::GitCompare;
+    case ToolRail::Tool::PullRequests: return icons::Icon::PullRequest;
     case ToolRail::Tool::Activity: return icons::Icon::List;
     case ToolRail::Tool::Board: return icons::Icon::Board;
     case ToolRail::Tool::Settings: return icons::Icon::Settings;
@@ -49,6 +50,7 @@ QString labelFor(ToolRail::Tool tool)
     switch (tool) {
     case ToolRail::Tool::Console: return QCoreApplication::translate("belka::app::ToolRail", "Spaces and terminals");
     case ToolRail::Tool::Git: return QCoreApplication::translate("belka::app::ToolRail", "Git");
+    case ToolRail::Tool::PullRequests: return QCoreApplication::translate("belka::app::ToolRail", "Pull requests");
     case ToolRail::Tool::Activity: return QCoreApplication::translate("belka::app::ToolRail", "Activity");
     case ToolRail::Tool::Board: return QCoreApplication::translate("belka::app::ToolRail", "Board");
     case ToolRail::Tool::Settings: return QCoreApplication::translate("belka::app::ToolRail", "Settings");
@@ -103,7 +105,7 @@ protected:
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
         QFont font = painter.font();
-        font.setPixelSize(theme::px(10));
+        font.setPixelSize(theme::px(11));
         font.setBold(true);
         painter.setFont(font);
 
@@ -143,7 +145,7 @@ void applyButtonStyle(QToolButton* button)
 
 struct ToolRail::Private {
     Tool current = Tool::Console;
-    std::array<ToolButton*, 5> buttons{};
+    std::array<ToolButton*, 6> buttons{};
     QButtonGroup group;
 };
 
@@ -158,7 +160,7 @@ ToolRail::ToolRail(QWidget* parent) : QWidget(parent), d(std::make_unique<Privat
     layout->setContentsMargins(theme::px(kMargin), theme::px(kMargin), theme::px(kMargin), theme::px(kMargin));
     layout->setSpacing(theme::px(kSpacing));
 
-    const std::array<Tool, 5> tools{Tool::Console, Tool::Git, Tool::Activity, Tool::Board, Tool::Settings};
+    const std::array<Tool, 6> tools{Tool::Console, Tool::Git, Tool::PullRequests, Tool::Activity, Tool::Board, Tool::Settings};
     for (const Tool tool : tools) {
         const int index = static_cast<int>(tool);
         if (tool == Tool::Settings) {

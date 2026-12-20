@@ -29,7 +29,7 @@ Toda conexão começa em **modo controle**. Uma conexão vira **modo terminal** 
 
 ## Códigos de erro
 
-`bad_request`, `not_found`, `forbidden`, `agent_blocked` (prompt para agente bloqueado, decisão 4), `agent_busy`, `already_exists`, `spawn_failed`, `internal`. O `code` é grosso e não muda: clientes comparam com ele.
+`bad_request`, `not_found`, `forbidden`, `conflict` (PR já acompanhado no space), `agent_blocked` (prompt para agente bloqueado, decisão 4), `agent_busy`, `already_exists`, `spawn_failed`, `internal`. O `code` é grosso e não muda: clientes comparam com ele.
 
 O campo `key` (acrescentado em 17/12/2026, mudança compatível) identifica a falha de forma estável e específica. Quem traduz o erro usa o `key`; o `message` é texto técnico em inglês, fixo, sem tradução, e serve de alternativa quando o `key` não é conhecido. Um cliente antigo ignora o campo novo.
 
@@ -42,6 +42,7 @@ Valores de `key` (cada um tem um `message` fixo em inglês; `%1` é o argumento)
 | Agente | `agent_waiting_confirmation` (`agent_blocked`), `agent_working` (`agent_busy`), `agent_already_running`, `agent_already_starting`, `agent_not_running`, `agent_stop_before_forget`, `command_empty`, `command_not_known_agent`, `command_shell_characters` |
 | Quadro e post-its | `board_not_found`, `note_not_found`, `note_not_queued`, `done_note_not_found`, `note_title_empty`, `note_color_unknown` (`%1`), `undo_expired` |
 | Atividades | `activity_not_found`, `activity_text_empty` |
+| PRs | `invalid_pr_ref`, `already_tracked`, `pull_request_not_found` |
 | Worktree | `worktree_path_not_absolute`, `worktree_not_git`, `worktree_not_set` |
 | Permissão | `manager_only`, `manager_not_own_terminal`, `outside_space`, `outside_board`, `outside_activities`, `not_own_terminal`, `window_only`, `connection_already_identified`, `invalid_token` |
 | Protocolo | `invalid_json`, `unknown_method` (`%1`, nome do método) |
@@ -57,6 +58,7 @@ Terminal { "id": "t3", "spaceId": "s1", "name": "claude", "cwd": "/home/user/src
            "foregroundCwd": "/home/user/src/demo-app/sub" | null,
            "cols": 120, "rows": 40, "alive": true, "exitCode": null,
            "agent": "claude" | null, "status": "idle" | "working" | "blocked" | "done" | "unknown",
+           "blockedReason": "" | "permission" | "trust",
            "agentSession": "uuid" | null, "title": "texto da janela do terminal", "order": 0,
            "canWriteGeneral": false, "mcpConnected": false, "manager": false }
 ```
@@ -64,6 +66,7 @@ Terminal { "id": "t3", "spaceId": "s1", "name": "claude", "cwd": "/home/user/src
 - Ids são gerados pelo servidor (`s<n>`, `t<n>`) e nunca reaproveitados, mesmo depois de reiniciar (o contador fica no banco).
 - `agent` é `null` em terminal de shell; vira `"claude"` quando a detecção acha o Claude Code em primeiro plano.
 - `status` é `"unknown"` quando `agent` é `null`.
+- `blockedReason` diz por que o agente está `blocked` pela tela: `"permission"` é o diálogo de permissão (só a pessoa responde, na janela do terminal); `"trust"` é a pergunta do Claude Code sobre confiar na pasta, que a janela pode responder com o botão Confiar. Vazio em qualquer outro status. Muda sem trocar o `status`: nesse caso sai `terminal.updated`.
 - `foregroundCwd` é a pasta atual do processo em primeiro plano (muda com `cd`); `cwd` é a pasta em que o terminal foi criado. A janela usa `foregroundCwd` quando houver.
 - `alive: false` quando o processo do terminal terminou (fica na lista até ser fechado, com `exitCode`).
 
@@ -245,6 +248,44 @@ Activity { "id": "a1", "terminalId": "t1", "spaceId": "s1", "text": "texto", "au
 - Escopo, para conexão identificada: só o próprio terminal. Outro `terminalId` em `activity.create`, ou atividade de outro terminal em `start`, `done`, `delete` ou `undo` → `forbidden`; `activity.list` de outro space → `forbidden`. Eventos `activity.*` chegam só ao terminal dono. A janela tem acesso total; `author` é o terminal identificado ou `user`.
 - `terminal.close` apaga as atividades do terminal (sem evento próprio; o `terminal.closed` já avisa). `space.close` apaga as do space.
 
+## PRs
+
+Pull requests acompanhados por space (ferramenta PRs). Ficam no servidor e são consultados pelo `gh` com a janela fechada (ver `docs/plano-prs.md`).
+
+| Método | Parâmetros | Resposta |
+|---|---|---|
+| `pr.list` | `{ "spaceId", "closed"?: false }` | `{ "prs": [PullRequest] }`; sem `closed`, os abertos (inclui os reabertos ainda não sincronizados); com `closed: true`, os fechados e mesclados, do mais recente para o mais antigo |
+| `pr.add` | `{ "spaceId", "url", "terminalId"? }` | `PullRequest`; `url` é `https://github.com/dono/repo/pull/12` (com ou sem `/files`, `#` ou `?`) ou `dono/repo#12`; `invalid_pr_ref` se não reconhece; `already_tracked` se o space já acompanha esse PR; dispara sincronização imediata. Conexão identificada usa o próprio terminal como dono, ignorando `terminalId`; a janela (sem identificação) pode passar `terminalId` para dar o PR a um terminal do space |
+| `pr.discover` | `{ "spaceId" }` | `{ "candidates": [PullRequestCandidate] }`; só lê, não registra nada. Para cada worktree informada com branch de trabalho, roda `gh pr list --head <branch> --state open` e devolve os PRs achados que o space ainda não acompanha. Sem worktree informada, lista vazia. Erro de `gh` (`gh_missing`, `gh_auth`, `gh_failed`) vem como erro do método. Conexão identificada recebe só o próprio space |
+| `pr.remove` | `{ "prId" }` | `{}`; deixa de acompanhar o PR |
+| `pr.seen` | `{ "prId" }` | `PullRequest`; zera `newComments` e limpa a lista de comentários novos, e marca `lastSeenAt` com o instante atual |
+| `pr.reopen` | `{ "prId" }` | `PullRequest`; PR fechado volta para a lista de abertos. Se ele continuar mesclado ou fechado no GitHub, sai da lista de abertos na sincronização seguinte. Em PR já aberto, não faz nada |
+| `pr.refresh` | `{ "spaceId" }` | `{}`; pede uma sincronização imediata do space; o resultado chega por evento |
+
+Eventos: `pr.changed` com `{ "pr": PullRequest }` (criação, mudança de estado, comentário novo, reabertura); `pr.removed` com `{ "prId", "spaceId" }` (remoção, limpeza de PR fechado há mais de 7 dias, ou space fechado); `pr.syncError` com `{ "spaceId", "code", "message" }`, enviado a cada sincronização com erro e, com `code` vazio, na primeira que dá certo depois de um erro (a janela esconde o aviso). Códigos de `pr.syncError`: `gh_missing` (o `gh` não está no PATH), `gh_auth` (o `gh` precisa de `gh auth login`), `gh_failed` (`message` é a primeira linha do erro do `gh`). Erro de sincronização não apaga o estado anterior dos PRs.
+
+```
+PullRequest { "id": "p1", "spaceId": "s1", "terminalId": "t1", "repo": "acme/demo-app", "number": 12,
+              "url": "https://github.com/acme/demo-app/pull/12", "title": "...", "headRef": "feat/x", "baseRef": "dev",
+              "state": "open" | "merged" | "closed", "draft": false,
+              "mergeable": "yes" | "conflict" | "unknown", "checks": "failing" | "pending" | "passing" | "none",
+              "checkList": [{ "name", "state", "url", "detail" }],
+              "review": "approved" | "changes_requested" | "pending" | "none",
+              "reviews": [{ "author", "state", "submittedAt" }],
+              "newComments": 1, "comments": [{ "author", "path", "line", "body", "diffHunk", "url", "createdAt" }],
+              "updatedAt": "ISO", "syncedAt": "ISO", "closedAt": "ISO" | "" }
+```
+
+- Ids no formato `p1`, `p2`…
+- Sincronização: a cada 60 s se há janela conectada, senão a cada 300 s; `pr.add` e `pr.refresh` disparam uma na hora. Uma por vez. Um GraphQL por repositório, com alias por número (`gh api graphql`).
+- A sincronização não procura PR novo. A busca nas worktrees é o `pr.discover`, sob demanda. Uma branch é de trabalho quando não é `HEAD`, `main`, `master`, `dev`, `develop`, nem começa com `release` ou `staging`. Também fica de fora a branch padrão do repositório, que o servidor lê com `gh repo view` uma vez por repositório (cache por pasta `.git` comum).
+- `PullRequestCandidate`: `{ "terminalId", "agentName", "repo", "number", "url", "title", "headRef" }`. Candidato é só sugestão: a janela registra o escolhido com `pr.add` e o `terminalId` do candidato.
+- `newComments` conta só comentários criados depois de `lastSeenAt` (o instante do `pr.add` ou do último `pr.seen`).
+- PR fechado ou mesclado há mais de 7 dias (`closedAt`) sai do banco na sincronização, com `pr.removed`.
+- Escopo, para conexão identificada: `pr.list`, `pr.add`, `pr.refresh` só do próprio space; `pr.remove`, `pr.seen`, `pr.reopen` só de PR do próprio space; caso contrário `forbidden` com `outside_space`. Eventos `pr.*` chegam só às conexões identificadas do mesmo space. A janela tem acesso total.
+- `terminal.close` só limpa o `terminalId` do PR (o PR continua). `space.close` apaga os PRs do space.
+- `BELKA_GH_PROGRAM` troca o programa `gh` (testes).
+
 ## Worktrees dos agentes
 
 Decidido em 16/12/2026. O agente informa pelo MCP a worktree em que trabalha (`set_worktree`) e tira quando termina (`clear_worktree`). Fica no servidor e sobrevive à janela; fechar o terminal apaga as worktrees dele, e fechar o space apaga as do space.
@@ -272,4 +313,4 @@ AgentWorktree { "terminalId": "t1", "spaceId": "s1", "path": "/caminho/canonico"
 
 ## Persistência
 
-SQLite em `~/.local/share/belka/belka.db` (macOS: `~/Library/Application Support/belka/belka.db`), modo WAL. `BELKA_DATA_DIR` sobrepõe (testes). Tabelas: `meta(key, value)` com `schema_version` e contadores de id; `spaces(id, name, cwd, worktree_patterns_json, ord)`; `terminals(id, space_id, name, cwd, command_json, agent, agent_session, ord, can_write_general)`; `notes(id, board_id, title, body, color, tags_json, author, assignee, links_json, x, y, created_at, updated_at)`; `activities(id, terminal_id, space_id, text, author, current, created_at, updated_at)`; `agent_worktrees(terminal_id, space_id, path, base, created_at)`, com chave `terminal_id` + `path`. A coluna `can_write_general` entra por migração ao subir (padrão 0). Ao subir, o servidor recria os spaces e lista os terminais do banco como `alive: false`; a janela oferece reabrir e, para agente com `agentSession`, retomar com `claude --resume <sessão>`.
+SQLite em `~/.local/share/belka/belka.db` (macOS: `~/Library/Application Support/belka/belka.db`), modo WAL. `BELKA_DATA_DIR` sobrepõe (testes). Tabelas: `meta(key, value)` com `schema_version` e contadores de id; `spaces(id, name, cwd, worktree_patterns_json, ord)`; `terminals(id, space_id, name, cwd, command_json, agent, agent_session, ord, can_write_general)`; `notes(id, board_id, title, body, color, tags_json, author, assignee, links_json, x, y, created_at, updated_at)`; `activities(id, terminal_id, space_id, text, author, current, created_at, updated_at)`; `agent_worktrees(terminal_id, space_id, path, base, created_at)`, com chave `terminal_id` + `path`; `pull_requests(id, space_id, terminal_id, repo, number, url, title, head_ref, base_ref, state, draft, mergeable, checks, review, new_comments, last_seen_at, updated_at, synced_at, closed_at, reopened, payload)`, com índice único `(space_id, repo, number)`, e `payload` com o `PullRequest` completo em JSON. A coluna `can_write_general` entra por migração ao subir (padrão 0). Ao subir, o servidor recria os spaces e lista os terminais do banco como `alive: false`; a janela oferece reabrir e, para agente com `agentSession`, retomar com `claude --resume <sessão>`.

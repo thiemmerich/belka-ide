@@ -36,6 +36,7 @@ struct Terminal {
     std::optional<int> exitCode;
     QString agent;
     Status status = Status::Unknown;
+    QString blockedReason;
     QString agentSession;
     QString title;
     int order = 0;
@@ -92,6 +93,63 @@ struct Activity {
     QString updatedAt;
 };
 
+struct PullRequestCheck {
+    QString name;
+    QString state;
+    QString url;
+    QString detail;
+};
+
+struct PullRequestReview {
+    QString author;
+    QString state;
+    QString submittedAt;
+};
+
+struct PullRequestComment {
+    QString author;
+    QString path;
+    int line = 0;
+    QString body;
+    QString diffHunk;
+    QString url;
+    QString createdAt;
+};
+
+struct PullRequest {
+    QString id;
+    QString spaceId;
+    QString terminalId;
+    QString repo;
+    int number = 0;
+    QString url;
+    QString title;
+    QString headRef;
+    QString baseRef;
+    QString state = QStringLiteral("open");
+    bool draft = false;
+    QString mergeable = QStringLiteral("unknown");
+    QString checks = QStringLiteral("none");
+    QList<PullRequestCheck> checkList;
+    QString review = QStringLiteral("none");
+    QList<PullRequestReview> reviews;
+    int newComments = 0;
+    QList<PullRequestComment> comments;
+    QString updatedAt;
+    QString syncedAt;
+    QString closedAt;
+};
+
+struct PullRequestCandidate {
+    QString terminalId;
+    QString agentName;
+    QString repo;
+    int number = 0;
+    QString url;
+    QString title;
+    QString headRef;
+};
+
 struct Snapshot {
     QList<Space> spaces;
     QList<Terminal> terminals;
@@ -109,6 +167,11 @@ QJsonObject toJson(const AgentWorktree& worktree);
 std::optional<AgentWorktree> agentWorktreeFromJson(const QJsonObject& object);
 QJsonObject toJson(const Activity& activity);
 std::optional<Activity> activityFromJson(const QJsonObject& object);
+QJsonObject toJson(const PullRequest& pr);
+std::optional<PullRequest> pullRequestFromJson(const QJsonObject& object);
+bool isFailingCheck(const QString& state);
+QJsonObject toJson(const PullRequestCandidate& candidate);
+std::optional<PullRequestCandidate> pullRequestCandidateFromJson(const QJsonObject& object);
 
 QString defaultSocketPath();
 QString defaultDataDir();

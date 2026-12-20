@@ -16,6 +16,7 @@
 #include <QLocalSocket>
 #include <QLockFile>
 #include <QPoint>
+#include <QPointer>
 #include <QRect>
 #include <QRegularExpression>
 
@@ -170,6 +171,16 @@ Problem activityDenial(const ServerState& state, const ClientScope& scope, const
     return owner.isEmpty() || owner == scope.terminalId ? Problem() : denied;
 }
 
+Problem prDenial(const ServerState& state, const ClientScope& scope, const QString& method, const QJsonObject& params)
+{
+    const Problem outside {QStringLiteral("outside_space"), QStringLiteral("outside this terminal's space")};
+    if (method == QLatin1String("pr.remove") || method == QLatin1String("pr.seen") || method == QLatin1String("pr.reopen")) {
+        const QString space = state.pullRequestSpace(text(params, QStringLiteral("prId")));
+        return space.isEmpty() || space == scope.spaceId ? Problem() : outside;
+    }
+    return text(params, QStringLiteral("spaceId")) == scope.spaceId ? Problem() : outside;
+}
+
 Problem worktreeDenial(const ClientScope& scope, const QString& method, const QJsonObject& params)
 {
     if (method == QLatin1String("worktree.list")) {
@@ -266,6 +277,9 @@ Problem forbiddenReason(const ServerState& state, const ClientScope& scope, cons
     if (method.startsWith(QLatin1String("worktree."))) {
         return worktreeDenial(scope, method, params);
     }
+    if (method.startsWith(QLatin1String("pr."))) {
+        return prDenial(state, scope, method, params);
+    }
     return {};
 }
 
@@ -313,6 +327,20 @@ bool visibleTo(const ServerState& state, const ClientScope& scope, const QString
         return text(data, QStringLiteral("terminalId")) == scope.terminalId;
     }
     return eventSpaceId(state, event, data) == scope.spaceId;
+}
+
+QJsonObject pullRequestObject(const protocol::PullRequest& pr)
+{
+    return protocol::toJson(pr);
+}
+
+QJsonObject pullRequestsObject(const QList<protocol::PullRequest>& prs)
+{
+    QJsonArray array;
+    for (const protocol::PullRequest& pr : prs) {
+        array.append(protocol::toJson(pr));
+    }
+    return {{QStringLiteral("prs"), array}};
 }
 
 QJsonObject noteObject(const protocol::Note& note)
@@ -566,6 +594,29 @@ Response dispatch(ServerState& state, const ClientScope& scope, const QString& m
         const QString actor = scope.identified ? scope.terminalId : QString();
         return mapped(state.deleteActivity(text(params, QStringLiteral("activityId")), actor), emptyObject);
     }
+    if (method == QLatin1String("pr.list")) {
+        return mapped(state.listPullRequests(text(params, QStringLiteral("spaceId")),
+                                             params.value(QStringLiteral("closed")).toBool(false)),
+                      pullRequestsObject);
+    }
+    if (method == QLatin1String("pr.add")) {
+        const QString terminalId = scope.identified ? scope.terminalId : text(params, QStringLiteral("terminalId"));
+        return mapped(state.addPullRequest(text(params, QStringLiteral("spaceId")), text(params, QStringLiteral("url")),
+                                           terminalId),
+                      pullRequestObject);
+    }
+    if (method == QLatin1String("pr.remove")) {
+        return mapped(state.removePullRequest(text(params, QStringLiteral("prId"))), emptyObject);
+    }
+    if (method == QLatin1String("pr.seen")) {
+        return mapped(state.markPullRequestSeen(text(params, QStringLiteral("prId"))), pullRequestObject);
+    }
+    if (method == QLatin1String("pr.reopen")) {
+        return mapped(state.reopenPullRequest(text(params, QStringLiteral("prId"))), pullRequestObject);
+    }
+    if (method == QLatin1String("pr.refresh")) {
+        return mapped(state.refreshPullRequests(text(params, QStringLiteral("spaceId"))), emptyObject);
+    }
     if (method == QLatin1String("worktree.list")) {
         return mapped(state.listAgentWorktrees(text(params, QStringLiteral("spaceId"))), worktreesObject);
     }
@@ -624,6 +675,12 @@ ControlServer::ControlServer(ServerState* state, QObject* parent) : QObject(pare
             [this](const QJsonObject& data) { broadcast(QStringLiteral("activity.removed"), data); });
     connect(m_state, &ServerState::agentWorktreesChanged, this,
             [this](const QJsonObject& data) { broadcast(QStringLiteral("worktree.changed"), data); });
+    connect(m_state, &ServerState::pullRequestChanged, this,
+            [this](const QJsonObject& data) { broadcast(QStringLiteral("pr.changed"), data); });
+    connect(m_state, &ServerState::pullRequestRemoved, this,
+            [this](const QJsonObject& data) { broadcast(QStringLiteral("pr.removed"), data); });
+    connect(m_state, &ServerState::pullRequestSyncError, this,
+            [this](const QJsonObject& data) { broadcast(QStringLiteral("pr.syncError"), data); });
 }
 
 ControlServer::~ControlServer()
@@ -725,8 +782,13 @@ bool ControlServer::handleLine(QLocalSocket* socket, const QByteArray& line)
     if (method == QLatin1String("terminal.attach")) {
         return attachTerminal(socket, id, params);
     }
+    if (method == QLatin1String("pr.discover")) {
+        discoverPullRequests(socket, id, text(params, QStringLiteral("spaceId")));
+        return false;
+    }
     if (method == QLatin1String("events.subscribe")) {
         m_clients[socket].subscribed = true;
+        updateWatching();
         send(socket, envelope(id, ok({})));
         return false;
     }
@@ -738,6 +800,25 @@ bool ControlServer::handleLine(QLocalSocket* socket, const QByteArray& line)
         emit shutdownRequested();
     }
     return false;
+}
+
+void ControlServer::discoverPullRequests(QLocalSocket* socket, const QJsonValue& id, const QString& spaceId)
+{
+    QPointer<ControlServer> self(this);
+    QPointer<QLocalSocket> target(socket);
+    m_state->discoverPullRequests(spaceId, [self, target, id](const Result<QList<protocol::PullRequestCandidate>>& result) {
+        if (!self || !target) {
+            return;
+        }
+        const Response response = mapped(result, [](const QList<protocol::PullRequestCandidate>& candidates) {
+            QJsonArray array;
+            for (const protocol::PullRequestCandidate& candidate : candidates) {
+                array.append(protocol::toJson(candidate));
+            }
+            return QJsonObject {{QStringLiteral("candidates"), array}};
+        });
+        self->send(target, envelope(id, response));
+    });
 }
 
 void ControlServer::identify(QLocalSocket* socket, const QJsonValue& id, const QJsonObject& params)
@@ -753,6 +834,7 @@ void ControlServer::identify(QLocalSocket* socket, const QJsonValue& id, const Q
         return;
     }
     client.scope = ClientScope {true, terminal.value.id, terminal.value.spaceId};
+    updateWatching();
     client.kind = text(params, QStringLiteral("client"));
     if (client.kind == QLatin1String("mcp") && m_mcpClients.value(terminal.value.id) == 0) {
         m_state->setMcpConnected(terminal.value.id, true);
@@ -782,6 +864,7 @@ bool ControlServer::attachTerminal(QLocalSocket* socket, const QJsonValue& id, c
 
     const Client client = m_clients.take(socket);
     releaseMcpClient(client);
+    updateWatching();
     const QByteArray pending = client.buffer;
     disconnect(socket, nullptr, this, nullptr);
     session->attach(socket, pending);
@@ -791,7 +874,17 @@ bool ControlServer::attachTerminal(QLocalSocket* socket, const QJsonValue& id, c
 void ControlServer::dropClient(QLocalSocket* socket)
 {
     releaseMcpClient(m_clients.take(socket));
+    updateWatching();
     socket->deleteLater();
+}
+
+void ControlServer::updateWatching()
+{
+    bool window = false;
+    for (auto it = m_clients.constBegin(); it != m_clients.constEnd(); ++it) {
+        window = window || (it->subscribed && !it->scope.identified);
+    }
+    m_state->setPullRequestWatching(window);
 }
 
 void ControlServer::releaseMcpClient(const Client& client)

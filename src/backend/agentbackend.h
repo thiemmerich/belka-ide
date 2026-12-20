@@ -17,6 +17,10 @@ using NoteDone = std::function<void(bool ok, const protocol::Note& note, const Q
 using WorktreesDone = std::function<void(bool ok, const QList<protocol::AgentWorktree>& worktrees, const QString& error)>;
 using ActivitiesDone = std::function<void(bool ok, const QList<protocol::Activity>& activities, const QString& error)>;
 using ActivityDone = std::function<void(bool ok, const protocol::Activity& activity, const QString& error)>;
+using PullRequestsDone = std::function<void(bool ok, const QList<protocol::PullRequest>& prs, const QString& error)>;
+using PullRequestDone = std::function<void(bool ok, const protocol::PullRequest& pr, const QString& error)>;
+using PullRequestCandidatesDone =
+    std::function<void(bool ok, const QList<protocol::PullRequestCandidate>& candidates, const QString& error)>;
 using Done = std::function<void(bool ok, const QString& id, const QString& error)>;
 
 class AgentBackend : public QObject {
@@ -131,6 +135,28 @@ public:
     virtual void undoActivity(const QString& undoToken, ActivityDone done) { Q_UNUSED(undoToken); done(false, {}, unsupported()); }
     virtual void deleteActivity(const QString& activityId, Done done) { Q_UNUSED(activityId); done(false, {}, unsupported()); }
 
+    virtual bool supportsPullRequests() const { return false; }
+    virtual void listPullRequests(const QString& spaceId, bool closed, PullRequestsDone done)
+    {
+        Q_UNUSED(spaceId); Q_UNUSED(closed);
+        done(false, {}, unsupported());
+    }
+    virtual void discoverPullRequests(const QString& spaceId, PullRequestCandidatesDone done)
+    {
+        Q_UNUSED(spaceId);
+        done(false, {}, unsupported());
+    }
+    virtual void addPullRequest(const QString& spaceId, const QString& url, PullRequestDone done,
+                                const QString& terminalId = {})
+    {
+        Q_UNUSED(spaceId); Q_UNUSED(url); Q_UNUSED(terminalId);
+        done(false, {}, unsupported());
+    }
+    virtual void removePullRequest(const QString& prId, Done done) { Q_UNUSED(prId); done(false, {}, unsupported()); }
+    virtual void markPullRequestSeen(const QString& prId, PullRequestDone done) { Q_UNUSED(prId); done(false, {}, unsupported()); }
+    virtual void reopenPullRequest(const QString& prId, PullRequestDone done) { Q_UNUSED(prId); done(false, {}, unsupported()); }
+    virtual void refreshPullRequests(const QString& spaceId, Done done) { Q_UNUSED(spaceId); done(false, {}, unsupported()); }
+
 protected:
     static QString unsupported() { return QCoreApplication::translate("AgentBackend", "not supported by this backend"); }
 
@@ -140,6 +166,9 @@ signals:
     void agentWorktreesChanged(const QString& spaceId);
     void activityChanged(const belka::protocol::Activity& activity);
     void activityRemoved(const QString& activityId, const QString& terminalId, const QString& text, const QString& byTerminalId);
+    void pullRequestChanged(const belka::protocol::PullRequest& pr);
+    void pullRequestRemoved(const QString& prId, const QString& spaceId);
+    void pullRequestSyncError(const QString& spaceId, const QString& code, const QString& message);
     void connectedChanged(bool connected);
     void serverOutdated(const QString& detail);
     void snapshotChanged();

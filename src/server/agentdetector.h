@@ -19,12 +19,14 @@ bool commandLineIsClaude(const QStringList& arguments);
 QString agentFromCommandLine(const QStringList& arguments);
 QStringList commandLineFromKernArgs(const QByteArray& buffer);
 protocol::Status claudeStatusFromScreen(const QStringList& screenLines, protocol::Status previous);
+QString blockedReasonFromScreen(const QStringList& screenLines);
 
 class AgentTracker {
 public:
     struct Update {
         QString agent;
         protocol::Status status = protocol::Status::Unknown;
+        QString blockedReason;
     };
 
     Update observe(const QString& processName, const QStringList& screenLines, const QDateTime& now);
@@ -33,6 +35,7 @@ public:
 
     QString agent() const { return m_agent; }
     protocol::Status status() const { return m_status; }
+    QString blockedReason() const { return m_blockedReason; }
 
 private:
     protocol::Status statusFromScreen(const QStringList& screenLines, const QDateTime& now);
@@ -40,6 +43,7 @@ private:
 
     QString m_agent;
     protocol::Status m_status = protocol::Status::Unknown;
+    QString m_blockedReason;
     QDateTime m_reportedAt;
     protocol::Status m_reported = protocol::Status::Unknown;
     bool m_hasScreen = false;

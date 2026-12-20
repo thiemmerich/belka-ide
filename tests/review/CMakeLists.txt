@@ -1,3 +1,5 @@
 belka_add_test(tst_reviewsession SOURCES tst_reviewsession.cpp LIBS belka_review)
 belka_add_test(tst_reviewsender SOURCES tst_reviewsender.cpp LIBS belka_review)
 belka_add_test(tst_reviewui SOURCES tst_reviewui.cpp LIBS belka_review)
+belka_add_test(tst_prprompt SOURCES tst_prprompt.cpp LIBS belka_review)
+belka_add_test(tst_sendprdialog SOURCES tst_sendprdialog.cpp LIBS belka_review)

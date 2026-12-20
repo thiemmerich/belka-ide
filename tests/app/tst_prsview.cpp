@@ -1,0 +1,383 @@
+#include "app/prsview.h"
+#include "backend/agentbackend.h"
+#include "model/modeltypes.h"
+#include "protocol/protocol.h"
+
+#include <QCheckBox>
+#include <QDateTime>
+#include <QDialog>
+#include <QDir>
+#include <QLabel>
+#include <QList>
+#include <QPushButton>
+#include <QSignalSpy>
+#include <QTest>
+
+using belka::app::PrsView;
+using belka::protocol::PullRequest;
+namespace model = belka::model;
+
+namespace {
+
+PullRequest makePr(const QString& id, const QString& state, const QString& terminalId = QStringLiteral("p1"))
+{
+    PullRequest pr;
+    pr.id = id;
+    pr.spaceId = QStringLiteral("ws1");
+    pr.terminalId = terminalId;
+    pr.repo = QStringLiteral("acme/demo-app");
+    pr.number = id.endsWith(QLatin1Char('2')) ? 2 : 1;
+    pr.url = QStringLiteral("https://github.com/acme/demo-app/pull/%1").arg(pr.number);
+    pr.title = QStringLiteral("Add demo feature %1").arg(id);
+    pr.headRef = QStringLiteral("feat/demo");
+    pr.baseRef = QStringLiteral("main");
+    pr.state = state;
+    pr.mergeable = QStringLiteral("yes");
+    pr.checks = QStringLiteral("passing");
+    pr.review = QStringLiteral("none");
+    const QString now = QDateTime::currentDateTime().toString(Qt::ISODate);
+    pr.updatedAt = now;
+    pr.syncedAt = now;
+    return pr;
+}
+
+model::Agent makeAgent(const QString& paneId, const QString& title)
+{
+    model::Agent agent;
+    agent.paneId = paneId;
+    agent.workspaceId = QStringLiteral("ws1");
+    agent.title = title;
+    agent.agent = QStringLiteral("claude");
+    agent.status = model::AgentStatus::Working;
+    agent.cwd = QStringLiteral("/tmp/demo-space");
+    return agent;
+}
+
+class FakePrBackend : public belka::backend::AgentBackend {
+public:
+    explicit FakePrBackend(QObject* parent = nullptr) : AgentBackend(parent) {}
+
+    QString name() const override { return QStringLiteral("fake"); }
+    void start() override {}
+    bool isConnected() const override { return true; }
+    const model::Snapshot& snapshot() const override { return m_snapshot; }
+    QStringList attachCommand(const QString&) const override { return {}; }
+    void createSpace(const QString&, const QString&, belka::backend::Done) override {}
+    void renameSpace(const QString&, const QString&, belka::backend::Done) override {}
+    void createTerminal(const QString&, const QString&, const QString&, const QString&,
+                        belka::backend::Done) override {}
+    void renameTerminal(const QString&, const QString&, belka::backend::Done) override {}
+    void prompt(const QString&, const QString&, belka::backend::Done) override {}
+
+    bool supportsPullRequests() const override { return true; }
+
+    void listPullRequests(const QString&, bool, belka::backend::PullRequestsDone done) override
+    {
+        done(true, prs, {});
+    }
+
+    void discoverPullRequests(const QString&, belka::backend::PullRequestCandidatesDone done) override
+    {
+        ++discoverCalls;
+        if (!discoverError.isEmpty()) {
+            done(false, {}, discoverError);
+            return;
+        }
+        done(true, candidates, {});
+    }
+
+    void addPullRequest(const QString& spaceId, const QString& url, belka::backend::PullRequestDone done,
+                        const QString& terminalId) override
+    {
+        addedUrls.append(url);
+        addedTerminals.append(terminalId);
+        PullRequest added = makePr(QStringLiteral("pr-added"), QStringLiteral("open"), QString());
+        added.spaceId = spaceId;
+        prs.append(added);
+        done(true, added, {});
+    }
+
+    void markPullRequestSeen(const QString& prId, belka::backend::PullRequestDone done) override
+    {
+        seenIds.append(prId);
+        done(true, findPr(prId), {});
+    }
+
+    void removePullRequest(const QString& prId, belka::backend::Done done) override
+    {
+        removedIds.append(prId);
+        done(true, prId, {});
+    }
+
+    QList<PullRequest> prs;
+    QList<belka::protocol::PullRequestCandidate> candidates;
+    QString discoverError;
+    int discoverCalls = 0;
+    QStringList addedTerminals;
+    QStringList addedUrls;
+    QStringList seenIds;
+    QStringList removedIds;
+    model::Snapshot m_snapshot;
+
+private:
+    PullRequest findPr(const QString& prId) const
+    {
+        for (const PullRequest& pr : prs) {
+            if (pr.id == prId)
+                return pr;
+        }
+        return {};
+    }
+};
+
+int visibleRows(QWidget& root)
+{
+    int count = 0;
+    for (QWidget* row : root.findChildren<QWidget*>(QStringLiteral("prRow"))) {
+        if (!row->isHidden())
+            ++count;
+    }
+    return count;
+}
+
+QPushButton* buttonWithText(QWidget* root, const QString& text)
+{
+    for (QPushButton* button : root->findChildren<QPushButton*>()) {
+        if (button->text() == text)
+            return button;
+    }
+    return nullptr;
+}
+
+}
+
+class TstPrsView : public QObject {
+    Q_OBJECT
+
+private slots:
+    void init()
+    {
+        m_backend = std::make_unique<FakePrBackend>();
+        model::Workspace workspace;
+        workspace.id = QStringLiteral("ws1");
+        workspace.label = QStringLiteral("demo");
+        m_backend->m_snapshot.workspaces.append(workspace);
+        m_backend->m_snapshot.agents.append(makeAgent(QStringLiteral("p1"), QStringLiteral("worker1")));
+    }
+
+    void countsOnlyOpenPullRequests()
+    {
+        m_backend->prs = {makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                          makePr(QStringLiteral("pr2"), QStringLiteral("open")),
+                          makePr(QStringLiteral("pr3"), QStringLiteral("merged"))};
+        PrsView view;
+        QSignalSpy counts(&view, &PrsView::countChanged);
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+        QVERIFY(!counts.isEmpty());
+        QCOMPARE(counts.last().at(0).toInt(), 2);
+        QCOMPARE(visibleRows(view), 2);
+    }
+
+    void mergedPullRequestLeavesTheOpenListAndCountDrops()
+    {
+        m_backend->prs = {makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                          makePr(QStringLiteral("pr2"), QStringLiteral("open"))};
+        PrsView view;
+        QSignalSpy counts(&view, &PrsView::countChanged);
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+        QCOMPARE(counts.last().at(0).toInt(), 2);
+
+        PullRequest merged = makePr(QStringLiteral("pr1"), QStringLiteral("merged"));
+        emit m_backend->pullRequestChanged(merged);
+
+        QCOMPARE(counts.last().at(0).toInt(), 1);
+        QCOMPARE(visibleRows(view), 1);
+        bool closedToggleShowsOne = false;
+        for (QPushButton* button : view.findChildren<QPushButton*>()) {
+            if (button->text().startsWith(QStringLiteral("Closed (1)")))
+                closedToggleShowsOne = true;
+        }
+        QVERIFY(closedToggleShowsOne);
+    }
+
+    void sendToAgentOnlyEmitsSignal()
+    {
+        m_backend->prs = {makePr(QStringLiteral("pr1"), QStringLiteral("open"))};
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+        QStringList sentIds;
+        QObject::connect(&view, &PrsView::sendToAgentRequested, &view,
+                         [&sentIds](const PullRequest& pr) { sentIds.append(pr.id); });
+        QPushButton* send = buttonWithText(&view, QStringLiteral("Send to agent…"));
+        QVERIFY(send);
+        QVERIFY(send->isEnabled());
+        send->click();
+        QCOMPARE(sentIds, QStringList{QStringLiteral("pr1")});
+    }
+
+    void addByUrlCallsBackend()
+    {
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+        view.addByUrl(QStringLiteral("  https://github.com/acme/demo-app/pull/1  "));
+        QCOMPARE(m_backend->addedUrls, QStringList{QStringLiteral("https://github.com/acme/demo-app/pull/1")});
+    }
+
+    void findAgentPullRequestsWithoutCandidatesShowsMessage()
+    {
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+        QStringList messages;
+        QObject::connect(&view, &PrsView::statusMessage, &view,
+                         [&messages](const QString& text) { messages.append(text); });
+        buttonWithText(&view, QStringLiteral("Find agents' PRs"))->click();
+        QCOMPARE(m_backend->discoverCalls, 1);
+        QCOMPARE(messages, QStringList{QStringLiteral("No new PRs in the agents' worktrees")});
+    }
+
+    void findAgentPullRequestsConfirmAddsOnlyCheckedCandidates()
+    {
+        belka::protocol::PullRequestCandidate first;
+        first.terminalId = QStringLiteral("p1");
+        first.agentName = QStringLiteral("worker1");
+        first.repo = QStringLiteral("acme/demo-app");
+        first.number = 1;
+        first.url = QStringLiteral("https://github.com/acme/demo-app/pull/1");
+        first.title = QStringLiteral("Add demo feature");
+        first.headRef = QStringLiteral("feat/demo");
+        belka::protocol::PullRequestCandidate second = first;
+        second.terminalId = QStringLiteral("p2");
+        second.number = 2;
+        second.url = QStringLiteral("https://github.com/octo/tools/pull/2");
+        second.repo = QStringLiteral("octo/tools");
+        m_backend->candidates = {first, second};
+
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+        buttonWithText(&view, QStringLiteral("Find agents' PRs"))->click();
+
+        QDialog* dialog = view.findChild<QDialog*>();
+        QVERIFY(dialog);
+        QList<QCheckBox*> boxes = dialog->findChildren<QCheckBox*>();
+        QCOMPARE(boxes.size(), 2);
+        QVERIFY(boxes.at(0)->text().contains(QStringLiteral("acme/demo-app#1")));
+        boxes.at(1)->setChecked(false);
+        QPushButton* confirm = dialog->findChild<QPushButton*>(QStringLiteral("primary"));
+        QVERIFY(confirm);
+        QCOMPARE(confirm->text(), QStringLiteral("Add (1)"));
+        confirm->click();
+
+        QCOMPARE(m_backend->addedUrls, QStringList{QStringLiteral("https://github.com/acme/demo-app/pull/1")});
+        QCOMPARE(m_backend->addedTerminals, QStringList{QStringLiteral("p1")});
+    }
+
+    void findAgentPullRequestsErrorShowsNotice()
+    {
+        m_backend->discoverError = QStringLiteral("gh is not logged in: run gh auth login");
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+        buttonWithText(&view, QStringLiteral("Find agents' PRs"))->click();
+        QLabel* notice = nullptr;
+        for (QLabel* label : view.findChildren<QLabel*>(QStringLiteral("prsNotice")))
+            notice = label;
+        QVERIFY(notice);
+        QVERIFY(!notice->isHidden());
+        QVERIFY(notice->text().contains(QStringLiteral("gh auth login")));
+    }
+
+    void markSeenAndRemoveCallBackend()
+    {
+        m_backend->prs = {makePr(QStringLiteral("pr1"), QStringLiteral("open"))};
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+        buttonWithText(&view, QStringLiteral("Mark as seen"))->click();
+        buttonWithText(&view, QStringLiteral("Remove from list"))->click();
+        QCOMPARE(m_backend->seenIds, QStringList{QStringLiteral("pr1")});
+        QCOMPARE(m_backend->removedIds, QStringList{QStringLiteral("pr1")});
+    }
+
+    void ghAuthShowsNoticeWithFixCommand()
+    {
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+        emit m_backend->pullRequestSyncError(QStringLiteral("ws1"), QStringLiteral("gh_auth"), QString());
+        QLabel* notice = nullptr;
+        for (QLabel* label : view.findChildren<QLabel*>(QStringLiteral("prsNotice"))) {
+            notice = label;
+        }
+        QVERIFY(notice);
+        QVERIFY(!notice->isHidden());
+        QVERIFY(notice->text().contains(QStringLiteral("gh auth login")));
+    }
+
+    void unsupportedBackendCountsZero()
+    {
+        class Unsupported : public FakePrBackend {
+        public:
+            bool supportsPullRequests() const override { return false; }
+        };
+        Unsupported backend;
+        PrsView view;
+        QSignalSpy counts(&view, &PrsView::countChanged);
+        view.setBackend(&backend);
+        view.selectSpace(QStringLiteral("ws1"));
+        QCOMPARE(counts.last().at(0).toInt(), 0);
+    }
+
+    void printsForPrototypeComparison()
+    {
+        const QString dir = qEnvironmentVariable("BELKA_PRS_PRINT_DIR");
+        if (dir.isEmpty())
+            QSKIP("set BELKA_PRS_PRINT_DIR to write the prints");
+
+        PullRequest failing = makePr(QStringLiteral("pr1"), QStringLiteral("open"));
+        failing.title = QStringLiteral("Add export to CSV");
+        failing.repo = QStringLiteral("acme/demo-app");
+        failing.number = 412;
+        failing.checks = QStringLiteral("failing");
+        failing.review = QStringLiteral("changes_requested");
+        failing.newComments = 2;
+        failing.checkList = {{QStringLiteral("unit-tests"), QStringLiteral("failure"), QStringLiteral("https://example.invalid/run/1"),
+                              QStringLiteral("FAIL tests/export_test.cpp:42\n  expected 3 rows, got 2")},
+                             {QStringLiteral("lint"), QStringLiteral("success"), QStringLiteral("https://example.invalid/run/2"), {}},
+                             {QStringLiteral("build"), QStringLiteral("success"), QStringLiteral("https://example.invalid/run/3"), {}}};
+        failing.reviews = {{QStringLiteral("octo-reviewer"), QStringLiteral("changes_requested"), QDateTime::currentDateTime().addSecs(-3600).toString(Qt::ISODate)}};
+        failing.comments = {{QStringLiteral("octo-reviewer"), QStringLiteral("src/export/csv.cpp"), 42,
+                             QStringLiteral("Prefer a header row before the data here."),
+                             QStringLiteral("@@ -40,3 +40,4 @@\n int rows = 0;\n+std::vector<Row> out;\n for (auto& r : data)"),
+                             QStringLiteral("https://example.invalid/comment/1"), QDateTime::currentDateTime().addSecs(-1800).toString(Qt::ISODate)}};
+
+        PullRequest ready = makePr(QStringLiteral("pr2"), QStringLiteral("open"), QString());
+        ready.title = QStringLiteral("Fix timezone in report header");
+        ready.repo = QStringLiteral("octo/tools");
+        ready.number = 88;
+        ready.checks = QStringLiteral("passing");
+        ready.review = QStringLiteral("approved");
+        ready.checkList = {{QStringLiteral("unit-tests"), QStringLiteral("success"), {}, {}}};
+        ready.draft = false;
+
+        m_backend->prs = {failing, ready, makePr(QStringLiteral("pr3"), QStringLiteral("merged"))};
+        PrsView view;
+        view.resize(1100, 700);
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        QVERIFY(view.grab().save(QDir(dir).filePath(QStringLiteral("prs.png"))));
+    }
+
+private:
+    std::unique_ptr<FakePrBackend> m_backend;
+};
+
+QTEST_MAIN(TstPrsView)
+#include "tst_prsview.moc"
