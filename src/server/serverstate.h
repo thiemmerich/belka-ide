@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/protocol.h"
+#include "server/prsync.h"
 #include "server/store.h"
 
 #include <QByteArray>
@@ -126,6 +127,15 @@ public:
                                                             const QString& base);
     Result<QList<protocol::AgentWorktree>> clearAgentWorktree(const QString& terminalId, const QString& path);
 
+    Result<QList<protocol::PullRequest>> listPullRequests(const QString& spaceId, bool closed) const;
+    Result<protocol::PullRequest> addPullRequest(const QString& spaceId, const QString& url, const QString& terminalId);
+    Result<Empty> removePullRequest(const QString& prId);
+    Result<protocol::PullRequest> markPullRequestSeen(const QString& prId);
+    Result<protocol::PullRequest> reopenPullRequest(const QString& prId);
+    Result<Empty> refreshPullRequests(const QString& spaceId);
+    void setPullRequestWatching(bool watching);
+    QString pullRequestSpace(const QString& prId) const;
+
     Result<protocol::Terminal> findTerminal(const QString& terminalId) const;
     Result<protocol::Terminal> terminalByToken(const QString& token) const;
     TerminalSession* liveSession(const QString& terminalId) const;
@@ -148,6 +158,9 @@ signals:
     void activityChanged(const QJsonObject& data);
     void activityRemoved(const QJsonObject& data);
     void agentWorktreesChanged(const QJsonObject& data);
+    void pullRequestChanged(const QJsonObject& data);
+    void pullRequestRemoved(const QJsonObject& data);
+    void pullRequestSyncError(const QJsonObject& data);
 
 private:
     struct Entry {
@@ -178,6 +191,9 @@ private:
     };
 
     bool boardExists(const QString& boardId) const;
+    std::optional<PrSyncJob> pullRequestJob(const QString& spaceId) const;
+    void applyPullRequestSync(const PrSyncOutcome& outcome);
+    void purgeClosedPullRequests(const QString& spaceId);
     Result<Empty> typeIntoIdleAgent(const QString& terminalId, const QString& text);
     Result<QList<protocol::Note>> commitQueue(const QList<protocol::Note>& before, const QList<protocol::Note>& after,
                                               const QString& doneNoteId, const QString& doneBy = {});
@@ -202,6 +218,8 @@ private:
     QString m_dataDir;
     QString m_socketPath;
     std::unique_ptr<Store> m_store;
+    std::unique_ptr<PrSync> m_prSync;
+    QHash<QString, QString> m_prSyncErrors;
     QHash<QString, protocol::Space> m_spaces;
     QHash<QString, Entry> m_terminals;
     QHash<QString, PendingUndo> m_undos;

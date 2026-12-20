@@ -22,6 +22,7 @@ constexpr int kMaxTerminalSize = 1000;
 constexpr int kCloseGraceMs = 2000;
 constexpr int kSubmitDelayMs = 150;
 constexpr int kMetaIntervalMs = 1000;
+constexpr int kClosedPullRequestDays = 7;
 
 bool validSize(int cols, int rows)
 {
@@ -159,6 +160,26 @@ const QStringList& noteColors()
     return colors;
 }
 
+QDateTime parseIso(const QString& text)
+{
+    const QDateTime parsed = QDateTime::fromString(text, Qt::ISODateWithMs);
+    return parsed.isValid() ? parsed : QDateTime::fromString(text, Qt::ISODate);
+}
+
+bool isAfterIso(const QString& when, const QString& since)
+{
+    const QDateTime a = parseIso(when);
+    const QDateTime b = parseIso(since);
+    return a.isValid() && b.isValid() && a > b;
+}
+
+QJsonObject visibleJson(const protocol::PullRequest& pr)
+{
+    QJsonObject json = protocol::toJson(pr);
+    json.remove(QStringLiteral("syncedAt"));
+    return json;
+}
+
 QString nowIso()
 {
     return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
@@ -246,6 +267,16 @@ ServerState::ServerState(const QString& dataDir, const QString& socketPath, QObj
         terminal.agentCommand = isPlainShell(stored.command) ? QString() : stored.command.join(QLatin1Char(' '));
         m_terminals.insert(terminal.id, Entry {terminal, stored.command, nullptr, {}, {}, false});
     }
+    m_prSync = std::make_unique<PrSync>();
+    m_prSync->setJobProvider([this](const QString& spaceId) { return pullRequestJob(spaceId); });
+    m_prSync->setSpacesProvider([this] {
+        QStringList spaceIds;
+        for (auto it = m_spaces.constBegin(); it != m_spaces.constEnd(); ++it) {
+            spaceIds.append(it.key());
+        }
+        return spaceIds;
+    });
+    m_prSync->setResultHandler([this](const PrSyncOutcome& outcome) { applyPullRequestSync(outcome); });
     m_ready = true;
     log(QStringLiteral("estado carregado: %1 spaces, %2 terminais").arg(m_spaces.size()).arg(m_terminals.size()));
 }
@@ -363,7 +394,8 @@ Result<Empty> ServerState::closeSpace(const QString& spaceId)
     }
     const bool hadWorktrees = !m_store->loadAgentWorktreesOfSpace(spaceId).isEmpty();
     if (!m_store->deleteNotesOfBoard(spaceId) || !m_store->deleteActivitiesOfSpace(spaceId)
-        || !m_store->deleteAgentWorktreesOfSpace(spaceId) || !m_store->deleteSpace(spaceId)) {
+        || !m_store->deletePullRequestsOfSpace(spaceId) || !m_store->deleteAgentWorktreesOfSpace(spaceId)
+        || !m_store->deleteSpace(spaceId)) {
         return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     if (hadWorktrees) {
@@ -470,7 +502,7 @@ Result<Empty> ServerState::closeTerminal(const QString& terminalId)
     }
     const bool hadWorktrees = !m_store->loadAgentWorktrees(terminalId).isEmpty();
     if (!m_store->deleteTerminal(terminalId) || !m_store->deleteActivitiesOfTerminal(terminalId)
-        || !m_store->deleteAgentWorktreesOfTerminal(terminalId)) {
+        || !m_store->clearPullRequestsTerminal(terminalId) || !m_store->deleteAgentWorktreesOfTerminal(terminalId)) {
         return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
     }
     for (auto undo = m_activityUndos.begin(); undo != m_activityUndos.end();) {
@@ -1513,6 +1545,221 @@ void ServerState::onExited(const QString& terminalId, TerminalSession* session, 
 void ServerState::log(const QString& message) const
 {
     appendLog(logPathFor(m_dataDir), message);
+}
+
+Result<QList<protocol::PullRequest>> ServerState::listPullRequests(const QString& spaceId, bool closed) const
+{
+    using R = Result<QList<protocol::PullRequest>>;
+    if (!m_spaces.contains(spaceId)) {
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("space_not_found"), QStringLiteral("space not found"));
+    }
+    QList<protocol::PullRequest> prs;
+    for (const StoredPullRequest& stored : m_store->loadPullRequests(spaceId, closed)) {
+        prs.append(stored.pullRequest);
+    }
+    return R::success(prs);
+}
+
+Result<protocol::PullRequest> ServerState::addPullRequest(const QString& spaceId, const QString& url,
+                                                          const QString& terminalId)
+{
+    using R = Result<protocol::PullRequest>;
+    if (!m_spaces.contains(spaceId)) {
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("space_not_found"), QStringLiteral("space not found"));
+    }
+    const std::optional<PullRequestRef> ref = parsePullRequestRef(url);
+    if (!ref) {
+        return R::failure(QStringLiteral("bad_request"), QStringLiteral("invalid_pr_ref"), QStringLiteral("not a GitHub pull request reference"));
+    }
+    if (m_store->findPullRequest(spaceId, ref->repo, ref->number)) {
+        return R::failure(QStringLiteral("conflict"), QStringLiteral("already_tracked"), QStringLiteral("pull request is already tracked"));
+    }
+    const QString id = m_store->nextId(QStringLiteral("p"));
+    if (id.isEmpty()) {
+        return R::failure(QStringLiteral("internal"), QStringLiteral("id_generation_failed"), QStringLiteral("could not generate an id"));
+    }
+    const auto owner = m_terminals.constFind(terminalId);
+    StoredPullRequest stored;
+    protocol::PullRequest& pr = stored.pullRequest;
+    pr.id = id;
+    pr.spaceId = spaceId;
+    pr.terminalId = owner != m_terminals.constEnd() && owner->terminal.spaceId == spaceId ? terminalId : QString();
+    pr.repo = ref->repo;
+    pr.number = ref->number;
+    pr.url = QStringLiteral("https://github.com/%1/pull/%2").arg(ref->repo).arg(ref->number);
+    stored.lastSeenAt = nowIso();
+    if (!m_store->savePullRequest(stored)) {
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
+    }
+    emit pullRequestChanged(protocol::toJson(pr));
+    if (m_prSync) {
+        m_prSync->request(spaceId);
+    }
+    return R::success(pr);
+}
+
+Result<Empty> ServerState::removePullRequest(const QString& prId)
+{
+    using R = Result<Empty>;
+    const std::optional<StoredPullRequest> stored = m_store->loadPullRequest(prId);
+    if (!stored) {
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("pull_request_not_found"), QStringLiteral("pull request not found"));
+    }
+    if (!m_store->deletePullRequest(prId)) {
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
+    }
+    emit pullRequestRemoved(QJsonObject {{QStringLiteral("prId"), prId}, {QStringLiteral("spaceId"), stored->pullRequest.spaceId}});
+    return R::success({});
+}
+
+Result<protocol::PullRequest> ServerState::markPullRequestSeen(const QString& prId)
+{
+    using R = Result<protocol::PullRequest>;
+    std::optional<StoredPullRequest> stored = m_store->loadPullRequest(prId);
+    if (!stored) {
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("pull_request_not_found"), QStringLiteral("pull request not found"));
+    }
+    stored->pullRequest.newComments = 0;
+    stored->pullRequest.comments.clear();
+    stored->lastSeenAt = nowIso();
+    if (!m_store->savePullRequest(*stored)) {
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
+    }
+    emit pullRequestChanged(protocol::toJson(stored->pullRequest));
+    return R::success(stored->pullRequest);
+}
+
+Result<protocol::PullRequest> ServerState::reopenPullRequest(const QString& prId)
+{
+    using R = Result<protocol::PullRequest>;
+    std::optional<StoredPullRequest> stored = m_store->loadPullRequest(prId);
+    if (!stored) {
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("pull_request_not_found"), QStringLiteral("pull request not found"));
+    }
+    if (stored->pullRequest.state == QLatin1String("open")) {
+        return R::success(stored->pullRequest);
+    }
+    stored->reopened = true;
+    if (!m_store->savePullRequest(*stored)) {
+        return R::failure(QStringLiteral("internal"), QStringLiteral("database_write_failed"), QStringLiteral("could not write to the database"));
+    }
+    emit pullRequestChanged(protocol::toJson(stored->pullRequest));
+    return R::success(stored->pullRequest);
+}
+
+Result<Empty> ServerState::refreshPullRequests(const QString& spaceId)
+{
+    using R = Result<Empty>;
+    if (!m_spaces.contains(spaceId)) {
+        return R::failure(QStringLiteral("not_found"), QStringLiteral("space_not_found"), QStringLiteral("space not found"));
+    }
+    if (m_prSync) {
+        m_prSync->request(spaceId);
+    }
+    return R::success({});
+}
+
+void ServerState::setPullRequestWatching(bool watching)
+{
+    if (m_prSync) {
+        m_prSync->setWindowWatching(watching);
+    }
+}
+
+QString ServerState::pullRequestSpace(const QString& prId) const
+{
+    const std::optional<StoredPullRequest> stored = m_store->loadPullRequest(prId);
+    return stored ? stored->pullRequest.spaceId : QString();
+}
+
+std::optional<PrSyncJob> ServerState::pullRequestJob(const QString& spaceId) const
+{
+    if (!m_spaces.contains(spaceId)) {
+        return std::nullopt;
+    }
+    PrSyncJob job;
+    job.spaceId = spaceId;
+    for (const bool closed : {false, true}) {
+        for (const StoredPullRequest& stored : m_store->loadPullRequests(spaceId, closed)) {
+            job.targets.append(PrSyncTarget {stored.pullRequest.repo, stored.pullRequest.number});
+        }
+    }
+    for (const protocol::AgentWorktree& worktree : m_store->loadAgentWorktreesOfSpace(spaceId)) {
+        job.worktrees.append(PrSyncWorktree {worktree.terminalId, worktree.path});
+    }
+    return job;
+}
+
+void ServerState::applyPullRequestSync(const PrSyncOutcome& outcome)
+{
+    const QString& spaceId = outcome.spaceId;
+    if (!m_spaces.contains(spaceId)) {
+        return;
+    }
+    if (outcome.errorCode.isEmpty()) {
+        m_prSyncErrors.remove(spaceId);
+    } else if (m_prSyncErrors.value(spaceId) != outcome.errorCode) {
+        m_prSyncErrors.insert(spaceId, outcome.errorCode);
+        emit pullRequestSyncError(QJsonObject {{QStringLiteral("spaceId"), spaceId},
+                                               {QStringLiteral("code"), outcome.errorCode},
+                                               {QStringLiteral("message"), outcome.errorMessage}});
+    }
+    const QString now = nowIso();
+    for (const PrSyncDiscovery& found : outcome.discovered) {
+        if (m_store->findPullRequest(spaceId, found.repo, found.number)) {
+            continue;
+        }
+        StoredPullRequest stub;
+        stub.pullRequest.id = m_store->nextId(QStringLiteral("p"));
+        stub.pullRequest.spaceId = spaceId;
+        stub.pullRequest.terminalId = found.terminalId;
+        stub.pullRequest.repo = found.repo;
+        stub.pullRequest.number = found.number;
+        stub.pullRequest.url = found.url;
+        stub.lastSeenAt = now;
+        if (!stub.pullRequest.id.isEmpty() && m_store->savePullRequest(stub)) {
+            emit pullRequestChanged(protocol::toJson(stub.pullRequest));
+        }
+    }
+    for (const protocol::PullRequest& fetched : outcome.pullRequests) {
+        const std::optional<StoredPullRequest> existing = m_store->findPullRequest(spaceId, fetched.repo, fetched.number);
+        if (!existing) {
+            continue;
+        }
+        protocol::PullRequest pr = fetched;
+        pr.id = existing->pullRequest.id;
+        pr.spaceId = spaceId;
+        pr.terminalId = existing->pullRequest.terminalId;
+        pr.syncedAt = now;
+        pr.comments.erase(std::remove_if(pr.comments.begin(), pr.comments.end(),
+                                         [&existing](const protocol::PullRequestComment& comment) {
+                                             return !isAfterIso(comment.createdAt, existing->lastSeenAt);
+                                         }),
+                          pr.comments.end());
+        pr.newComments = static_cast<int>(pr.comments.size());
+        const bool changed = visibleJson(existing->pullRequest) != visibleJson(pr);
+        const StoredPullRequest next {pr, existing->lastSeenAt, false};
+        if (!m_store->savePullRequest(next)) {
+            continue;
+        }
+        if (changed || existing->reopened) {
+            emit pullRequestChanged(protocol::toJson(pr));
+        }
+    }
+    purgeClosedPullRequests(spaceId);
+}
+
+void ServerState::purgeClosedPullRequests(const QString& spaceId)
+{
+    const QDateTime cutoff = QDateTime::currentDateTimeUtc().addDays(-kClosedPullRequestDays);
+    for (const StoredPullRequest& stored : m_store->loadPullRequests(spaceId, true)) {
+        const QDateTime closedAt = parseIso(stored.pullRequest.closedAt);
+        if (!closedAt.isValid() || closedAt >= cutoff || !m_store->deletePullRequest(stored.pullRequest.id)) {
+            continue;
+        }
+        emit pullRequestRemoved(QJsonObject {{QStringLiteral("prId"), stored.pullRequest.id},
+                                             {QStringLiteral("spaceId"), spaceId}});
+    }
 }
 
 }

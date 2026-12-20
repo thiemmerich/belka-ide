@@ -4,6 +4,7 @@ add_library(belka_server_core STATIC
     serverlog.h serverlog.cpp
     terminalsession.h terminalsession.cpp
     serverstate.h serverstate.cpp
+    prsync.h prsync.cpp
     controlserver.h controlserver.cpp
 )
 target_include_directories(belka_server_core PUBLIC ${CMAKE_SOURCE_DIR}/src)

@@ -15,6 +15,12 @@ struct StoredTerminal {
     QStringList command;
 };
 
+struct StoredPullRequest {
+    protocol::PullRequest pullRequest;
+    QString lastSeenAt;
+    bool reopened = false;
+};
+
 class Store {
 public:
     explicit Store(const QString& dataDir);
@@ -54,6 +60,14 @@ public:
     bool deleteActivity(const QString& activityId);
     bool deleteActivitiesOfTerminal(const QString& terminalId);
     bool deleteActivitiesOfSpace(const QString& spaceId);
+
+    QList<StoredPullRequest> loadPullRequests(const QString& spaceId, bool closed) const;
+    std::optional<StoredPullRequest> loadPullRequest(const QString& prId) const;
+    std::optional<StoredPullRequest> findPullRequest(const QString& spaceId, const QString& repo, int number) const;
+    bool savePullRequest(const StoredPullRequest& stored);
+    bool deletePullRequest(const QString& prId);
+    bool deletePullRequestsOfSpace(const QString& spaceId);
+    bool clearPullRequestsTerminal(const QString& terminalId);
 
     QList<protocol::AgentWorktree> loadAgentWorktrees(const QString& terminalId) const;
     QList<protocol::AgentWorktree> loadAgentWorktreesOfSpace(const QString& spaceId) const;

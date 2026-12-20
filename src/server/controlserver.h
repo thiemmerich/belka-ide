@@ -48,6 +48,7 @@ private:
     void identify(QLocalSocket* socket, const QJsonValue& id, const QJsonObject& params);
     bool attachTerminal(QLocalSocket* socket, const QJsonValue& id, const QJsonObject& params);
     void dropClient(QLocalSocket* socket);
+    void updateWatching();
     void releaseMcpClient(const Client& client);
     void send(QLocalSocket* socket, const QJsonObject& message);
     void broadcast(const QString& event, const QJsonObject& data);
