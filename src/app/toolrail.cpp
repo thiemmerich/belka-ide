@@ -17,16 +17,16 @@ namespace belka::app {
 
 namespace {
 
-constexpr int kRailWidth = 44;
-constexpr int kButtonSize = 36;
+constexpr int kRailWidth = 48;
+constexpr int kButtonSize = 40;
 constexpr int kMargin = 4;
-constexpr int kSpacing = 4;
-constexpr int kIconSize = 18;
-constexpr int kBadgeHeight = 14;
+constexpr int kSpacing = 6;
+constexpr int kIconSize = 24;
+constexpr int kBadgeHeight = 16;
 constexpr int kBadgeInset = 2;
 constexpr int kBadgePadding = 8;
-constexpr qreal kDotInset = 7;
-constexpr qreal kDotRadius = 3.5;
+constexpr qreal kDotInset = 8;
+constexpr qreal kDotRadius = 4;
 
 const QColor kIconIdle{0x9D, 0xA0, 0xA8};
 const QColor kIconActive{0xFF, 0xFF, 0xFF};
@@ -105,7 +105,7 @@ protected:
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
         QFont font = painter.font();
-        font.setPixelSize(theme::px(10));
+        font.setPixelSize(theme::px(11));
         font.setBold(true);
         painter.setFont(font);
 
