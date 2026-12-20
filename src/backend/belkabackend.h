@@ -79,6 +79,14 @@ public:
     void undoActivity(const QString& undoToken, ActivityDone done) override;
     void deleteActivity(const QString& activityId, Done done) override;
 
+    bool supportsPullRequests() const override;
+    void listPullRequests(const QString& spaceId, bool closed, PullRequestsDone done) override;
+    void addPullRequest(const QString& spaceId, const QString& url, PullRequestDone done) override;
+    void removePullRequest(const QString& prId, Done done) override;
+    void markPullRequestSeen(const QString& prId, PullRequestDone done) override;
+    void reopenPullRequest(const QString& prId, PullRequestDone done) override;
+    void refreshPullRequests(const QString& spaceId, Done done) override;
+
     bool supportsAgentWorktrees() const override;
     void listAgentWorktrees(const QString& spaceId, WorktreesDone done) override;
     void setAgentWorktree(const QString& terminalId, const QString& path, const QString& base, WorktreesDone done) override;

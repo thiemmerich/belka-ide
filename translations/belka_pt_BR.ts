@@ -2037,6 +2037,29 @@ Licença MIT.</translation>
     </message>
 </context>
 <context>
+    <name>belka::review::SendPrDialog</name>
+    <message>
+        <source>Send to the agent</source>
+        <translation>Enviar ao agente</translation>
+    </message>
+    <message>
+        <source>To: %1</source>
+        <translation>Para: %1</translation>
+    </message>
+    <message>
+        <source>Nothing to send: CI is green and there are no new comments.</source>
+        <translation>Nada a enviar: CI verde e sem comentários novos.</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Enviar</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+</context>
+<context>
     <name>belka::review::SendReviewDialog</name>
     <message>
         <source>Send review</source>

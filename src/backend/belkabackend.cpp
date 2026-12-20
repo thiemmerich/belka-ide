@@ -250,6 +250,35 @@ void finishActivity(const QJsonObject& response, const ActivityDone& done)
     done(false, {}, QCoreApplication::translate("BelkaBackend", "invalid response from belka-server"));
 }
 
+void finishPullRequest(const QJsonObject& response, const PullRequestDone& done)
+{
+    if (response.contains(QStringLiteral("error"))) {
+        done(false, {}, describe(response.value(QStringLiteral("error")).toObject()));
+        return;
+    }
+    if (const auto pr = protocol::pullRequestFromJson(response.value(QStringLiteral("result")).toObject())) {
+        done(true, *pr, {});
+        return;
+    }
+    done(false, {}, QCoreApplication::translate("BelkaBackend", "invalid response from belka-server"));
+}
+
+void finishPullRequests(const QJsonObject& response, const PullRequestsDone& done)
+{
+    if (response.contains(QStringLiteral("error"))) {
+        done(false, {}, describe(response.value(QStringLiteral("error")).toObject()));
+        return;
+    }
+    QList<protocol::PullRequest> prs;
+    for (const QJsonValue& value : response.value(QStringLiteral("result")).toObject()
+                                       .value(QStringLiteral("prs")).toArray()) {
+        if (const auto pr = protocol::pullRequestFromJson(value.toObject())) {
+            prs.append(*pr);
+        }
+    }
+    done(true, prs, {});
+}
+
 void finishWorktrees(const QJsonObject& response, const WorktreesDone& done)
 {
     if (response.contains(QStringLiteral("error"))) {
@@ -768,6 +797,48 @@ void BelkaBackend::undoActivity(const QString& undoToken, ActivityDone done)
             [done](const QJsonObject& response) { finishActivity(response, done); });
 }
 
+bool BelkaBackend::supportsPullRequests() const
+{
+    return true;
+}
+
+void BelkaBackend::listPullRequests(const QString& spaceId, bool closed, PullRequestsDone done)
+{
+    request(QStringLiteral("pr.list"),
+            {{QStringLiteral("spaceId"), spaceId}, {QStringLiteral("closed"), closed}},
+            [done](const QJsonObject& response) { finishPullRequests(response, done); });
+}
+
+void BelkaBackend::addPullRequest(const QString& spaceId, const QString& url, PullRequestDone done)
+{
+    request(QStringLiteral("pr.add"), {{QStringLiteral("spaceId"), spaceId}, {QStringLiteral("url"), url}},
+            [done](const QJsonObject& response) { finishPullRequest(response, done); });
+}
+
+void BelkaBackend::removePullRequest(const QString& prId, Done done)
+{
+    request(QStringLiteral("pr.remove"), {{QStringLiteral("prId"), prId}},
+            [done, prId](const QJsonObject& response) { finish(response, done, prId); });
+}
+
+void BelkaBackend::markPullRequestSeen(const QString& prId, PullRequestDone done)
+{
+    request(QStringLiteral("pr.seen"), {{QStringLiteral("prId"), prId}},
+            [done](const QJsonObject& response) { finishPullRequest(response, done); });
+}
+
+void BelkaBackend::reopenPullRequest(const QString& prId, PullRequestDone done)
+{
+    request(QStringLiteral("pr.reopen"), {{QStringLiteral("prId"), prId}},
+            [done](const QJsonObject& response) { finishPullRequest(response, done); });
+}
+
+void BelkaBackend::refreshPullRequests(const QString& spaceId, Done done)
+{
+    request(QStringLiteral("pr.refresh"), {{QStringLiteral("spaceId"), spaceId}},
+            [done, spaceId](const QJsonObject& response) { finish(response, done, spaceId); });
+}
+
 void BelkaBackend::deleteActivity(const QString& activityId, Done done)
 {
     request(QStringLiteral("activity.delete"), {{QStringLiteral("activityId"), activityId}},
@@ -980,6 +1051,20 @@ void BelkaBackend::handleEvent(const QString& name, const QJsonObject& data)
                              data.value(QStringLiteral("terminalId")).toString(),
                              data.value(QStringLiteral("text")).toString(),
                              data.value(QStringLiteral("byTerminalId")).toString());
+        return;
+    } else if (name == QLatin1String("pr.changed")) {
+        if (const auto pr = protocol::pullRequestFromJson(data.value(QStringLiteral("pr")).toObject())) {
+            emit pullRequestChanged(*pr);
+        }
+        return;
+    } else if (name == QLatin1String("pr.removed")) {
+        emit pullRequestRemoved(data.value(QStringLiteral("prId")).toString(),
+                                data.value(QStringLiteral("spaceId")).toString());
+        return;
+    } else if (name == QLatin1String("pr.syncError")) {
+        emit pullRequestSyncError(data.value(QStringLiteral("spaceId")).toString(),
+                                  data.value(QStringLiteral("code")).toString(),
+                                  data.value(QStringLiteral("message")).toString());
         return;
     } else if (name == QLatin1String("worktree.changed")) {
         emit agentWorktreesChanged(data.value(QStringLiteral("spaceId")).toString());
