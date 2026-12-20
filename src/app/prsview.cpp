@@ -1,12 +1,14 @@
 #include "prsview.h"
 
 #include "backend/agentbackend.h"
+#include "dialogframe.h"
 #include "island.h"
 #include "theme/theme.h"
 
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDialog>
+#include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -206,6 +208,7 @@ struct PrsView::Private {
     QString syncCode;
     QString syncMessage;
 
+    QPushButton* find = nullptr;
     QLabel* unsupported = nullptr;
     QWidget* content = nullptr;
     QLabel* subtitle = nullptr;
@@ -264,12 +267,16 @@ void PrsView::buildUi()
     auto* refresh = new QPushButton(QStringLiteral("⟳"));
     refresh->setObjectName(QStringLiteral("prButton"));
     refresh->setToolTip(tr("Refresh"));
+    d->find = new QPushButton(tr("Find agents' PRs"));
+    d->find->setObjectName(QStringLiteral("prButton"));
+    d->find->setToolTip(tr("Look for open PRs of the branches in the agents' worktrees"));
     auto* add = new QPushButton(QStringLiteral("+"));
     add->setObjectName(QStringLiteral("prButton"));
     add->setToolTip(tr("Add a PR by URL"));
     headLayout->addWidget(title);
     headLayout->addWidget(d->subtitle, 1);
     headLayout->addWidget(refresh);
+    headLayout->addWidget(d->find);
     headLayout->addWidget(add);
     leftLayout->addWidget(head);
 
@@ -284,6 +291,7 @@ void PrsView::buildUi()
             emit self->statusMessage(self->errorText(error));
         });
     });
+    connect(d->find, &QPushButton::clicked, this, [this] { findAgentPullRequests(); });
     connect(add, &QPushButton::clicked, this, [this] { askAddPullRequest(); });
 
     d->notice = new QLabel;
@@ -1008,6 +1016,91 @@ void PrsView::askAddPullRequest()
     });
     dialog->open();
     input->setFocus();
+}
+
+void PrsView::findAgentPullRequests()
+{
+    if (!d->backend || d->workspaceId.isEmpty() || !d->backend->supportsPullRequests())
+        return;
+    const QString space = d->workspaceId;
+    d->find->setEnabled(false);
+    QPointer<PrsView> self(this);
+    d->backend->discoverPullRequests(space, [self, space](bool ok, const QList<protocol::PullRequestCandidate>& candidates,
+                                                          const QString& error) {
+        if (!self)
+            return;
+        self->d->find->setEnabled(true);
+        if (self->d->workspaceId != space)
+            return;
+        if (!ok) {
+            self->d->syncCode = QStringLiteral("discover_failed");
+            self->d->syncMessage = self->errorText(error);
+            self->updateNotice();
+            return;
+        }
+        if (candidates.isEmpty()) {
+            emit self->statusMessage(tr("No new PRs in the agents' worktrees"));
+            return;
+        }
+        self->askCandidates(candidates);
+    });
+}
+
+void PrsView::askCandidates(const QList<protocol::PullRequestCandidate>& candidates)
+{
+    auto* dialog = new QDialog(this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(tr("PRs in the agents' worktrees"));
+    auto* layout = new QVBoxLayout(dialog);
+    QList<QCheckBox*> boxes;
+    for (const protocol::PullRequestCandidate& candidate : candidates) {
+        auto* box = new QCheckBox(QStringLiteral("%1#%2 %3").arg(candidate.repo).arg(candidate.number).arg(candidate.title));
+        box->setChecked(true);
+        boxes.append(box);
+        layout->addWidget(box);
+        auto* detail = new QLabel(QStringLiteral("%1 · %2").arg(candidate.agentName, candidate.headRef));
+        detail->setObjectName(QStringLiteral("prsMuted"));
+        detail->setContentsMargins(theme::px(22), 0, 0, theme::px(6));
+        layout->addWidget(detail);
+    }
+    auto* footer = dialogFooter(dialog, QString());
+    layout->addWidget(footer);
+    auto* confirm = footer->findChild<QPushButton*>(QStringLiteral("primary"));
+    const auto updateConfirm = [boxes, confirm] {
+        int checked = 0;
+        for (const QCheckBox* box : boxes)
+            checked += box->isChecked() ? 1 : 0;
+        confirm->setText(tr("Add (%1)").arg(checked));
+        confirm->setEnabled(checked > 0);
+    };
+    for (QCheckBox* box : boxes)
+        connect(box, &QCheckBox::toggled, dialog, [updateConfirm] { updateConfirm(); });
+    updateConfirm();
+
+    const QString space = d->workspaceId;
+    QPointer<PrsView> self(this);
+    connect(dialog, &QDialog::accepted, dialog, [self, space, candidates, boxes] {
+        if (!self || !self->d->backend || self->d->workspaceId != space)
+            return;
+        for (int i = 0; i < boxes.size(); ++i) {
+            if (!boxes.at(i)->isChecked())
+                continue;
+            self->d->backend->addPullRequest(
+                space, candidates.at(i).url,
+                [self, space](bool ok, const PullRequest& pr, const QString& error) {
+                    if (!self || self->d->workspaceId != space)
+                        return;
+                    if (!ok) {
+                        emit self->statusMessage(self->errorText(error));
+                        return;
+                    }
+                    self->applyChange(pr);
+                },
+                candidates.at(i).terminalId);
+        }
+    });
+    applyDialogFrame(dialog, DialogSizing::Content);
+    dialog->open();
 }
 
 void PrsView::markSeen(const QString& prId)

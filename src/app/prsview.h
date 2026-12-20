@@ -67,6 +67,8 @@ private:
     QLayout* makeTagsRow(const protocol::PullRequest& pr);
     QLabel* makeAgo(const QString& isoTime);
     void askAddPullRequest();
+    void findAgentPullRequests();
+    void askCandidates(const QList<protocol::PullRequestCandidate>& candidates);
     void markSeen(const QString& prId);
     void stopTracking(const QString& prId);
     void reopen(const QString& prId);
