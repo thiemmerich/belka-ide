@@ -134,6 +134,19 @@ private:
             }
             return {{QStringLiteral("id"), id}, {QStringLiteral("result"), protocol::toJson(samplePr(QStringLiteral("p2")))}};
         }
+        if (method == QLatin1String("pr.discover")) {
+            protocol::PullRequestCandidate candidate;
+            candidate.terminalId = QStringLiteral("t1");
+            candidate.agentName = QStringLiteral("worker1");
+            candidate.repo = QStringLiteral("octo/tools");
+            candidate.number = 7;
+            candidate.url = QStringLiteral("https://github.com/octo/tools/pull/7");
+            candidate.title = QStringLiteral("Fix report");
+            candidate.headRef = QStringLiteral("feat/report");
+            return {{QStringLiteral("id"), id},
+                    {QStringLiteral("result"), QJsonObject {{QStringLiteral("candidates"),
+                                                             QJsonArray {protocol::toJson(candidate)}}}}};
+        }
         if (method == QLatin1String("pr.seen") || method == QLatin1String("pr.reopen")) {
             return {{QStringLiteral("id"), id}, {QStringLiteral("result"), protocol::toJson(samplePr(prId))}};
         }
@@ -172,6 +185,8 @@ private slots:
     void changedRemovedAndSyncErrorEventsBecomeSignals();
     void jsonRoundTripKeepsEveryField();
     void jsonWithoutIdOrSpaceIsRejected();
+    void discoverReturnsCandidatesAndAddSendsOptionalTerminal();
+    void candidateJsonRoundTripAndRejectsWithoutRepo();
 };
 
 void TstPrBackend::supportsPullRequests()
@@ -374,6 +389,63 @@ void TstPrBackend::jsonWithoutIdOrSpaceIsRejected()
     QJsonObject noSpace = protocol::toJson(samplePr(QStringLiteral("p1")));
     noSpace.remove(QStringLiteral("spaceId"));
     QVERIFY(!protocol::pullRequestFromJson(noSpace).has_value());
+}
+
+void TstPrBackend::discoverReturnsCandidatesAndAddSendsOptionalTerminal()
+{
+    Fixture fixture;
+    bool discovered = false;
+    bool ok = false;
+    QList<protocol::PullRequestCandidate> candidates;
+    fixture.agentBackend.discoverPullRequests(QStringLiteral("s1"),
+                                              [&](bool success, const QList<protocol::PullRequestCandidate>& found, const QString&) {
+                                                  discovered = true;
+                                                  ok = success;
+                                                  candidates = found;
+                                              });
+    QVERIFY(QTest::qWaitFor([&discovered] { return discovered; }, 5000));
+    QVERIFY(ok);
+    QCOMPARE(fixture.server.lastRequest(QStringLiteral("pr.discover")).value(QStringLiteral("params")).toObject()
+                 .value(QStringLiteral("spaceId")).toString(),
+             QStringLiteral("s1"));
+    QCOMPARE(candidates.size(), 1);
+    QCOMPARE(candidates.first().terminalId, QStringLiteral("t1"));
+    QCOMPARE(candidates.first().repo, QStringLiteral("octo/tools"));
+    QCOMPARE(candidates.first().number, 7);
+    QCOMPARE(candidates.first().headRef, QStringLiteral("feat/report"));
+
+    bool added = false;
+    fixture.agentBackend.addPullRequest(QStringLiteral("s1"), QStringLiteral("https://github.com/octo/tools/pull/7"),
+                                        [&](bool, const protocol::PullRequest&, const QString&) { added = true; },
+                                        QStringLiteral("t1"));
+    QVERIFY(QTest::qWaitFor([&added] { return added; }, 5000));
+    const QJsonObject params = fixture.server.lastRequest(QStringLiteral("pr.add")).value(QStringLiteral("params")).toObject();
+    QCOMPARE(params.value(QStringLiteral("terminalId")).toString(), QStringLiteral("t1"));
+}
+
+void TstPrBackend::candidateJsonRoundTripAndRejectsWithoutRepo()
+{
+    protocol::PullRequestCandidate original;
+    original.terminalId = QStringLiteral("t1");
+    original.agentName = QStringLiteral("worker1");
+    original.repo = QStringLiteral("acme/demo-app");
+    original.number = 3;
+    original.url = QStringLiteral("https://github.com/acme/demo-app/pull/3");
+    original.title = QStringLiteral("Add demo");
+    original.headRef = QStringLiteral("feat/demo");
+    const auto parsed = protocol::pullRequestCandidateFromJson(protocol::toJson(original));
+    QVERIFY(parsed.has_value());
+    QCOMPARE(parsed->terminalId, original.terminalId);
+    QCOMPARE(parsed->agentName, original.agentName);
+    QCOMPARE(parsed->repo, original.repo);
+    QCOMPARE(parsed->number, original.number);
+    QCOMPARE(parsed->url, original.url);
+    QCOMPARE(parsed->title, original.title);
+    QCOMPARE(parsed->headRef, original.headRef);
+
+    QJsonObject noRepo = protocol::toJson(original);
+    noRepo.remove(QStringLiteral("repo"));
+    QVERIFY(!protocol::pullRequestCandidateFromJson(noRepo).has_value());
 }
 
 QTEST_GUILESS_MAIN(TstPrBackend)

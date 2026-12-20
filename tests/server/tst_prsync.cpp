@@ -1,14 +1,18 @@
 #include "server/prsync.h"
 
+#include <QDir>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
 #include <QTemporaryDir>
 #include <QTest>
 
 using belka::protocol::PullRequest;
 using belka::server::parsePullRequestRef;
 using belka::server::PrSync;
+using belka::server::PrSyncCandidates;
+using belka::server::PrSyncWorktree;
 using belka::server::PrSyncJob;
 using belka::server::PrSyncOutcome;
 using belka::server::PrSyncTarget;
@@ -81,6 +85,25 @@ void runSync(const QString& program, const QList<PrSyncTarget>& targets, PrSyncO
     *outcome = outcomes.first();
 }
 
+void runGit(const QString& dir, const QStringList& args)
+{
+    QProcess git;
+    git.setWorkingDirectory(dir);
+    git.start(QStringLiteral("git"), args);
+    git.waitForFinished();
+}
+
+QString makeWorktree(const QString& dir, const QString& branch)
+{
+    QDir().mkpath(dir);
+    runGit(dir, {QStringLiteral("init"), QStringLiteral("-q")});
+    runGit(dir, {QStringLiteral("checkout"), QStringLiteral("-q"), QStringLiteral("-b"), branch});
+    runGit(dir, {QStringLiteral("-c"), QStringLiteral("user.name=test"), QStringLiteral("-c"),
+                 QStringLiteral("user.email=test@example.invalid"), QStringLiteral("commit"), QStringLiteral("-q"),
+                 QStringLiteral("--allow-empty"), QStringLiteral("-m"), QStringLiteral("init")});
+    return dir;
+}
+
 const PullRequest* find(const QList<PullRequest>& prs, int number)
 {
     for (const PullRequest& pr : prs) {
@@ -105,6 +128,7 @@ private slots:
     void reportsGhMissing();
     void reportsGhAuthError();
     void reportsGhFailureFirstLine();
+    void discoversOnlyWorkBranchCandidates();
 };
 
 void TstPrSync::parsesGithubUrlsAndSlugs()
@@ -267,6 +291,47 @@ void TstPrSync::reportsGhFailureFirstLine()
     runSync(gh, {{QStringLiteral("acme/demo-app"), 12}}, &outcome);
     QCOMPARE(outcome.errorCode, QStringLiteral("gh_failed"));
     QCOMPARE(outcome.errorMessage, QStringLiteral("HTTP 502: bad gateway"));
+}
+
+void TstPrSync::discoversOnlyWorkBranchCandidates()
+{
+#ifdef Q_OS_WIN
+    QSKIP("fake gh is a shell script");
+#endif
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString gh = writeScript(dir.path(), QStringLiteral("gh"), QString::fromUtf8(R"sh(if [ "$1" = repo ]; then
+  echo '{"defaultBranchRef":{"name":"main"}}'
+  exit 0
+fi
+if [ "$1" = pr ]; then
+  printf '[{"number":3,"url":"https://github.com/acme/demo-app/pull/3","title":"Add demo","headRefName":"%s"}]\n' "$4"
+  exit 0
+fi
+exit 1
+)sh"));
+    QList<PrSyncWorktree> worktrees;
+    const QStringList branches = {QStringLiteral("feat/demo"), QStringLiteral("release/1.2"), QStringLiteral("develop"),
+                                  QStringLiteral("main")};
+    for (int i = 0; i < branches.size(); ++i) {
+        const QString path = makeWorktree(dir.path() + QStringLiteral("/w%1").arg(i), branches.at(i));
+        worktrees.append({QStringLiteral("t%1").arg(i), QStringLiteral("worker%1").arg(i), path});
+    }
+
+    PrSync sync;
+    sync.setProgramOverride(gh);
+    QList<PrSyncCandidates> results;
+    sync.findCandidates(worktrees, [&results](const PrSyncCandidates& found) { results.append(found); });
+    QTRY_VERIFY_WITH_TIMEOUT(!results.isEmpty(), 20000);
+
+    QVERIFY(results.first().errorCode.isEmpty());
+    const QList<belka::protocol::PullRequestCandidate>& candidates = results.first().candidates;
+    QCOMPARE(candidates.size(), 1);
+    QCOMPARE(candidates.first().repo, QStringLiteral("acme/demo-app"));
+    QCOMPARE(candidates.first().number, 3);
+    QCOMPARE(candidates.first().headRef, QStringLiteral("feat/demo"));
+    QCOMPARE(candidates.first().terminalId, QStringLiteral("t0"));
+    QCOMPARE(candidates.first().agentName, QStringLiteral("worker0"));
 }
 
 QTEST_GUILESS_MAIN(TstPrSync)
