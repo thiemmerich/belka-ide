@@ -189,6 +189,8 @@ QString prsStyleSheet()
         QLabel#prCommentBody { color: #C8CCD4; }
         QLabel#prLog { color: #BCBEC4; background: #1E2127; border-radius: 5px; padding: 8px 10px; }
         QWidget#prCode { background: #1E1F22; }
+        QScrollArea#prsScroll, QScrollArea#prsScroll > QWidget#qt_scrollarea_viewport,
+        QWidget#prsListHost, QWidget#prDetail { background: transparent; border: none; }
     )")
         .arg(accent);
 }
@@ -267,7 +269,7 @@ void PrsView::buildUi()
     auto* refresh = new QPushButton(QStringLiteral("⟳"));
     refresh->setObjectName(QStringLiteral("prButton"));
     refresh->setToolTip(tr("Refresh"));
-    d->find = new QPushButton(tr("Find agents' PRs"));
+    d->find = new QPushButton(tr("Find PRs"));
     d->find->setObjectName(QStringLiteral("prButton"));
     d->find->setToolTip(tr("Look for open PRs of the branches in the agents' worktrees"));
     auto* add = new QPushButton(QStringLiteral("+"));
@@ -301,10 +303,12 @@ void PrsView::buildUi()
     leftLayout->addWidget(d->notice);
 
     auto* listHost = new QWidget;
+    listHost->setObjectName(QStringLiteral("prsListHost"));
     d->listLayout = new QVBoxLayout(listHost);
     d->listLayout->setContentsMargins(6, 6, 6, 6);
     d->listLayout->setSpacing(2);
     auto* listScroll = new QScrollArea;
+    listScroll->setObjectName(QStringLiteral("prsScroll"));
     listScroll->setWidgetResizable(true);
     listScroll->setFrameShape(QFrame::NoFrame);
     listScroll->setWidget(listHost);
@@ -320,10 +324,12 @@ void PrsView::buildUi()
     leftLayout->addWidget(d->closedToggle);
 
     auto* closedHost = new QWidget;
+    closedHost->setObjectName(QStringLiteral("prsListHost"));
     d->closedLayout = new QVBoxLayout(closedHost);
     d->closedLayout->setContentsMargins(6, 0, 6, 6);
     d->closedLayout->setSpacing(2);
     d->closedScroll = new QScrollArea;
+    d->closedScroll->setObjectName(QStringLiteral("prsScroll"));
     d->closedScroll->setWidgetResizable(true);
     d->closedScroll->setFrameShape(QFrame::NoFrame);
     d->closedScroll->setMaximumHeight(theme::px(kClosedMaxHeight));
@@ -341,6 +347,7 @@ void PrsView::buildUi()
     d->detailLayout->setContentsMargins(0, 0, 0, 0);
     d->detailLayout->setSpacing(0);
     auto* detailScroll = new QScrollArea;
+    detailScroll->setObjectName(QStringLiteral("prsScroll"));
     detailScroll->setWidgetResizable(true);
     detailScroll->setFrameShape(QFrame::NoFrame);
     detailScroll->setWidget(detailHost);
@@ -662,6 +669,8 @@ QWidget* PrsView::makeRow(const PullRequest& pr, bool selected)
 
     layout->addLayout(makeTagsRow(pr));
 
+    for (QWidget* child : row->findChildren<QWidget*>())
+        child->setAttribute(Qt::WA_TransparentForMouseEvents);
     row->onClick = [this, id = pr.id] { selectPullRequest(id); };
     return row;
 }
