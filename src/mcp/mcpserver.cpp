@@ -262,6 +262,7 @@ QJsonObject McpServer::initialize(const QJsonValue& id, const QJsonObject& param
             "finish. "
             "Worktrees: when you create or enter a worktree, call set_worktree with its path; when you finish or "
             "abandon it, call clear_worktree. This way Belka knows what to review. "
+            "PRs: add_pr after you open one; list_prs to check, not gh. "
             "Agents: list_agents shows the terminals of your space; read_agent reads the screen of one of them; "
             "prompt_agent types a text into one and presses Enter. To talk to another session, use your client's "
             "message channel, if there is one (in Claude Code, SendMessage; ListAgents finds the name). Belka is for "
@@ -307,6 +308,8 @@ QJsonObject McpServer::toolsList(const QJsonValue& id) const
     QJsonObject worktreeSetProps {{QStringLiteral("path"), stringProp(QStringLiteral("Worktree folder. A relative path is resolved from your terminal's current folder."))},
                                   {QStringLiteral("base"), stringProp(QStringLiteral("Review base branch, such as main. Empty: Belka finds the base by itself."))}};
     QJsonObject worktreePathProps {{QStringLiteral("path"), stringProp(QStringLiteral("Worktree folder to remove from the review."))}};
+    QJsonObject prAddProps {{QStringLiteral("url"), stringProp(QStringLiteral("GitHub pull request URL, or owner/repo#number."))}};
+    QJsonObject prIdProps {{QStringLiteral("id"), stringProp(QStringLiteral("Pull request id, as list_prs shows it."))}};
     QJsonObject agentNameProps {{QStringLiteral("name"), stringProp(QStringLiteral("Terminal name, such as agent-belka-worker1, or the id that list_agents shows."))}};
     QJsonObject startAgentProps {{QStringLiteral("name"), stringProp(QStringLiteral("Terminal name, such as agent-belka-worker1, or the id that list_agents shows."))},
                                  {QStringLiteral("command"), stringProp(QStringLiteral("Agent command for a shell terminal, such as `claude --model haiku`. It is saved in the terminal; afterwards `start_agent` with the name is enough."))}};
@@ -376,6 +379,15 @@ QJsonObject McpServer::toolsList(const QJsonValue& id) const
     tools.append(tool(QStringLiteral("clear_agent"),
         QStringLiteral("Sends /clear to the idle agent of a terminal, so it starts the next task without context. Only the space's manager can use it, after checking the delivery."),
         agentNameProps, QJsonArray {QStringLiteral("name")}));
+    tools.append(tool(QStringLiteral("list_prs"),
+        QStringLiteral("Lists the open pull requests of your space with the state Belka already fetched (CI, review, conflicts, new comments). Use it instead of running gh just to check a PR's state."),
+        {}, {}));
+    tools.append(tool(QStringLiteral("add_pr"),
+        QStringLiteral("Registers a pull request in your space so the Belka PRs tool tracks its CI, reviews and comments. Call it right after you open a PR. Accepts a GitHub URL or owner/repo#number."),
+        prAddProps, QJsonArray {QStringLiteral("url")}));
+    tools.append(tool(QStringLiteral("remove_pr"),
+        QStringLiteral("Stops tracking a pull request in your space."),
+        prIdProps, QJsonArray {QStringLiteral("id")}));
     return response(id, {{QStringLiteral("tools"), tools}});
 }
 
@@ -438,6 +450,12 @@ void McpServer::dispatchTool(const QString& name, const QJsonObject& args, const
         stopAgent(args, text, isError);
     } else if (name == QLatin1String("clear_agent")) {
         clearAgent(args, text, isError);
+    } else if (name == QLatin1String("list_prs")) {
+        listPrs(text, isError);
+    } else if (name == QLatin1String("add_pr")) {
+        addPr(args, text, isError);
+    } else if (name == QLatin1String("remove_pr")) {
+        removePr(args, text, isError);
     } else {
         fail(text, isError, QStringLiteral("unknown tool: %1").arg(name));
     }
@@ -902,6 +920,120 @@ QString McpServer::worktreeFailure(const QString& code, const QString& message, 
 {
     if (code == QLatin1String("bad_request")) {
         return QStringLiteral("This folder is not a git repository: %1").arg(path);
+    }
+    return message;
+}
+
+void McpServer::listPrs(QString* text, bool* isError) const
+{
+    const BoardClient::Reply reply = m_board->request(QStringLiteral("pr.list"), {{QStringLiteral("spaceId"), m_board->spaceId()}});
+    if (!reply.ok) {
+        fail(text, isError, prFailure(reply.errorCode, reply.errorMessage));
+        return;
+    }
+    QStringList lines;
+    for (const QJsonValue& value : reply.result.value(QStringLiteral("prs")).toArray()) {
+        const std::optional<protocol::PullRequest> pr = protocol::pullRequestFromJson(value.toObject());
+        if (!pr) {
+            continue;
+        }
+        lines.append(prLine(*pr));
+        if (pr->newComments > 0) {
+            for (const protocol::PullRequestComment& comment : pr->comments) {
+                lines.append(prCommentLine(comment));
+            }
+        }
+    }
+    *text = lines.isEmpty()
+        ? QStringLiteral("No open pull requests in this space. Register one with add_pr after you open it.")
+        : lines.join(QLatin1Char('\n'));
+}
+
+void McpServer::addPr(const QJsonObject& args, QString* text, bool* isError) const
+{
+    QString error;
+    const QString url = requiredString(args, QStringLiteral("url"), &error);
+    if (!error.isEmpty()) {
+        fail(text, isError, error);
+        return;
+    }
+    const BoardClient::Reply reply = m_board->request(
+        QStringLiteral("pr.add"), {{QStringLiteral("spaceId"), m_board->spaceId()}, {QStringLiteral("url"), url}});
+    if (!reply.ok) {
+        fail(text, isError, prFailure(reply.errorCode, reply.errorMessage));
+        return;
+    }
+    const std::optional<protocol::PullRequest> pr = protocol::pullRequestFromJson(reply.result);
+    *text = pr ? QStringLiteral("PR registered: %1").arg(prLine(*pr)) : QStringLiteral("PR registered.");
+}
+
+void McpServer::removePr(const QJsonObject& args, QString* text, bool* isError) const
+{
+    QString error;
+    const QString prId = requiredString(args, QStringLiteral("id"), &error);
+    if (!error.isEmpty()) {
+        fail(text, isError, error);
+        return;
+    }
+    const BoardClient::Reply reply = m_board->request(QStringLiteral("pr.remove"), {{QStringLiteral("prId"), prId}});
+    if (!reply.ok) {
+        fail(text, isError, prFailure(reply.errorCode, reply.errorMessage));
+        return;
+    }
+    *text = QStringLiteral("PR removed.");
+}
+
+QString McpServer::prLine(const protocol::PullRequest& pr)
+{
+    QStringList parts {QStringLiteral("%1#%2").arg(pr.repo).arg(pr.number), pr.title};
+    if (pr.draft) {
+        parts.append(QStringLiteral("draft"));
+    }
+    QString ci = pr.checks;
+    if (pr.checks == QLatin1String("failing")) {
+        QStringList failing;
+        for (const protocol::PullRequestCheck& check : pr.checkList) {
+            if (check.state == QLatin1String("failing")) {
+                failing.append(check.name);
+            }
+        }
+        ci = failing.isEmpty() ? QStringLiteral("failing") : QStringLiteral("failing (%1)").arg(failing.join(QStringLiteral(", ")));
+    }
+    parts.append(QStringLiteral("CI: %1").arg(ci));
+    parts.append(QStringLiteral("review: %1").arg(pr.review));
+    if (pr.mergeable == QLatin1String("conflict")) {
+        parts.append(QStringLiteral("conflict"));
+    }
+    if (pr.checks == QLatin1String("passing") && pr.review == QLatin1String("approved") && pr.mergeable == QLatin1String("yes")) {
+        parts.append(QStringLiteral("ready to merge"));
+    }
+    if (pr.newComments > 0) {
+        parts.append(QStringLiteral("%1 new comments").arg(pr.newComments));
+    }
+    parts.append(QStringLiteral("by %1").arg(pr.terminalId.isEmpty() ? QStringLiteral("you") : pr.terminalId));
+    return QStringLiteral("[%1] %2").arg(pr.id, parts.join(QStringLiteral(" · ")));
+}
+
+QString McpServer::prCommentLine(const protocol::PullRequestComment& comment)
+{
+    constexpr int kMaxBodyChars = 200;
+    QString body = comment.body.simplified();
+    if (body.size() > kMaxBodyChars) {
+        body = body.left(kMaxBodyChars) + QStringLiteral("…");
+    }
+    if (comment.path.isEmpty()) {
+        return QStringLiteral("    %1: %2").arg(comment.author, body);
+    }
+    return QStringLiteral("    %1 on %2:%3: %4").arg(comment.author, comment.path).arg(comment.line).arg(body);
+}
+
+QString McpServer::prFailure(const QString& code, const QString& message)
+{
+    if (code == QLatin1String("invalid_pr_ref")) {
+        return QStringLiteral("Not a pull request reference. Use a GitHub URL or owner/repo#number.");
+    }
+    if (code == QLatin1String("already_tracked")) {
+        return QStringLiteral("This pull request is already tracked in your space.");
     }
     return message;
 }

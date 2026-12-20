@@ -14,6 +14,8 @@ struct Terminal;
 struct Note;
 struct Activity;
 struct AgentWorktree;
+struct PullRequest;
+struct PullRequestComment;
 }
 
 namespace belka::mcp {
@@ -55,10 +57,16 @@ private:
     void startAgent(const QJsonObject& args, QString* text, bool* isError) const;
     void stopAgent(const QJsonObject& args, QString* text, bool* isError) const;
     void clearAgent(const QJsonObject& args, QString* text, bool* isError) const;
+    void listPrs(QString* text, bool* isError) const;
+    void addPr(const QJsonObject& args, QString* text, bool* isError) const;
+    void removePr(const QJsonObject& args, QString* text, bool* isError) const;
     void managerAction(const QString& method, const QJsonObject& args, const QString& done, QString* text,
                        bool* isError, const QJsonObject& extra = {}) const;
     QString noteLine(const protocol::Note& note, const Actors& actors) const;
     QString activityLine(const protocol::Activity& activity) const;
+    static QString prLine(const protocol::PullRequest& pr);
+    static QString prCommentLine(const protocol::PullRequestComment& comment);
+    static QString prFailure(const QString& code, const QString& message);
     QString worktreeLine(const protocol::AgentWorktree& worktree) const;
     QString agentLine(const protocol::Terminal& terminal) const;
     QList<protocol::Terminal> spaceTerminals(QString* error) const;

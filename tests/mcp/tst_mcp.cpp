@@ -86,6 +86,23 @@ QJsonObject resultReply(qint64 id, const QJsonObject& result)
     return {{QStringLiteral("id"), id}, {QStringLiteral("result"), result}};
 }
 
+protocol::PullRequest pullRequest(const QString& id, const QString& terminalId, const QString& repo, int number, const QString& title)
+{
+    protocol::PullRequest pr;
+    pr.id = id;
+    pr.spaceId = QStringLiteral("s1");
+    pr.terminalId = terminalId;
+    pr.repo = repo;
+    pr.number = number;
+    pr.url = QStringLiteral("https://github.com/%1/pull/%2").arg(repo).arg(number);
+    pr.title = title;
+    pr.headRef = QStringLiteral("feat/x");
+    pr.baseRef = QStringLiteral("dev");
+    pr.updatedAt = QStringLiteral("2026-12-19T10:00:00Z");
+    pr.syncedAt = pr.updatedAt;
+    return pr;
+}
+
 class FakeServer : public QObject {
     Q_OBJECT
 public:
@@ -95,9 +112,35 @@ public:
         QLocalServer::removeServer(path);
         m_server.listen(path);
         connect(&m_server, &QLocalServer::newConnection, this, &FakeServer::accept);
+
+        protocol::PullRequest failing = pullRequest(QStringLiteral("p1"), QStringLiteral("t3"), QStringLiteral("acme/demo-app"), 12,
+                                                    QStringLiteral("Add cache layer"));
+        failing.checks = QStringLiteral("failing");
+        failing.checkList = {protocol::PullRequestCheck {QStringLiteral("tests"), QStringLiteral("failing"), {}, {}},
+                             protocol::PullRequestCheck {QStringLiteral("lint"), QStringLiteral("passing"), {}, {}}};
+        failing.review = QStringLiteral("changes_requested");
+        failing.mergeable = QStringLiteral("yes");
+        failing.newComments = 2;
+        protocol::PullRequestComment inlineComment;
+        inlineComment.author = QStringLiteral("revisor");
+        inlineComment.path = QStringLiteral("src/cache.cpp");
+        inlineComment.line = 42;
+        inlineComment.body = QStringLiteral("Use a named constant here.");
+        protocol::PullRequestComment generalComment;
+        generalComment.author = QStringLiteral("octo");
+        generalComment.body = QString(250, QLatin1Char('a'));
+        failing.comments = {inlineComment, generalComment};
+
+        protocol::PullRequest ready = pullRequest(QStringLiteral("p2"), {}, QStringLiteral("octo/tools"), 3, QStringLiteral("Fix typo"));
+        ready.checks = QStringLiteral("passing");
+        ready.review = QStringLiteral("approved");
+        ready.mergeable = QStringLiteral("yes");
+
+        prs = QJsonArray {protocol::toJson(failing), protocol::toJson(ready)};
     }
 
     QList<QJsonObject> requests;
+    QJsonArray prs;
 
 private:
     QLocalServer m_server;
@@ -122,7 +165,7 @@ private:
         }
     }
 
-    static QJsonObject answer(const QJsonObject& request)
+    QJsonObject answer(const QJsonObject& request)
     {
         const qint64 id = request.value(QStringLiteral("id")).toInteger();
         const QString method = request.value(QStringLiteral("method")).toString();
@@ -258,6 +301,34 @@ private:
             }
             return resultReply(id, {});
         }
+        if (method == QLatin1String("pr.list")) {
+            const bool ownSpace = params.value(QStringLiteral("spaceId")).toString() == QLatin1String("s1");
+            return resultReply(id, {{QStringLiteral("prs"), ownSpace ? prs : QJsonArray()}});
+        }
+        if (method == QLatin1String("pr.add")) {
+            const QString url = params.value(QStringLiteral("url")).toString();
+            if (url == QLatin1String("not-a-pr")) {
+                return errorReply(id, QStringLiteral("invalid_pr_ref"), QStringLiteral("referência inválida"));
+            }
+            if (url.contains(QLatin1String("pull/12"))) {
+                return errorReply(id, QStringLiteral("already_tracked"), QStringLiteral("PR já acompanhado"));
+            }
+            const protocol::PullRequest added = pullRequest(QStringLiteral("p3"), QStringLiteral("t3"), QStringLiteral("acme/new-thing"), 5,
+                                                            QStringLiteral("Add retry"));
+            prs.append(protocol::toJson(added));
+            return resultReply(id, protocol::toJson(added));
+        }
+        if (method == QLatin1String("pr.remove")) {
+            const QString prId = params.value(QStringLiteral("prId")).toString();
+            QJsonArray kept;
+            for (const QJsonValue& value : prs) {
+                if (value.toObject().value(QStringLiteral("id")).toString() != prId) {
+                    kept.append(value);
+                }
+            }
+            prs = kept;
+            return resultReply(id, {});
+        }
         return errorReply(id, QStringLiteral("bad_request"), QStringLiteral("método desconhecido"));
     }
 };
@@ -330,7 +401,7 @@ private slots:
         QVERIFY(instructions.contains(QStringLiteral("clear_worktree")));
         QVERIFY(instructions.size() < 2500);
         for (const char* keyword : {"SendMessage", "FIM", "/clear", "list_agents", "read_agent", "prompt_agent", "open_agent",
-                                    "stop_agent", "clear_agent", "dialog"}) {
+                                    "stop_agent", "clear_agent", "dialog", "add_pr", "list_prs"}) {
             QVERIFY2(instructions.contains(QString::fromUtf8(keyword)), keyword);
         }
 
@@ -351,7 +422,75 @@ private slots:
                                       QStringLiteral("list_worktrees"), QStringLiteral("list_agents"),
                                       QStringLiteral("read_agent"), QStringLiteral("prompt_agent"),
                                       QStringLiteral("open_agent"), QStringLiteral("start_agent"),
-                                      QStringLiteral("stop_agent"), QStringLiteral("clear_agent")}));
+                                      QStringLiteral("stop_agent"), QStringLiteral("clear_agent"),
+                                      QStringLiteral("list_prs"), QStringLiteral("add_pr"), QStringLiteral("remove_pr")}));
+    }
+
+    void listPrsShowsCiFailureNewCommentsAndReadyToMerge()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("list_prs"), {}),
+        }, kToken);
+        QCOMPARE(findRequest(QStringLiteral("pr.list")).value(QStringLiteral("params")).toObject()
+                     .value(QStringLiteral("spaceId")).toString(), QStringLiteral("s1"));
+        const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(!result.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(resultText(result).split(QLatin1Char('\n')), (QStringList {
+            QStringLiteral("[p1] acme/demo-app#12 · Add cache layer · CI: failing (tests) · review: changes_requested · 2 new comments · by t3"),
+            QStringLiteral("    revisor on src/cache.cpp:42: Use a named constant here."),
+            QStringLiteral("    octo: ") + QString(200, QLatin1Char('a')) + QStringLiteral("…"),
+            QStringLiteral("[p2] octo/tools#3 · Fix typo · CI: passing · review: approved · ready to merge · by you"),
+        }));
+    }
+
+    void listPrsEmptyTellsHowToRegister()
+    {
+        m_fake->prs = QJsonArray();
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("list_prs"), {}),
+        }, kToken);
+        const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(!result.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(resultText(result), QStringLiteral("No open pull requests in this space. Register one with add_pr after you open it."));
+    }
+
+    void addPrSendsOwnSpaceAndUrlAndShowsLine()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("add_pr"), {{QStringLiteral("url"), QStringLiteral("https://github.com/acme/new-thing/pull/5")}}),
+        }, kToken);
+        const QJsonObject params = findRequest(QStringLiteral("pr.add")).value(QStringLiteral("params")).toObject();
+        QCOMPARE(params.value(QStringLiteral("spaceId")).toString(), QStringLiteral("s1"));
+        QCOMPARE(params.value(QStringLiteral("url")).toString(), QStringLiteral("https://github.com/acme/new-thing/pull/5"));
+        const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(!result.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(resultText(result), QStringLiteral("PR registered: [p3] acme/new-thing#5 · Add retry · CI: none · review: none · by t3"));
+    }
+
+    void addPrShowsReadableErrors()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("add_pr"), {{QStringLiteral("url"), QStringLiteral("not-a-pr")}}),
+            toolCall(2, QStringLiteral("add_pr"), {{QStringLiteral("url"), QStringLiteral("https://github.com/acme/demo-app/pull/12")}}),
+        }, kToken);
+        const QJsonObject invalid = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(invalid.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(resultText(invalid), QStringLiteral("Not a pull request reference. Use a GitHub URL or owner/repo#number."));
+        const QJsonObject tracked = run.replyFor(2).value(QStringLiteral("result")).toObject();
+        QVERIFY(tracked.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(resultText(tracked), QStringLiteral("This pull request is already tracked in your space."));
+    }
+
+    void removePrSendsIdAndConfirms()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("remove_pr"), {{QStringLiteral("id"), QStringLiteral("p1")}}),
+        }, kToken);
+        QCOMPARE(findRequest(QStringLiteral("pr.remove")).value(QStringLiteral("params")).toObject()
+                     .value(QStringLiteral("prId")).toString(), QStringLiteral("p1"));
+        const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(!result.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(resultText(result), QStringLiteral("PR removed."));
     }
 
     void listAgentsShowsOnlyOwnSpaceAndMarksSelf()
