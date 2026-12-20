@@ -262,7 +262,7 @@ Pull requests acompanhados por space (ferramenta PRs). Ficam no servidor e são 
 | `pr.reopen` | `{ "prId" }` | `PullRequest`; PR fechado volta para a lista de abertos. Se ele continuar mesclado ou fechado no GitHub, sai da lista de abertos na sincronização seguinte. Em PR já aberto, não faz nada |
 | `pr.refresh` | `{ "spaceId" }` | `{}`; pede uma sincronização imediata do space; o resultado chega por evento |
 
-Eventos: `pr.changed` com `{ "pr": PullRequest }` (criação, mudança de estado, comentário novo, reabertura); `pr.removed` com `{ "prId", "spaceId" }` (remoção, limpeza de PR fechado há mais de 7 dias, ou space fechado); `pr.syncError` com `{ "spaceId", "code", "message" }`, enviado só quando o erro muda e limpo na primeira sincronização que dá certo. Códigos de `pr.syncError`: `gh_missing` (o `gh` não está no PATH), `gh_auth` (o `gh` precisa de `gh auth login`), `gh_failed` (`message` é a primeira linha do erro do `gh`). Erro de sincronização não apaga o estado anterior dos PRs.
+Eventos: `pr.changed` com `{ "pr": PullRequest }` (criação, mudança de estado, comentário novo, reabertura); `pr.removed` com `{ "prId", "spaceId" }` (remoção, limpeza de PR fechado há mais de 7 dias, ou space fechado); `pr.syncError` com `{ "spaceId", "code", "message" }`, enviado a cada sincronização com erro e, com `code` vazio, na primeira que dá certo depois de um erro (a janela esconde o aviso). Códigos de `pr.syncError`: `gh_missing` (o `gh` não está no PATH), `gh_auth` (o `gh` precisa de `gh auth login`), `gh_failed` (`message` é a primeira linha do erro do `gh`). Erro de sincronização não apaga o estado anterior dos PRs.
 
 ```
 PullRequest { "id": "p1", "spaceId": "s1", "terminalId": "t1", "repo": "acme/demo-app", "number": 12,

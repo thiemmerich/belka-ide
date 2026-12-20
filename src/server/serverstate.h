@@ -5,6 +5,7 @@
 #include "server/store.h"
 
 #include <QByteArray>
+#include <QSet>
 #include <QHash>
 #include <QJsonObject>
 #include <QList>
@@ -221,7 +222,7 @@ private:
     QString m_socketPath;
     std::unique_ptr<Store> m_store;
     std::unique_ptr<PrSync> m_prSync;
-    QHash<QString, QString> m_prSyncErrors;
+    QSet<QString> m_prSyncErrors;
     QHash<QString, protocol::Space> m_spaces;
     QHash<QString, Entry> m_terminals;
     QHash<QString, PendingUndo> m_undos;

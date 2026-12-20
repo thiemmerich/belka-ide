@@ -19,7 +19,7 @@ protocol::PullRequest failingPullRequest()
     pr.number = 4;
     pr.title = QStringLiteral("Fix the parser");
     pr.url = QStringLiteral("https://github.com/octo/tools/pull/4");
-    pr.checkList = {{QStringLiteral("build"), QStringLiteral("failing"), QStringLiteral("https://ci.example/9"),
+    pr.checkList = {{QStringLiteral("build"), QStringLiteral("failure"), QStringLiteral("https://ci.example/9"),
                      QStringLiteral("error: unknown symbol")}};
     return pr;
 }

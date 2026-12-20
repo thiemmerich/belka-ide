@@ -491,8 +491,6 @@ void PrsView::applyList(const QList<PullRequest>& prs, bool closedList)
         filtered.append(pr);
     }
     (closedList ? d->closed : d->open) = filtered;
-    d->syncCode.clear();
-    d->syncMessage.clear();
     afterListChange();
 }
 
@@ -508,8 +506,6 @@ void PrsView::applyChange(const PullRequest& pr)
         target.append(pr);
     else
         *found = pr;
-    d->syncCode.clear();
-    d->syncMessage.clear();
     afterListChange();
 }
 
