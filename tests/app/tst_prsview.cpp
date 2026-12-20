@@ -202,6 +202,40 @@ private slots:
         QVERIFY(closedToggleShowsOne);
     }
 
+    void clickOnRowTitleSelectsPullRequest()
+    {
+        m_backend->prs = {makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                          makePr(QStringLiteral("pr2"), QStringLiteral("open"))};
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+        view.resize(1000, 600);
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+
+        QFrame* second = nullptr;
+        for (QFrame* row : view.findChildren<QFrame*>(QStringLiteral("prRow"))) {
+            if (row->isVisible() && row->property("prId").toString() == QStringLiteral("pr2"))
+                second = row;
+        }
+        QVERIFY(second);
+        auto* title = second->findChild<QLabel*>(QStringLiteral("prTitle"));
+        QVERIFY(title);
+        const QPoint inRow = title->geometry().center();
+        QWidget* target = view.childAt(second->mapTo(&view, inRow));
+        QVERIFY(target);
+        QTest::mouseClick(target, Qt::LeftButton, {}, target->mapFrom(&view, second->mapTo(&view, inRow)));
+        QTest::qWait(50);
+
+        QFrame* selected = nullptr;
+        for (QFrame* row : view.findChildren<QFrame*>(QStringLiteral("prRow"))) {
+            if (row->isVisible() && row->property("selected").toString() == QStringLiteral("true"))
+                selected = row;
+        }
+        QVERIFY(selected);
+        QCOMPARE(selected->property("prId").toString(), QStringLiteral("pr2"));
+    }
+
     void sendToAgentOnlyEmitsSignal()
     {
         m_backend->prs = {makePr(QStringLiteral("pr1"), QStringLiteral("open"))};

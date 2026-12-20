@@ -669,6 +669,8 @@ QWidget* PrsView::makeRow(const PullRequest& pr, bool selected)
 
     layout->addLayout(makeTagsRow(pr));
 
+    for (QWidget* child : row->findChildren<QWidget*>())
+        child->setAttribute(Qt::WA_TransparentForMouseEvents);
     row->onClick = [this, id = pr.id] { selectPullRequest(id); };
     return row;
 }
