@@ -769,7 +769,7 @@ public:
     {
         const int size = theme::px(kCloseIconSize);
         setIconSize(QSize(size, size));
-        setIcon(icons::icon(icons::Icon::Trash, hovered ? kCloseHover : theme::textDim, size));
+        setIcon(icons::icon(icons::Icon::WindowClose, hovered ? kCloseHover : theme::textDim, size));
     }
 
 protected:
