@@ -157,6 +157,7 @@ QString consoleStyleSheet()
         QTabBar#consoleTabs { background: transparent; border: none; }
         QTabBar#consoleTabs QToolButton { background: #2B2D30; border: none; }
         QTabBar#consoleTabs QToolButton:hover { background: #393B40; }
+        QTabBar#consoleTabs QToolButton#tabClose, QTabBar#consoleTabs QToolButton#tabClose:hover { background: transparent; }
         QToolButton#tabStripPlus { background: transparent; color: #9DA0A8; border: none; border-radius: 4px;
                                    padding: %14px %15px; margin: %16px 2px; }
         QToolButton#tabStripPlus:hover:enabled { background: %6; color: #DFE1E5; }
@@ -752,6 +753,39 @@ private:
     std::function<void()> m_afterResize;
 };
 
+class TabCloseButton : public QToolButton {
+public:
+    explicit TabCloseButton(QWidget* parent) : QToolButton(parent)
+    {
+        setObjectName(QStringLiteral("tabClose"));
+        setCursor(Qt::PointingHandCursor);
+        setAutoRaise(true);
+        setFocusPolicy(Qt::NoFocus);
+        setToolTip(QCoreApplication::translate("belka::app::ConsoleView", "Close terminal"));
+        restyle(false);
+    }
+
+    void restyle(bool hovered)
+    {
+        const int size = theme::px(kCloseIconSize);
+        setIconSize(QSize(size, size));
+        setIcon(icons::icon(icons::Icon::Trash, hovered ? kCloseHover : theme::textDim, size));
+    }
+
+protected:
+    void enterEvent(QEnterEvent* event) override
+    {
+        restyle(true);
+        QToolButton::enterEvent(event);
+    }
+
+    void leaveEvent(QEvent* event) override
+    {
+        restyle(false);
+        QToolButton::leaveEvent(event);
+    }
+};
+
 }
 
 struct ConsoleView::Private {
@@ -967,6 +1001,7 @@ struct ConsoleView::Private {
         q->setStyleSheet(consoleStyleSheet());
         tree->setFont(theme::uiFont());
         tabs->setFont(theme::monoFont(10));
+        refreshCloseButtons();
         plusButton->setFont(theme::monoFont(10));
         reviewLabel->setFont(theme::monoFont(10));
         reviewButton->setFont(theme::monoFont(10));
@@ -1397,6 +1432,34 @@ struct ConsoleView::Private {
             tabs->setTabEnabled(index, e.enabled);
     }
 
+    bool closableTab(const QString& key) const
+    {
+        return plain() && !key.isEmpty() && key != QLatin1String("+");
+    }
+
+    void syncCloseButton(int index, const QString& key)
+    {
+        QWidget* current = tabs->tabButton(index, QTabBar::RightSide);
+        if (!closableTab(key)) {
+            if (current)
+                tabs->setTabButton(index, QTabBar::RightSide, nullptr);
+            return;
+        }
+        if (current)
+            return;
+        auto* button = new TabCloseButton(tabs);
+        QObject::connect(button, &QToolButton::clicked, tabs, [this, key] { closeTerminal(key); });
+        tabs->setTabButton(index, QTabBar::RightSide, button);
+    }
+
+    void refreshCloseButtons()
+    {
+        for (int i = 0; i < tabs->count(); ++i) {
+            if (auto* button = dynamic_cast<TabCloseButton*>(tabs->tabButton(i, QTabBar::RightSide)))
+                button->restyle(button->underMouse());
+        }
+    }
+
     void rebuildTabs()
     {
         const QSignalBlocker blocker(tabs);
@@ -1416,6 +1479,8 @@ struct ConsoleView::Private {
             }
         }
         shownTabs = entries;
+        for (int i = 0; i < entries.size(); ++i)
+            syncCloseButton(i, entries[i].key);
 
         int target = -1;
         for (int i = 0; i < entries.size(); ++i) {
