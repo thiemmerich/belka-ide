@@ -36,11 +36,11 @@ void TstPrPrompt::fullPromptHasEverySection()
 {
     protocol::PullRequest pr = pullRequest();
     pr.checks = QStringLiteral("failing");
-    pr.checkList = {{QStringLiteral("unit-tests"), QStringLiteral("failing"), QStringLiteral("https://ci.example/1"),
+    pr.checkList = {{QStringLiteral("unit-tests"), QStringLiteral("failure"), QStringLiteral("https://ci.example/1"),
                      QStringLiteral("FAILED tests/importer_test.go:42")},
                     {QStringLiteral("lint"), QStringLiteral("passing"), QStringLiteral("https://ci.example/2"), QString()}};
     pr.review = QStringLiteral("changes_requested");
-    pr.reviews = {{QStringLiteral("octo-reviewer"), QStringLiteral("CHANGES_REQUESTED"), QStringLiteral("2026-12-18T10:00:00Z")},
+    pr.reviews = {{QStringLiteral("octo-reviewer"), QStringLiteral("changes_requested"), QStringLiteral("2026-12-18T10:00:00Z")},
                   {QStringLiteral("octo-tester"), QStringLiteral("COMMENTED"), QStringLiteral("2026-12-18T09:00:00Z")}};
     pr.comments = {{QStringLiteral("octo-reviewer"), QStringLiteral("src/importer.go"), 77, QStringLiteral("Use backoff here."),
                     QString(), QString(), QString()},

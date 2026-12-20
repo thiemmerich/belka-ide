@@ -19,7 +19,7 @@ QStringList failingChecks(const protocol::PullRequest& pr)
 {
     QStringList lines;
     for (const protocol::PullRequestCheck& check : pr.checkList) {
-        if (check.state != QLatin1String("failing")) {
+        if (!protocol::isFailingCheck(check.state)) {
             continue;
         }
         QString line = QStringLiteral("- ") + check.name;
@@ -38,7 +38,8 @@ QString changesRequestedLine(const protocol::PullRequest& pr)
 {
     QStringList authors;
     for (const protocol::PullRequestReview& review : pr.reviews) {
-        if (review.state == QLatin1String("CHANGES_REQUESTED") && !authors.contains(review.author)) {
+        if (review.state.compare(QLatin1String("changes_requested"), Qt::CaseInsensitive) == 0
+            && !authors.contains(review.author)) {
             authors.append(review.author);
         }
     }

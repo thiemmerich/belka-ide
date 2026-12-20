@@ -1039,7 +1039,7 @@ QString McpServer::prLine(const protocol::PullRequest& pr)
     if (pr.checks == QLatin1String("failing")) {
         QStringList failing;
         for (const protocol::PullRequestCheck& check : pr.checkList) {
-            if (check.state == QLatin1String("failing")) {
+            if (protocol::isFailingCheck(check.state)) {
                 failing.append(check.name);
             }
         }

@@ -169,6 +169,7 @@ QJsonObject toJson(const Activity& activity);
 std::optional<Activity> activityFromJson(const QJsonObject& object);
 QJsonObject toJson(const PullRequest& pr);
 std::optional<PullRequest> pullRequestFromJson(const QJsonObject& object);
+bool isFailingCheck(const QString& state);
 QJsonObject toJson(const PullRequestCandidate& candidate);
 std::optional<PullRequestCandidate> pullRequestCandidateFromJson(const QJsonObject& object);
 

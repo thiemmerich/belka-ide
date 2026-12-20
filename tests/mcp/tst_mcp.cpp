@@ -117,7 +117,7 @@ public:
         protocol::PullRequest failing = pullRequest(QStringLiteral("p1"), QStringLiteral("t3"), QStringLiteral("acme/demo-app"), 12,
                                                     QStringLiteral("Add cache layer"));
         failing.checks = QStringLiteral("failing");
-        failing.checkList = {protocol::PullRequestCheck {QStringLiteral("tests"), QStringLiteral("failing"), {}, {}},
+        failing.checkList = {protocol::PullRequestCheck {QStringLiteral("tests"), QStringLiteral("failure"), {}, {}},
                              protocol::PullRequestCheck {QStringLiteral("lint"), QStringLiteral("passing"), {}, {}}};
         failing.review = QStringLiteral("changes_requested");
         failing.mergeable = QStringLiteral("yes");

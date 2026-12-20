@@ -312,6 +312,11 @@ QJsonObject toJson(const PullRequest& pr)
             {QStringLiteral("closedAt"), pr.closedAt}};
 }
 
+bool isFailingCheck(const QString& state)
+{
+    return state == QLatin1String("failure") || state == QLatin1String("failing");
+}
+
 std::optional<PullRequest> pullRequestFromJson(const QJsonObject& object)
 {
     PullRequest pr;
