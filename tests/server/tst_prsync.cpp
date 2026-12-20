@@ -128,6 +128,7 @@ private slots:
     void reportsGhMissing();
     void reportsGhAuthError();
     void reportsGhFailureFirstLine();
+    void keepsPartialDataOnGraphqlError();
     void discoversOnlyWorkBranchCandidates();
 };
 
@@ -291,6 +292,27 @@ void TstPrSync::reportsGhFailureFirstLine()
     runSync(gh, {{QStringLiteral("acme/demo-app"), 12}}, &outcome);
     QCOMPARE(outcome.errorCode, QStringLiteral("gh_failed"));
     QCOMPARE(outcome.errorMessage, QStringLiteral("HTTP 502: bad gateway"));
+}
+
+void TstPrSync::keepsPartialDataOnGraphqlError()
+{
+#ifdef Q_OS_WIN
+    QSKIP("fake gh is a shell script");
+#endif
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QFile response(dir.path() + QStringLiteral("/response.json"));
+    QVERIFY(response.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    response.write(kResponse);
+    response.close();
+    const QString gh = writeScript(dir.path(), QStringLiteral("gh"),
+                                   QStringLiteral("cat '%1'\necho 'GraphQL: Could not resolve to a PullRequest with the number of 999.' >&2\nexit 1\n")
+                                       .arg(response.fileName()));
+    PrSyncOutcome outcome;
+    runSync(gh, {{QStringLiteral("acme/demo-app"), 12}, {QStringLiteral("acme/demo-app"), 999}}, &outcome);
+    QCOMPARE(outcome.errorCode, QStringLiteral("gh_failed"));
+    QCOMPARE(outcome.pullRequests.size(), 1);
+    QCOMPARE(outcome.pullRequests.first().number, 12);
 }
 
 void TstPrSync::discoversOnlyWorkBranchCandidates()

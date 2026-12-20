@@ -597,8 +597,6 @@ void PrSync::fetchRepo(const std::shared_ptr<PrSyncRun>& run, int index)
                            self->finish(run);
                            return;
                        }
-                       self->fetchRepo(run, index + 1);
-                       return;
                    }
                    const QJsonObject repository = QJsonDocument::fromJson(result.out.toUtf8()).object()
                                                       .value(QStringLiteral("data")).toObject()
