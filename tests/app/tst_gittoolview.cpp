@@ -155,6 +155,8 @@ void promptAgentComboIsDark();
     void refreshKeepsClosedFileClosed();
     void clickingFileAfterCloseOpensIt();
     void ctrlF4ClosesOpenFile();
+    void fontSizeScalesToolbarAndFonts();
+    void screenshotsFontSizes();
 };
 
 QPushButton* TstGitToolView::button(GitToolView& view, const char* name)
@@ -686,6 +688,98 @@ void TstGitToolView::escapeReturnsToConsole()
     QTest::keyClick(&view, Qt::Key_Escape);
     QCOMPARE(spy.count(), 1);
     QCOMPARE(spy.first().first().toString(), QStringLiteral("w1:p1"));
+}
+
+void TstGitToolView::fontSizeScalesToolbarAndFonts()
+{
+    struct FontReset {
+        ~FontReset() { theme::setFontSize(theme::FontSize::Small); }
+    } reset;
+
+    struct Measure {
+        QSize treeButton;
+        QSize sideButton;
+        QSize closeButton;
+        QSize backIcon;
+        int tabHeight = 0;
+        int panelMin = 0;
+        double treeFont = 0;
+        double tabFont = 0;
+    };
+    auto measure = [](GitToolView& view) {
+        Measure m;
+        m.treeButton = view.findChild<QPushButton*>(QStringLiteral("treeViewButton"))->size();
+        m.sideButton = view.findChild<QPushButton*>(QStringLiteral("sideButton"))->size();
+        m.closeButton = view.findChild<QPushButton*>(QStringLiteral("closeFileButton"))->size();
+        m.backIcon = view.findChild<QToolButton*>(QStringLiteral("backToConsoleButton"))->iconSize();
+        m.tabHeight = view.findChild<QLabel*>(QStringLiteral("gitTab"))->height();
+        m.panelMin = view.findChild<QSplitter*>()->widget(0)->minimumWidth();
+        m.treeFont = view.findChild<QTreeWidget*>()->font().pointSizeF();
+        m.tabFont = view.findChild<QLabel*>(QStringLiteral("gitTab"))->font().pointSizeF();
+        return m;
+    };
+    auto expectLarge = [](const Measure& m) {
+        QCOMPARE(m.treeButton, QSize(theme::px(24), theme::px(24)));
+        QCOMPARE(m.sideButton, QSize(theme::px(26), theme::px(22)));
+        QCOMPARE(m.closeButton, QSize(theme::px(22), theme::px(22)));
+        QCOMPARE(m.backIcon, QSize(theme::px(14), theme::px(14)));
+        QCOMPARE(m.tabHeight, theme::px(26));
+        QCOMPARE(m.panelMin, theme::px(220));
+    };
+
+    GitToolView view;
+    view.setTargets({ReviewTarget{"w1:p1", "alpha", m_path, "main"}});
+    view.resize(1200, 700);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    const Measure small = measure(view);
+    QCOMPARE(small.treeButton, QSize(24, 24));
+    QCOMPARE(small.sideButton, QSize(26, 22));
+
+    theme::setFontSize(theme::FontSize::Large);
+    QTRY_COMPARE(measure(view).sideButton, QSize(theme::px(26), theme::px(22)));
+    const Measure large = measure(view);
+    expectLarge(large);
+    QVERIFY2(large.treeFont > small.treeFont, qPrintable(QStringLiteral("tree font %1 -> %2").arg(small.treeFont).arg(large.treeFont)));
+    QVERIFY2(large.tabFont > small.tabFont, qPrintable(QStringLiteral("tab font %1 -> %2").arg(small.tabFont).arg(large.tabFont)));
+    theme::setFontSize(theme::FontSize::Small);
+    QTRY_COMPARE(measure(view).sideButton, QSize(26, 22));
+
+    theme::setFontSize(theme::FontSize::Large);
+    GitToolView opened;
+    opened.setTargets({ReviewTarget{"w1:p1", "alpha", m_path, "main"}});
+    opened.resize(1200, 700);
+    opened.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&opened));
+    const Measure openedLarge = measure(opened);
+    expectLarge(openedLarge);
+    QVERIFY2(openedLarge.treeFont > small.treeFont, qPrintable(QStringLiteral("opened tree font %1 vs small %2").arg(openedLarge.treeFont).arg(small.treeFont)));
+    QVERIFY2(openedLarge.tabFont > small.tabFont, qPrintable(QStringLiteral("opened tab font %1 vs small %2").arg(openedLarge.tabFont).arg(small.tabFont)));
+}
+
+void TstGitToolView::screenshotsFontSizes()
+{
+    const QString dir = qEnvironmentVariable("BELKA_SCREENSHOT_DIR");
+    if (dir.isEmpty())
+        QSKIP("BELKA_SCREENSHOT_DIR não definido");
+
+    struct FontReset {
+        ~FontReset() { theme::setFontSize(theme::FontSize::Small); }
+    } reset;
+
+    GitToolView view;
+    view.setTargets({ReviewTarget{"w1:p1", "alpha", m_path, "main"}});
+    view.resize(1200, 700);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    const QList<QPair<theme::FontSize, QString>> sizes{
+        {theme::FontSize::Small, QStringLiteral("pequena")},
+        {theme::FontSize::Large, QStringLiteral("grande")}};
+    for (const auto& [size, name] : sizes) {
+        theme::setFontSize(size);
+        QTest::qWait(50);
+        QVERIFY(view.grab().save(QDir(dir).filePath(QStringLiteral("225-git-fonte-%1.png").arg(name))));
+    }
 }
 
 QTEST_MAIN(TstGitToolView)

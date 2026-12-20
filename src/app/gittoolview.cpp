@@ -9,6 +9,7 @@
 #include "island.h"
 #include "theme/theme.h"
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QButtonGroup>
 #include <QClipboard>
@@ -180,6 +181,17 @@ QFont panelTitleFont()
     return font;
 }
 
+// Labels and buttons do not follow the view font once the stylesheet is set, so they get it explicitly.
+void applyChromeFont(QWidget* root)
+{
+    const QFont font = theme::uiFont();
+    for (QWidget* child : root->findChildren<QWidget*>()) {
+        if ((qobject_cast<QLabel*>(child) || qobject_cast<QAbstractButton*>(child) || qobject_cast<QComboBox*>(child) || qobject_cast<QTreeWidget*>(child))
+            && !child->property("monoText").toBool())
+            child->setFont(font);
+    }
+}
+
 QLabel* makeLabel(const QString& text, bool dim = false)
 {
     auto* label = new QLabel(text);
@@ -204,14 +216,19 @@ QIcon stateIcon(icons::Icon which, int size)
     return result;
 }
 
-QPushButton* makeIconButton(icons::Icon which, const QString& name, const QString& tooltip)
+QPushButton* makeIconButton(icons::Icon which, const QString& name, const QString& tooltip,
+                            QSize box = QSize(kToolButtonWidth, kToolButtonHeight), int iconSize = 16)
 {
     auto* button = makeButton(QString(), name);
     button->setProperty("viewButton", true);
-    button->setIcon(stateIcon(which, 16));
-    button->setIconSize(QSize(16, 16));
-    button->setFixedSize(kToolButtonWidth, kToolButtonHeight);
     button->setToolTip(tooltip);
+    const auto restyle = [button, which, box, iconSize] {
+        button->setIcon(stateIcon(which, theme::px(iconSize)));
+        button->setIconSize(QSize(theme::px(iconSize), theme::px(iconSize)));
+        button->setFixedSize(theme::px(box.width()), theme::px(box.height()));
+    };
+    restyle();
+    QObject::connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::fontSizeChanged, button, restyle);
     return button;
 }
 
@@ -256,10 +273,14 @@ QPushButton* makeSvgButton(const QString& name, const char* svg, const QString& 
 {
     auto* button = makeButton(QString(), name, checkable);
     button->setProperty("viewButton", true);
-    button->setIcon(QIcon(svgPixmap(svg, kIconColor, 16)));
-    button->setIconSize(QSize(16, 16));
-    button->setFixedSize(size);
     button->setToolTip(tooltip);
+    const auto restyle = [button, svg, size] {
+        button->setIcon(QIcon(svgPixmap(svg, kIconColor, theme::px(16))));
+        button->setIconSize(QSize(theme::px(16), theme::px(16)));
+        button->setFixedSize(theme::px(size.width()), theme::px(size.height()));
+    };
+    restyle();
+    QObject::connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::fontSizeChanged, button, restyle);
     return button;
 }
 
@@ -1791,17 +1812,15 @@ GitToolView::GitToolView(QWidget* parent) : QWidget(parent), d(std::make_unique<
 
     d->tabLabel = makeLabel(QString());
     d->tabLabel->setObjectName(QStringLiteral("gitTab"));
-    d->tabLabel->setFixedHeight(26);
+    d->tabLabel->setFixedHeight(theme::px(26));
     d->closeFileButton = makeIconButton(icons::Icon::WindowClose, QStringLiteral("closeFileButton"),
-                                        tr("Close file (Ctrl+F4)"));
-    d->closeFileButton->setIconSize(QSize(14, 14));
-    d->closeFileButton->setFixedSize(22, 22);
+                                        tr("Close file (Ctrl+F4)"), QSize(22, 22), 14);
     d->closeFileButton->setVisible(false);
     auto* backButton = new QToolButton(diffArea);
     backButton->setObjectName(QStringLiteral("backToConsoleButton"));
     backButton->setText(tr("Terminal"));
-    backButton->setIcon(stateIcon(icons::Icon::ArrowLeft, 14));
-    backButton->setIconSize(QSize(14, 14));
+    backButton->setIcon(stateIcon(icons::Icon::ArrowLeft, theme::px(14)));
+    backButton->setIconSize(QSize(theme::px(14), theme::px(14)));
     backButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     backButton->setToolTip(tr("Back to the agent's terminal (Esc)"));
     auto* tabRow = new QHBoxLayout;
@@ -1882,6 +1901,7 @@ GitToolView::GitToolView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     d->emptyTitle->setWordWrap(true);
     d->emptyCommand = makeLabel(tr("Ask the agent: set_worktree(\"<worktree path>\")"), true);
     d->emptyCommand->setFont(theme::monoFont());
+    d->emptyCommand->setProperty("monoText", true);
     d->emptyCommand->setAlignment(Qt::AlignCenter);
     d->emptyCommand->setTextInteractionFlags(Qt::TextSelectableByMouse);
     d->emptyAddButton = makeButton(tr("Add worktree…"), QStringLiteral("addWorktree"));
@@ -1915,8 +1935,8 @@ GitToolView::GitToolView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     areaLayout->addWidget(d->stack, 1);
 
     auto* sideIsland = new Island(sidebar, this);
-    sideIsland->setMinimumWidth(kPanelMinWidth);
-    sideIsland->setMaximumWidth(kPanelMaxWidth);
+    sideIsland->setMinimumWidth(theme::px(kPanelMinWidth));
+    sideIsland->setMaximumWidth(theme::px(kPanelMaxWidth));
     auto* diffIsland = new Island(diffArea, this);
 
     auto* splitter = new Splitter(Qt::Horizontal, this);
@@ -1926,9 +1946,10 @@ GitToolView::GitToolView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     splitter->addWidget(diffIsland);
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
-    const int panelWidth = panelSettings().value(QLatin1String(kPanelWidthKey), kPanelDefaultWidth).toInt();
-    splitter->setSizes({qBound(kPanelMinWidth, panelWidth, kPanelMaxWidth), 1});
+    const int panelWidth = panelSettings().value(QLatin1String(kPanelWidthKey), theme::px(kPanelDefaultWidth)).toInt();
+    splitter->setSizes({qBound(theme::px(kPanelMinWidth), panelWidth, theme::px(kPanelMaxWidth)), 1});
     layout->addWidget(splitter);
+    applyChromeFont(this);
     connect(splitter, &QSplitter::splitterMoved, this, [sideIsland] {
         panelSettings().setValue(QLatin1String(kPanelWidthKey), sideIsland->width());
     });
@@ -1947,14 +1968,22 @@ GitToolView::GitToolView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     connect(closeShortcut, &QShortcut::activated, this, [this] { d->closeFile(); });
 
     connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::fontSizeChanged, this,
-            [this, title] {
+            [this, title, sideIsland, backButton] {
                 setFont(theme::uiFont());
                 title->setFont(panelTitleFont());
                 d->tree->setFont(theme::uiFont());
                 d->sideView->setFont(theme::monoFont(10));
                 d->unifiedView->setFont(theme::monoFont(10));
-                resizeRows(d->tree->invisibleRootItem());
+                d->tabLabel->setFixedHeight(theme::px(26));
+                d->agentSelector->setFixedHeight(theme::px(kViewButtonSize));
+                d->agentSelector->layout()->setContentsMargins(theme::px(8), 0, theme::px(8), 0);
+                backButton->setIcon(stateIcon(icons::Icon::ArrowLeft, theme::px(14)));
+                backButton->setIconSize(QSize(theme::px(14), theme::px(14)));
+                sideIsland->setMinimumWidth(theme::px(kPanelMinWidth));
+                sideIsland->setMaximumWidth(theme::px(kPanelMaxWidth));
                 setStyleSheet(gitToolStyleSheet());
+                applyChromeFont(this);
+                resizeRows(d->tree->invisibleRootItem());
             });
     connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::accentChanged, this, [this] {
         setStyleSheet(gitToolStyleSheet());

@@ -142,7 +142,7 @@ QString consoleStyleSheet()
         QTreeWidget#consoleTree { background: %2; color: #C8CCD4; border: none; outline: 0; selection-background-color: transparent; selection-color: #C8CCD4; }
         QTreeWidget#consoleTree::branch { image: none; border-image: none; background: transparent; }
         QTreeWidget#consoleTree::branch:selected { background: %5; }
-        QTreeWidget#consoleTree QScrollBar:vertical { background: transparent; width: 8px; margin: 0; border: none; }
+        QTreeWidget#consoleTree QScrollBar:vertical { background: transparent; width: %13px; margin: 0; border: none; }
         QTreeWidget#consoleTree QScrollBar::handle:vertical { background: #45484D; border-radius: 4px; min-height: 24px; }
         QTreeWidget#consoleTree QScrollBar::add-line:vertical, QTreeWidget#consoleTree QScrollBar::sub-line:vertical { height: 0px; border: none; background: transparent; }
         QTreeWidget#consoleTree QScrollBar::add-page:vertical, QTreeWidget#consoleTree QScrollBar::sub-page:vertical { background: transparent; }
@@ -158,11 +158,11 @@ QString consoleStyleSheet()
         QTabBar#consoleTabs QToolButton { background: #2B2D30; border: none; }
         QTabBar#consoleTabs QToolButton:hover { background: #393B40; }
         QToolButton#tabStripPlus { background: transparent; color: #9DA0A8; border: none; border-radius: 4px;
-                                   padding: 2px 12px; margin: 4px 2px; }
+                                   padding: %14px %15px; margin: %16px 2px; }
         QToolButton#tabStripPlus:hover:enabled { background: %6; color: #DFE1E5; }
         QToolButton#tabStripPlus:disabled { color: #5C616B; }
-        QTabBar#consoleTabs::tab { background: transparent; color: #9DA0A8; padding: 0 12px; margin: 4px 2px;
-                                   height: 23px; border: none; border-radius: 4px; }
+        QTabBar#consoleTabs::tab { background: transparent; color: #9DA0A8; padding: 0 %15px; margin: %16px 2px;
+                                   height: %17px; border: none; border-radius: 4px; }
         QTabBar#consoleTabs::tab:hover:!selected { background: %6; }
         QTabBar#consoleTabs::tab:selected { background: %5; color: #DFE1E5; border-bottom: 2px solid %8; }
         QLabel#blockedBanner { background: %7; color: #1E2127; padding: 6px 12px; }
@@ -187,7 +187,12 @@ QString consoleStyleSheet()
         .arg(theme::px(13))
         .arg(theme::px(16))
         .arg(theme::px(13))
-        .arg(theme::accentText().name());
+        .arg(theme::accentText().name())
+        .arg(theme::px(8))
+        .arg(theme::px(2))
+        .arg(theme::px(12))
+        .arg(theme::px(4))
+        .arg(theme::px(23));
 }
 
 QString statusName(model::AgentStatus status)
@@ -257,12 +262,12 @@ int urgency(model::AgentStatus status)
 
 QIcon terminalIcon(bool dead)
 {
-    return icons::icon(icons::Icon::Terminal, dead ? theme::textDim : kIconNeutral, kTabDotSize);
+    return icons::icon(icons::Icon::Terminal, dead ? theme::textDim : kIconNeutral, theme::px(kTabDotSize));
 }
 
 QIcon statusDot(model::AgentStatus status)
 {
-    QPixmap pixmap(kTabDotSize, kTabDotSize);
+    QPixmap pixmap(theme::px(kTabDotSize), theme::px(kTabDotSize));
     pixmap.fill(Qt::transparent);
     QPainter painter(&pixmap);
     painter.setFont(theme::monoFont(9));
@@ -318,13 +323,25 @@ QWidget* styledWidget(const QString& name)
     return widget;
 }
 
+constexpr int kToggleIconBase = 16;
+constexpr int kToggleBase = 24;
+constexpr int kTabIconBase = 16;
+const char* const kToggleIconProperty = "belkaIcon";
+
+void sizeToggleButton(QToolButton* button)
+{
+    const auto which = static_cast<icons::Icon>(button->property(kToggleIconProperty).toInt());
+    button->setIcon(icons::icon(which, kIconNeutral, theme::px(kToggleIconBase)));
+    button->setIconSize(QSize(theme::px(kToggleIconBase), theme::px(kToggleIconBase)));
+    button->setFixedSize(theme::px(kToggleBase), theme::px(kToggleBase));
+}
+
 QToolButton* toggleButton(icons::Icon which, const QString& tooltip)
 {
     auto* button = new QToolButton;
     button->setObjectName(QStringLiteral("sidebarToggle"));
-    button->setIcon(icons::icon(which, kIconNeutral, 16));
-    button->setIconSize(QSize(16, 16));
-    button->setFixedSize(24, 24);
+    button->setProperty(kToggleIconProperty, static_cast<int>(which));
+    sizeToggleButton(button);
     button->setToolTip(tooltip);
     button->setCursor(Qt::PointingHandCursor);
     return button;
@@ -337,15 +354,15 @@ QToolButton* newSpaceButton()
     button->setText(QStringLiteral("+"));
     button->setToolTip(QCoreApplication::translate("belka::app::ConsoleView", "New space"));
     button->setFont(theme::monoFont(14));
-    button->setFixedSize(24, 24);
+    button->setFixedSize(theme::px(kToggleBase), theme::px(kToggleBase));
     button->setCursor(Qt::PointingHandCursor);
     return button;
 }
 
 QPixmap chevronPixmap(bool collapsed)
 {
-    QPixmap pixmap = icons::icon(icons::Icon::ChevronDown, kIconNeutral, kChevronSize)
-                         .pixmap(kChevronSize, kChevronSize);
+    QPixmap pixmap = icons::icon(icons::Icon::ChevronDown, kIconNeutral, theme::px(kChevronSize))
+                         .pixmap(theme::px(kChevronSize), theme::px(kChevronSize));
     if (collapsed)
         pixmap = pixmap.transformed(QTransform().rotate(-90), Qt::SmoothTransformation);
     return pixmap;
@@ -400,7 +417,7 @@ int drawRight(QPainter* painter, const QRect& rect, int right, const QFontMetric
 
 QRect closeSlot(const QRect& row)
 {
-    return QRect(row.right() - kRowPadding - kCloseSlot + 1, row.top(), kCloseSlot, row.height());
+    return QRect(row.right() - theme::px(kRowPadding) - theme::px(kCloseSlot) + 1, row.top(), theme::px(kCloseSlot), row.height());
 }
 
 class ConsoleTree : public QTreeWidget {
@@ -416,7 +433,7 @@ public:
 protected:
     void mousePressEvent(QMouseEvent* event) override
     {
-        if (event->button() == Qt::LeftButton && event->position().x() < kChevronHit && onToggle) {
+        if (event->button() == Qt::LeftButton && event->position().x() < theme::px(kChevronHit) && onToggle) {
             QTreeWidgetItem* item = itemAt(event->position().toPoint());
             if (item && !item->parent()) {
                 onToggle(item);
@@ -516,7 +533,7 @@ public:
 private:
     static void paintChevron(QPainter* painter, const QRect& rect, const QStyleOptionViewItem& option)
     {
-        painter->drawPixmap(kChevronInset, rect.top() + (rect.height() - kChevronSize) / 2,
+        painter->drawPixmap(theme::px(kChevronInset), rect.top() + (rect.height() - theme::px(kChevronSize)) / 2,
                             chevronPixmap(!option.state.testFlag(QStyle::State_Open)));
     }
 
@@ -528,15 +545,15 @@ private:
             painter->drawRoundedRect(QRectF(0, rect.top(), rect.right() + 1, rect.height()), kRowRadius, kRowRadius);
         }
         const int box = 14;
-        const QRect frame(kChevronInset + kAgentIndent, rect.top() + (rect.height() - box) / 2, box, box);
+        const QRect frame(theme::px(kChevronInset) + theme::px(kAgentIndent), rect.top() + (rect.height() - box) / 2, box, box);
         painter->setBrush(Qt::NoBrush);
         painter->setPen(QPen(accent, 1, Qt::DashLine));
         painter->drawRoundedRect(QRectF(frame).adjusted(0.5, 0.5, -0.5, -0.5), 3, 3);
         painter->setPen(accent);
         painter->setFont(theme::uiFont(10));
         painter->drawText(frame, Qt::AlignCenter, QStringLiteral("+"));
-        const int left = frame.right() + 1 + kTextGap;
-        painter->drawText(QRect(left, rect.top(), rect.right() - kRowPadding - left, rect.height()),
+        const int left = frame.right() + 1 + theme::px(kTextGap);
+        painter->drawText(QRect(left, rect.top(), rect.right() - theme::px(kRowPadding) - left, rect.height()),
                           Qt::AlignLeft | Qt::AlignVCenter, QCoreApplication::translate("belka::app::ConsoleView", "Create agent"));
     }
 
@@ -555,17 +572,17 @@ private:
             paintChevron(painter, rect, option);
 
         const bool closable = canClose(option, index);
-        const int padRight = rect.right() - kRowPadding - (closable ? kCloseSlot : 0);
-        const int dotLeft = kChevronInset + kChevronSize + kTextGap;
-        const int nameLeft = dotLeft + kTabDotSize + kTextGap;
+        const int padRight = rect.right() - theme::px(kRowPadding) - (closable ? theme::px(kCloseSlot) : 0);
+        const int dotLeft = theme::px(kChevronInset) + theme::px(kChevronSize) + theme::px(kTextGap);
+        const int nameLeft = dotLeft + theme::px(kTabDotSize) + theme::px(kTextGap);
         if (idle) {
             painter->setPen(Qt::NoPen);
             painter->setBrush(kIdleSpaceDot);
-            painter->drawEllipse(QRect(dotLeft, rect.top(), kTabDotSize, rect.height()).center(), 4, 4);
+            painter->drawEllipse(QRect(dotLeft, rect.top(), theme::px(kTabDotSize), rect.height()).center(), 4, 4);
         } else {
             const auto state = static_cast<model::AgentStatus>(status);
             painter->setPen(statusColor(state));
-            painter->drawText(QRect(dotLeft, rect.top(), kTabDotSize, rect.height()), Qt::AlignCenter,
+            painter->drawText(QRect(dotLeft, rect.top(), theme::px(kTabDotSize), rect.height()), Qt::AlignCenter,
                               statusGlyph(state));
         }
 
@@ -581,14 +598,14 @@ private:
         int right = padRight;
         const QString changes = index.data(kChangesRole).toString();
         const int changesWidth = metrics.horizontalAdvance(changes);
-        if (!changes.isEmpty() && changesWidth + kRightGap <= budget) {
-            right = drawRight(painter, rect, right, metrics, changes, theme::textDim, kRightGap);
-            budget -= changesWidth + kRightGap;
+        if (!changes.isEmpty() && changesWidth + theme::px(kRightGap) <= budget) {
+            right = drawRight(painter, rect, right, metrics, changes, theme::textDim, theme::px(kRightGap));
+            budget -= changesWidth + theme::px(kRightGap);
         }
         const QString branch = index.data(kRestRole).toString();
-        if (!branch.isEmpty() && budget > kRightGap)
-            right = drawRight(painter, rect, right, metrics, elided(metrics, branch, budget - kRightGap),
-                              theme::textDim, kRightGap);
+        if (!branch.isEmpty() && budget > theme::px(kRightGap))
+            right = drawRight(painter, rect, right, metrics, elided(metrics, branch, budget - theme::px(kRightGap)),
+                              theme::textDim, theme::px(kRightGap));
 
         painter->setFont(semibold);
         painter->setPen(kSpaceText);
@@ -608,9 +625,9 @@ private:
         const auto* tree = dynamic_cast<const ConsoleTree*>(option.widget);
         const bool hovered = tree->closeHover == QPersistentModelIndex(index);
         const QRect slot = closeSlot(rect);
-        const QRect iconRect(slot.center().x() - kCloseIconSize / 2, slot.center().y() - kCloseIconSize / 2,
-                             kCloseIconSize, kCloseIconSize);
-        icons::icon(icons::Icon::Trash, hovered ? kCloseHover : theme::textDim, kCloseIconSize)
+        const QRect iconRect(slot.center().x() - theme::px(kCloseIconSize) / 2, slot.center().y() - theme::px(kCloseIconSize) / 2,
+                             theme::px(kCloseIconSize), theme::px(kCloseIconSize));
+        icons::icon(icons::Icon::Trash, hovered ? kCloseHover : theme::textDim, theme::px(kCloseIconSize))
             .paint(painter, iconRect);
     }
 
@@ -621,35 +638,35 @@ private:
         const QFont font = theme::uiFont(10);
         const QFontMetrics metrics(font);
         painter->setFont(font);
-        const int glyphLeft = kChevronInset + kAgentIndent;
+        const int glyphLeft = theme::px(kChevronInset) + theme::px(kAgentIndent);
         if (index.data(kPlainRole).toBool()) {
-            const int iconLeft = glyphLeft + (kAgentGlyphWidth - kTabDotSize) / 2;
-            const int iconTop = rect.top() + (rect.height() - kTabDotSize) / 2;
-            painter->drawPixmap(iconLeft, iconTop, terminalIcon(dead).pixmap(kTabDotSize, kTabDotSize));
+            const int iconLeft = glyphLeft + (theme::px(kAgentGlyphWidth) - theme::px(kTabDotSize)) / 2;
+            const int iconTop = rect.top() + (rect.height() - theme::px(kTabDotSize)) / 2;
+            painter->drawPixmap(iconLeft, iconTop, terminalIcon(dead).pixmap(theme::px(kTabDotSize), theme::px(kTabDotSize)));
         } else {
             painter->setPen(dead ? theme::textDim : statusColor(status));
-            painter->drawText(QRect(glyphLeft, rect.top(), kAgentGlyphWidth, rect.height()), Qt::AlignCenter,
+            painter->drawText(QRect(glyphLeft, rect.top(), theme::px(kAgentGlyphWidth), rect.height()), Qt::AlignCenter,
                               statusGlyph(status));
         }
 
-        const int titleLeft = glyphLeft + kAgentTitleGap;
-        const int budget = (rect.right() - kRowPadding - titleLeft) * 6 / 10;
+        const int titleLeft = glyphLeft + theme::px(kAgentTitleGap);
+        const int budget = (rect.right() - theme::px(kRowPadding) - titleLeft) * 6 / 10;
         const QString rawChanges = index.data(kChangesRole).toString();
         const QString state = fitted(metrics, index.data(kRestRole).toString(), budget);
-        const int stateUsed = state.isEmpty() ? 0 : metrics.horizontalAdvance(state) + kRightGap;
+        const int stateUsed = state.isEmpty() ? 0 : metrics.horizontalAdvance(state) + theme::px(kRightGap);
         const QString separator = QStringLiteral(" · ");
         const int separatorWidth = !state.isEmpty() && !rawChanges.isEmpty() ? metrics.horizontalAdvance(separator) : 0;
         const QString changes = fitted(metrics, rawChanges, budget - stateUsed - separatorWidth);
         const QColor stateColor = dead ? theme::textDim
                                        : status == model::AgentStatus::Blocked ? theme::statusBlocked
                                                                                : theme::statusWorking;
-        int right = rect.right() - kRowPadding;
+        int right = rect.right() - theme::px(kRowPadding);
         if (!changes.isEmpty())
             right = drawRight(painter, rect, right, metrics, changes, theme::textDim, 0);
         if (!state.isEmpty() && !changes.isEmpty())
             right = drawRight(painter, rect, right, metrics, separator, theme::textDim, 0);
         if (!state.isEmpty())
-            right = drawRight(painter, rect, right, metrics, state, stateColor, kRightGap);
+            right = drawRight(painter, rect, right, metrics, state, stateColor, theme::px(kRightGap));
         painter->setPen(dead ? theme::textDim : theme::text);
         painter->drawText(QRect(titleLeft, rect.top(), right - titleLeft, rect.height()),
                           Qt::AlignLeft | Qt::AlignVCenter,
@@ -948,6 +965,7 @@ struct ConsoleView::Private {
     {
         q->setFont(theme::uiFont());
         q->setStyleSheet(consoleStyleSheet());
+        tree->setFont(theme::uiFont());
         tabs->setFont(theme::monoFont(10));
         plusButton->setFont(theme::monoFont(10));
         reviewLabel->setFont(theme::monoFont(10));
@@ -956,8 +974,22 @@ struct ConsoleView::Private {
         newSpace->setFont(theme::monoFont(14));
         for (terminal::TerminalWidget* term : q->findChildren<terminal::TerminalWidget*>())
             term->setFont(theme::monoFont(10));
+        applyMetrics();
+        applyColumns();
         refresh();
+        tree->doItemsLayout();
         tree->viewport()->update();
+    }
+
+    void applyMetrics()
+    {
+        collapsedStrip->setFixedWidth(theme::px(kCollapsedWidth));
+        tabs->setFixedHeight(theme::px(kTabStripHeight) - 1);
+        tabs->setIconSize(QSize(theme::px(kTabIconBase), theme::px(kTabIconBase)));
+        tabStrip->setFixedHeight(theme::px(kTabStripHeight));
+        newSpace->setFixedSize(theme::px(kToggleBase), theme::px(kToggleBase));
+        for (QToolButton* toggle : q->findChildren<QToolButton*>(QStringLiteral("sidebarToggle")))
+            sizeToggleButton(toggle);
     }
 
     void applySidebarState()
@@ -969,8 +1001,8 @@ struct ConsoleView::Private {
 
     void applyColumns()
     {
-        const int leftMax = sidebarCollapsed ? kCollapsedWidth : kMaxSidebarWidth;
-        const int leftMin = sidebarCollapsed ? kCollapsedWidth : kMinSidebarWidth;
+        const int leftMax = sidebarCollapsed ? theme::px(kCollapsedWidth) : kMaxSidebarWidth;
+        const int leftMin = sidebarCollapsed ? theme::px(kCollapsedWidth) : kMinSidebarWidth;
         leftIsland->setMinimumWidth(leftMin);
         leftIsland->setMaximumWidth(leftMax);
         columns->handle(1)->setAttribute(Qt::WA_TransparentForMouseEvents, sidebarCollapsed);
@@ -983,7 +1015,7 @@ struct ConsoleView::Private {
         columnsPending = total < kMinSidebarWidth + kMainMinWidth;
         if (columnsPending)
             return;
-        const int leftSize = sidebarCollapsed ? kCollapsedWidth : sidebarWidth;
+        const int leftSize = sidebarCollapsed ? theme::px(kCollapsedWidth) : sidebarWidth;
         columns->setSizes({leftSize, total - leftSize});
     }
 
@@ -1691,7 +1723,6 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     sideLayout->addWidget(d->tree, 1);
 
     d->collapsedStrip = styledWidget(QStringLiteral("collapsedStrip"));
-    d->collapsedStrip->setFixedWidth(kCollapsedWidth);
     auto* stripLayout = new QVBoxLayout(d->collapsedStrip);
     stripLayout->setContentsMargins(2, 3, 1, 0);
     stripLayout->setSpacing(0);
@@ -1716,9 +1747,7 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
         arrow->setPalette(palette);
     }
     d->tabs->setDrawBase(false);
-    d->tabs->setFixedHeight(kTabStripHeight - 1);
     d->tabStrip = styledWidget(QStringLiteral("tabStrip"));
-    d->tabStrip->setFixedHeight(kTabStripHeight);
     auto* tabStripLayout = new QHBoxLayout(d->tabStrip);
     tabStripLayout->setContentsMargins(0, 0, 0, 0);
     tabStripLayout->setSpacing(0);
@@ -1846,6 +1875,7 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     auto* toggleShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+B")), this);
     toggleShortcut->setContext(Qt::WidgetWithChildrenShortcut);
 
+    d->applyMetrics();
     connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::fontSizeChanged, this,
             [this] { d->applyFonts(); });
     connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::accentChanged, this,

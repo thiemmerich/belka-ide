@@ -33,6 +33,7 @@ private slots:
     void lineHeightAndSyntaxSurviveRefresh();
     void addedLinesFillBackgroundWithoutGaps();
     void minimapClickScrollsToLine();
+    void chunkPastTheLinesDoesNotCrash();
 
 private:
     static DiffDocument modifiedAndAdded();
@@ -261,6 +262,21 @@ void tst_UnifiedDiffView::minimapClickScrollsToLine()
     const int top = editor->cursorForPosition(QPoint(0, 0)).blockNumber();
     QVERIFY(top >= 280 && top <= 320);
     QVERIFY(minimap->visibleRect().top() > 0);
+}
+
+void tst_UnifiedDiffView::chunkPastTheLinesDoesNotCrash()
+{
+    UnifiedDiffView view;
+    DiffDocument doc;
+    doc.leftTitle = QStringLiteral("antes");
+    doc.rightTitle = QStringLiteral("depois");
+    doc.leftLines = {QStringLiteral("a")};
+    doc.chunks = {Chunk{0, 1, 0, 1, ChunkKind::Modified}};
+    view.setDocument(doc);
+    view.show();
+    QCOMPARE(view.chunkCount(), 1);
+    view.nextChunk();
+    QCOMPARE(view.currentChunk(), 0);
 }
 
 QTEST_MAIN(tst_UnifiedDiffView)

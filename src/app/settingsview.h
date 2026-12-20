@@ -37,6 +37,7 @@ protected:
 
 private:
     void build();
+    void rebuildPages();
     QWidget* buildAppearancePage();
     QWidget* buildServerPage();
     QWidget* buildAgentsPage();

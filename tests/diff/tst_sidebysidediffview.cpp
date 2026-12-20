@@ -1,6 +1,7 @@
 #include "diff/sidebysidediffview.h"
 
 #include "diff/chunkminimap.h"
+#include "theme/theme.h"
 
 #include <QAbstractTextDocumentLayout>
 #include <QFont>
@@ -39,6 +40,8 @@ private slots:
     void scrollingRightKeepsLeftInStepAcrossInsertion();
     void minimapMarksFollowEachSide();
     void minimapClickScrollsBothSides();
+    void headerFollowsFontSize();
+    void chunkPastTheLinesDoesNotCrash();
 
 private:
     static DiffDocument sampleDocument();
@@ -376,6 +379,58 @@ void tst_SideBySideDiffView::minimapClickScrollsBothSides()
     QVERIFY(rightTop >= 360 && rightTop <= 380);
     QVERIFY(leftTop >= 299 && leftTop <= 301);
     QVERIFY(rightMinimap->visibleRect().top() > 0);
+}
+
+void tst_SideBySideDiffView::headerFollowsFontSize()
+{
+    struct FontReset {
+        ~FontReset() { belka::theme::setFontSize(belka::theme::FontSize::Small); }
+    } reset;
+
+    struct Header {
+        double pointSize = 0;
+        int height = 0;
+    };
+    auto measure = [](SideBySideDiffView& view, Header& out) {
+        const auto headers = view.findChildren<QWidget*>(QStringLiteral("diffHeader"));
+        QVERIFY(!headers.isEmpty());
+        out = Header{headers.first()->font().pointSizeF(), headers.first()->height()};
+    };
+
+    belka::theme::setFontSize(belka::theme::FontSize::Small);
+    SideBySideDiffView view;
+    view.setDocument(sampleDocument());
+    Header small;
+    measure(view, small);
+
+    belka::theme::setFontSize(belka::theme::FontSize::Large);
+    Header large;
+    measure(view, large);
+    QVERIFY2(large.pointSize > small.pointSize,
+             qPrintable(QStringLiteral("header font %1 -> %2").arg(small.pointSize).arg(large.pointSize)));
+    QCOMPARE(large.height, belka::theme::px(26));
+
+    SideBySideDiffView opened;
+    opened.setDocument(sampleDocument());
+    Header openedLarge;
+    measure(opened, openedLarge);
+    QCOMPARE(openedLarge.pointSize, large.pointSize);
+    QCOMPARE(openedLarge.height, belka::theme::px(26));
+}
+
+void tst_SideBySideDiffView::chunkPastTheLinesDoesNotCrash()
+{
+    SideBySideDiffView view;
+    DiffDocument doc;
+    doc.leftTitle = QStringLiteral("antes");
+    doc.rightTitle = QStringLiteral("depois");
+    doc.leftLines = {QStringLiteral("a")};
+    doc.chunks = {Chunk{0, 1, 0, 1, ChunkKind::Modified}};
+    view.setDocument(doc);
+    view.show();
+    QCOMPARE(view.chunkCount(), 1);
+    view.nextChunk();
+    QCOMPARE(view.currentChunk(), 0);
 }
 
 QTEST_MAIN(tst_SideBySideDiffView)

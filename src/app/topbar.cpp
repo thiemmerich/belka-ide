@@ -93,7 +93,7 @@ QToolButton* makeWindowButton(QWidget* parent, const char* objectName, const QIc
 {
     auto* button = makeButton(parent, icon, tooltip);
     button->setObjectName(QLatin1String(objectName));
-    button->setFixedSize(kWindowButtonWidth, kBarHeight);
+    button->setFixedSize(theme::px(kWindowButtonWidth), theme::px(kBarHeight));
     button->setIconSize(QSize(16, 16));
     return button;
 }
@@ -130,7 +130,7 @@ TopBar::TopBar(QWidget* parent) : QWidget(parent), d(std::make_unique<Private>()
 {
     setObjectName(QStringLiteral("TopBar"));
     setAttribute(Qt::WA_StyledBackground);
-    setFixedHeight(kBarHeight);
+    setFixedHeight(theme::px(kBarHeight));
     setFont(theme::uiFont(10));
     setStyleSheet(QStringLiteral(
         "QWidget#TopBar { background: #26282C; border: none; }"
@@ -144,8 +144,8 @@ TopBar::TopBar(QWidget* parent) : QWidget(parent), d(std::make_unique<Private>()
     layout->setContentsMargins(10, 0, 0, 0);
     layout->setSpacing(6);
 
-    d->appButton = makeButton(this, QIcon(icons::logoClassico(kLogoSize)), tr("About Belka IDE"));
-    d->appButton->setIconSize(QSize(kLogoSize, kLogoSize));
+    d->appButton = makeButton(this, QIcon(icons::logoClassico(theme::px(kLogoSize))), tr("About Belka IDE"));
+    d->appButton->setIconSize(QSize(theme::px(kLogoSize), theme::px(kLogoSize)));
     connect(d->appButton, &QToolButton::clicked, this, &TopBar::aboutRequested);
     layout->addWidget(d->appButton, 0, Qt::AlignVCenter);
 
@@ -173,19 +173,32 @@ TopBar::TopBar(QWidget* parent) : QWidget(parent), d(std::make_unique<Private>()
     separator->setStyleSheet(QStringLiteral("background: #3C3F45;"));
     layout->addWidget(separator, 0, Qt::AlignVCenter);
 
-    d->spaceButton = makeButton(this, themedIcon(icons::Icon::ChevronDown, kIconColor, 12));
+    d->spaceButton = makeButton(this, themedIcon(icons::Icon::ChevronDown, kIconColor, theme::px(12)));
     d->spaceButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     d->spaceButton->setLayoutDirection(Qt::RightToLeft);
-    d->spaceButton->setIconSize(QSize(12, 12));
+    d->spaceButton->setIconSize(QSize(theme::px(12), theme::px(12)));
     QFont spaceFont = d->spaceButton->font();
     spaceFont.setBold(true);
     d->spaceButton->setFont(spaceFont);
     connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::fontSizeChanged, this, [this] {
         setFont(theme::uiFont(10));
+        setFixedHeight(theme::px(kBarHeight));
         d->brand->setFont(theme::uiFont(11));
         QFont boldSpaceFont = theme::uiFont(10);
         boldSpaceFont.setBold(true);
         d->spaceButton->setFont(boldSpaceFont);
+        d->appButton->setIcon(QIcon(icons::logoClassico(theme::px(kLogoSize))));
+        d->appButton->setIconSize(QSize(theme::px(kLogoSize), theme::px(kLogoSize)));
+        d->spaceButton->setIcon(themedIcon(icons::Icon::ChevronDown, kIconColor, theme::px(12)));
+        d->spaceButton->setIconSize(QSize(theme::px(12), theme::px(12)));
+        d->branchIcon->setPixmap(themedIcon(icons::Icon::Branch, kIconColor, theme::px(14)).pixmap(theme::px(14), theme::px(14)));
+        d->serverNotice->setIconSize(QSize(theme::px(13), theme::px(13)));
+        for (QToolButton* counter : d->counters)
+            counter->setIconSize(QSize(theme::px(10), theme::px(10)));
+        for (QToolButton* button : findChildren<QToolButton*>()) {
+            if (button->objectName() == QLatin1String("WindowButton") || button->objectName() == QLatin1String("CloseButton"))
+                button->setFixedSize(theme::px(kWindowButtonWidth), theme::px(kBarHeight));
+        }
     });
     connect(d->spaceButton, &QToolButton::clicked, this, [this] {
         emit spaceMenuRequested(d->spaceButton->mapToGlobal(QPoint(0, d->spaceButton->height())));
@@ -193,7 +206,7 @@ TopBar::TopBar(QWidget* parent) : QWidget(parent), d(std::make_unique<Private>()
     layout->addWidget(d->spaceButton, 0, Qt::AlignVCenter);
 
     d->branchIcon = new QLabel(this);
-    d->branchIcon->setPixmap(themedIcon(icons::Icon::Branch, kIconColor, 14).pixmap(14, 14));
+    d->branchIcon->setPixmap(themedIcon(icons::Icon::Branch, kIconColor, theme::px(14)).pixmap(theme::px(14), theme::px(14)));
     layout->addWidget(d->branchIcon, 0, Qt::AlignVCenter);
 
     d->branchText = new QLabel(this);
@@ -203,7 +216,7 @@ TopBar::TopBar(QWidget* parent) : QWidget(parent), d(std::make_unique<Private>()
     d->serverNotice = makeButton(this);
     d->serverNotice->setObjectName(QStringLiteral("ServerNotice"));
     d->serverNotice->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    d->serverNotice->setIconSize(QSize(13, 13));
+    d->serverNotice->setIconSize(QSize(theme::px(13), theme::px(13)));
     d->serverNotice->setVisible(false);
     connect(d->serverNotice, &QToolButton::clicked, this, [this] {
         if (!d->serverNoticeBusy)
@@ -216,7 +229,7 @@ TopBar::TopBar(QWidget* parent) : QWidget(parent), d(std::make_unique<Private>()
     for (int status = 0; status < 3; ++status) {
         QToolButton* counter = makeButton(this);
         counter->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        counter->setIconSize(QSize(10, 10));
+        counter->setIconSize(QSize(theme::px(10), theme::px(10)));
         connect(counter, &QToolButton::clicked, this, [this, status] { emit counterClicked(status); });
         layout->addWidget(counter, 0, Qt::AlignVCenter);
         d->counters[status] = counter;
@@ -273,7 +286,7 @@ void TopBar::setServerNotice(const QString& text, bool busy)
     d->serverNoticeBusy = busy;
     QToolButton* notice = d->serverNotice;
     notice->setText(text);
-    notice->setIcon(themedIcon(icons::Icon::Restart, busy ? kTextDim : "#F0C27A", 13));
+    notice->setIcon(themedIcon(icons::Icon::Restart, busy ? kTextDim : "#F0C27A", theme::px(13)));
     notice->setStyleSheet(serverNoticeStyle(busy));
     notice->setCursor(busy ? Qt::ArrowCursor : Qt::PointingHandCursor);
     notice->setToolTip(busy ? QString() : tr("Restart the server"));

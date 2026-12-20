@@ -1,5 +1,7 @@
+#include "git/documentbuilder.h"
 #include "git/repository.h"
 
+#include <QDir>
 #include <QFile>
 #include <QElapsedTimer>
 #include <QFileInfo>
@@ -60,6 +62,7 @@ private slots:
     void fileDiffOfModifiedFile();
     void fileDiffOfDeletedFile();
     void changesOfUnknownBaseFail();
+    void symlinkToDirectoryDiff();
 };
 
 void TstRepository::initTestCase()
@@ -192,6 +195,35 @@ void TstRepository::changesOfUnknownBaseFail()
     QString error;
     QVERIFY(repo->changes(QStringLiteral("nao-existe"), &error).isEmpty());
     QVERIFY(!error.isEmpty());
+}
+
+void TstRepository::symlinkToDirectoryDiff()
+{
+#ifdef _WIN32
+    QSKIP("symlink text is not read on Windows");
+#endif
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.path();
+    runGit(path, {"init", "-b", "main"});
+    writeFile(path + "/keep.txt", "k\n");
+    commit(path, "initial");
+    QVERIFY(QDir(path).mkpath("a"));
+    QVERIFY(QDir(path).mkpath("b"));
+    if (!QFile::link(QStringLiteral("../b"), path + "/a/link"))
+        QSKIP("symbolic links cannot be created here");
+
+    const auto repo = Repository::open(path);
+    QVERIFY(repo.has_value());
+    QString error;
+    const auto diff = repo->fileDiff(QStringLiteral("HEAD"), QStringLiteral("a/link"), &error);
+    QVERIFY2(diff.has_value(), qPrintable(error));
+    QCOMPARE(diff->newText, QStringLiteral("../b"));
+
+    const auto document = belka::git::toDocument(*diff);
+    QCOMPARE(document.rightLines.size(), 1);
+    for (const auto& chunk : document.chunks)
+        QVERIFY(chunk.rightStart + chunk.rightCount <= document.rightLines.size());
 }
 
 void TstRepository::gitDirectoryIsDotGit()
