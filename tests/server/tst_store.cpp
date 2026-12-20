@@ -24,6 +24,9 @@ private slots:
     void migratesTerminalsWithoutManagerColumn();
     void migratesNotesWithoutDoneAtAsActive();
     void keepsDoneNotesAcrossReopen();
+    void keepsPullRequestsSplitByStateAndReopened();
+    void keepsOneRowPerReferenceInSpace();
+    void deletesPullRequestsOfSpaceAndClearsTerminal();
 };
 
 void TstStore::savesAndLoadsSpacesAndTerminals()
@@ -342,6 +345,130 @@ void TstStore::keepsDoneNotesAcrossReopen()
     QVERIFY(store.saveNote(reopened));
     QCOMPARE(store.loadNotes(QStringLiteral("s1")).size(), 1);
     QCOMPARE(store.loadDoneNotes(QStringLiteral("s1")).size(), 0);
+}
+
+void TstStore::keepsPullRequestsSplitByStateAndReopened()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Store store(dir.path());
+    QVERIFY(store.isOpen());
+
+    belka::server::StoredPullRequest open;
+    open.pullRequest.id = QStringLiteral("p1");
+    open.pullRequest.spaceId = QStringLiteral("s1");
+    open.pullRequest.terminalId = QStringLiteral("t1");
+    open.pullRequest.repo = QStringLiteral("acme/demo-app");
+    open.pullRequest.number = 12;
+    open.pullRequest.url = QStringLiteral("https://github.com/acme/demo-app/pull/12");
+    open.pullRequest.title = QStringLiteral("Add export");
+    open.pullRequest.headRef = QStringLiteral("feat/export");
+    open.pullRequest.baseRef = QStringLiteral("dev");
+    open.pullRequest.state = QStringLiteral("open");
+    open.pullRequest.mergeable = QStringLiteral("yes");
+    open.pullRequest.checks = QStringLiteral("failing");
+    open.pullRequest.review = QStringLiteral("pending");
+    open.pullRequest.newComments = 1;
+    open.pullRequest.updatedAt = QStringLiteral("2026-12-19T10:00:00Z");
+    open.pullRequest.syncedAt = QStringLiteral("2026-12-19T10:01:00.000Z");
+    open.pullRequest.checkList.append({QStringLiteral("build"), QStringLiteral("failure"), QStringLiteral("https://ci/1"), {}});
+    open.pullRequest.comments.append({QStringLiteral("octo"), QStringLiteral("src/a.cpp"), 3, QStringLiteral("nit"), {}, {},
+                                      QStringLiteral("2026-12-19T11:00:00Z")});
+    open.lastSeenAt = QStringLiteral("2026-12-19T09:00:00.000Z");
+    QVERIFY(store.savePullRequest(open));
+
+    belka::server::StoredPullRequest merged = open;
+    merged.pullRequest.id = QStringLiteral("p2");
+    merged.pullRequest.number = 7;
+    merged.pullRequest.state = QStringLiteral("merged");
+    merged.pullRequest.closedAt = QStringLiteral("2026-12-18T12:00:00Z");
+    merged.pullRequest.checkList.clear();
+    merged.pullRequest.comments.clear();
+    QVERIFY(store.savePullRequest(merged));
+
+    const QList<belka::server::StoredPullRequest> openList = store.loadPullRequests(QStringLiteral("s1"), false);
+    QCOMPARE(openList.size(), 1);
+    QCOMPARE(openList.first().pullRequest.id, QStringLiteral("p1"));
+    QCOMPARE(openList.first().pullRequest.checkList.size(), 1);
+    QCOMPARE(openList.first().pullRequest.comments.first().line, 3);
+    QCOMPARE(openList.first().lastSeenAt, QStringLiteral("2026-12-19T09:00:00.000Z"));
+    QCOMPARE(openList.first().pullRequest.newComments, 1);
+
+    const QList<belka::server::StoredPullRequest> closedList = store.loadPullRequests(QStringLiteral("s1"), true);
+    QCOMPARE(closedList.size(), 1);
+    QCOMPARE(closedList.first().pullRequest.id, QStringLiteral("p2"));
+
+    belka::server::StoredPullRequest reopened = merged;
+    reopened.reopened = true;
+    QVERIFY(store.savePullRequest(reopened));
+    QCOMPARE(store.loadPullRequests(QStringLiteral("s1"), false).size(), 2);
+    QCOMPARE(store.loadPullRequests(QStringLiteral("s1"), true).size(), 0);
+    QVERIFY(store.loadPullRequest(QStringLiteral("p2"))->reopened);
+}
+
+void TstStore::keepsOneRowPerReferenceInSpace()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Store store(dir.path());
+    QVERIFY(store.isOpen());
+
+    belka::server::StoredPullRequest first;
+    first.pullRequest.id = QStringLiteral("p1");
+    first.pullRequest.spaceId = QStringLiteral("s1");
+    first.pullRequest.repo = QStringLiteral("acme/demo-app");
+    first.pullRequest.number = 12;
+    first.pullRequest.state = QStringLiteral("open");
+    QVERIFY(store.savePullRequest(first));
+
+    belka::server::StoredPullRequest other = first;
+    other.pullRequest.id = QStringLiteral("p2");
+    other.pullRequest.spaceId = QStringLiteral("s2");
+    QVERIFY(store.savePullRequest(other));
+
+    QCOMPARE(store.loadPullRequests(QStringLiteral("s1"), false).size(), 1);
+    QCOMPARE(store.loadPullRequests(QStringLiteral("s2"), false).size(), 1);
+    QCOMPARE(store.findPullRequest(QStringLiteral("s1"), QStringLiteral("acme/demo-app"), 12)->pullRequest.id,
+             QStringLiteral("p1"));
+
+    belka::server::StoredPullRequest duplicate = first;
+    duplicate.pullRequest.id = QStringLiteral("p3");
+    QVERIFY(store.savePullRequest(duplicate));
+    QCOMPARE(store.loadPullRequests(QStringLiteral("s1"), false).size(), 1);
+    QCOMPARE(store.findPullRequest(QStringLiteral("s1"), QStringLiteral("acme/demo-app"), 12)->pullRequest.id,
+             QStringLiteral("p3"));
+    QVERIFY(!store.findPullRequest(QStringLiteral("s1"), QStringLiteral("acme/demo-app"), 99).has_value());
+}
+
+void TstStore::deletesPullRequestsOfSpaceAndClearsTerminal()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Store store(dir.path());
+    QVERIFY(store.isOpen());
+
+    belka::server::StoredPullRequest mine;
+    mine.pullRequest.id = QStringLiteral("p1");
+    mine.pullRequest.spaceId = QStringLiteral("s1");
+    mine.pullRequest.terminalId = QStringLiteral("t1");
+    mine.pullRequest.repo = QStringLiteral("acme/demo-app");
+    mine.pullRequest.number = 12;
+    mine.pullRequest.state = QStringLiteral("open");
+    QVERIFY(store.savePullRequest(mine));
+
+    belka::server::StoredPullRequest theirs = mine;
+    theirs.pullRequest.id = QStringLiteral("p2");
+    theirs.pullRequest.spaceId = QStringLiteral("s2");
+    theirs.pullRequest.terminalId = QStringLiteral("t2");
+    QVERIFY(store.savePullRequest(theirs));
+
+    QVERIFY(store.clearPullRequestsTerminal(QStringLiteral("t1")));
+    QCOMPARE(store.loadPullRequest(QStringLiteral("p1"))->pullRequest.terminalId, QString());
+    QCOMPARE(store.loadPullRequest(QStringLiteral("p1"))->pullRequest.spaceId, QStringLiteral("s1"));
+
+    QVERIFY(store.deletePullRequestsOfSpace(QStringLiteral("s1")));
+    QVERIFY(!store.loadPullRequest(QStringLiteral("p1")).has_value());
+    QVERIFY(store.loadPullRequest(QStringLiteral("p2")).has_value());
 }
 
 #include "tst_store.moc"

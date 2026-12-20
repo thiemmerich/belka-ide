@@ -69,6 +69,43 @@ protocol::Activity activityFromQuery(const QSqlQuery& query)
     return activity;
 }
 
+constexpr auto kPullRequestColumns = "id, space_id, terminal_id, repo, number, url, title, head_ref, base_ref, state, "
+                                     "draft, mergeable, checks, review, new_comments, last_seen_at, updated_at, "
+                                     "synced_at, closed_at, reopened, payload";
+
+StoredPullRequest pullRequestFromQuery(const QSqlQuery& query)
+{
+    StoredPullRequest stored;
+    protocol::PullRequest& pr = stored.pullRequest;
+    pr.id = query.value(0).toString();
+    pr.spaceId = query.value(1).toString();
+    pr.terminalId = query.value(2).toString();
+    pr.repo = query.value(3).toString();
+    pr.number = query.value(4).toInt();
+    pr.url = query.value(5).toString();
+    pr.title = query.value(6).toString();
+    pr.headRef = query.value(7).toString();
+    pr.baseRef = query.value(8).toString();
+    pr.state = query.value(9).toString();
+    pr.draft = query.value(10).toInt() != 0;
+    pr.mergeable = query.value(11).toString();
+    pr.checks = query.value(12).toString();
+    pr.review = query.value(13).toString();
+    pr.newComments = query.value(14).toInt();
+    stored.lastSeenAt = query.value(15).toString();
+    pr.updatedAt = query.value(16).toString();
+    pr.syncedAt = query.value(17).toString();
+    pr.closedAt = query.value(18).toString();
+    stored.reopened = query.value(19).toInt() != 0;
+    if (const auto parsed = protocol::pullRequestFromJson(
+            QJsonDocument::fromJson(query.value(20).toString().toUtf8()).object())) {
+        pr.checkList = parsed->checkList;
+        pr.reviews = parsed->reviews;
+        pr.comments = parsed->comments;
+    }
+    return stored;
+}
+
 constexpr auto kWorktreeColumns = "terminal_id, space_id, path, base, created_at";
 
 protocol::AgentWorktree worktreeFromQuery(const QSqlQuery& query)
@@ -427,6 +464,105 @@ bool Store::deleteActivitiesOfSpace(const QString& spaceId)
     return query.exec();
 }
 
+QList<StoredPullRequest> Store::loadPullRequests(const QString& spaceId, bool closed) const
+{
+    QList<StoredPullRequest> prs;
+    QSqlQuery query(QSqlDatabase::database(m_connectionName, false));
+    const QString filter = closed ? QStringLiteral("state <> 'open' AND reopened = 0")
+                                  : QStringLiteral("(state = 'open' OR reopened = 1)");
+    query.prepare(QStringLiteral("SELECT %1 FROM pull_requests WHERE space_id = ? AND %2 "
+                                 "ORDER BY updated_at DESC, id")
+                      .arg(QLatin1String(kPullRequestColumns), filter));
+    query.addBindValue(spaceId);
+    if (!query.exec()) {
+        return prs;
+    }
+    while (query.next()) {
+        prs.append(pullRequestFromQuery(query));
+    }
+    return prs;
+}
+
+std::optional<StoredPullRequest> Store::loadPullRequest(const QString& prId) const
+{
+    QSqlQuery query(QSqlDatabase::database(m_connectionName, false));
+    query.prepare(QStringLiteral("SELECT %1 FROM pull_requests WHERE id = ?").arg(QLatin1String(kPullRequestColumns)));
+    query.addBindValue(prId);
+    if (!query.exec() || !query.next()) {
+        return std::nullopt;
+    }
+    return pullRequestFromQuery(query);
+}
+
+std::optional<StoredPullRequest> Store::findPullRequest(const QString& spaceId, const QString& repo, int number) const
+{
+    QSqlQuery query(QSqlDatabase::database(m_connectionName, false));
+    query.prepare(QStringLiteral("SELECT %1 FROM pull_requests WHERE space_id = ? AND repo = ? AND number = ?")
+                      .arg(QLatin1String(kPullRequestColumns)));
+    query.addBindValue(spaceId);
+    query.addBindValue(repo);
+    query.addBindValue(number);
+    if (!query.exec() || !query.next()) {
+        return std::nullopt;
+    }
+    return pullRequestFromQuery(query);
+}
+
+bool Store::savePullRequest(const StoredPullRequest& stored)
+{
+    const protocol::PullRequest& pr = stored.pullRequest;
+    QSqlQuery query(QSqlDatabase::database(m_connectionName, false));
+    query.prepare(QStringLiteral("INSERT OR REPLACE INTO pull_requests (%1) "
+                                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                      .arg(QLatin1String(kPullRequestColumns)));
+    query.addBindValue(pr.id);
+    query.addBindValue(pr.spaceId);
+    query.addBindValue(nonNull(pr.terminalId));
+    query.addBindValue(pr.repo);
+    query.addBindValue(pr.number);
+    query.addBindValue(nonNull(pr.url));
+    query.addBindValue(nonNull(pr.title));
+    query.addBindValue(nonNull(pr.headRef));
+    query.addBindValue(nonNull(pr.baseRef));
+    query.addBindValue(pr.state);
+    query.addBindValue(pr.draft ? 1 : 0);
+    query.addBindValue(pr.mergeable);
+    query.addBindValue(pr.checks);
+    query.addBindValue(pr.review);
+    query.addBindValue(pr.newComments);
+    query.addBindValue(nonNull(stored.lastSeenAt));
+    query.addBindValue(nonNull(pr.updatedAt));
+    query.addBindValue(nonNull(pr.syncedAt));
+    query.addBindValue(nonNull(pr.closedAt));
+    query.addBindValue(stored.reopened ? 1 : 0);
+    query.addBindValue(QString::fromUtf8(QJsonDocument(protocol::toJson(pr)).toJson(QJsonDocument::Compact)));
+    return query.exec();
+}
+
+bool Store::deletePullRequest(const QString& prId)
+{
+    QSqlQuery query(QSqlDatabase::database(m_connectionName, false));
+    query.prepare(QStringLiteral("DELETE FROM pull_requests WHERE id = ?"));
+    query.addBindValue(prId);
+    return query.exec();
+}
+
+bool Store::deletePullRequestsOfSpace(const QString& spaceId)
+{
+    QSqlQuery query(QSqlDatabase::database(m_connectionName, false));
+    query.prepare(QStringLiteral("DELETE FROM pull_requests WHERE space_id = ?"));
+    query.addBindValue(spaceId);
+    return query.exec();
+}
+
+bool Store::clearPullRequestsTerminal(const QString& terminalId)
+{
+    QSqlQuery query(QSqlDatabase::database(m_connectionName, false));
+    query.prepare(QStringLiteral("UPDATE pull_requests SET terminal_id = '' WHERE terminal_id = ?"));
+    query.addBindValue(terminalId);
+    return query.exec();
+}
+
 QList<protocol::AgentWorktree> Store::loadAgentWorktrees(const QString& terminalId) const
 {
     QList<protocol::AgentWorktree> worktrees;
@@ -538,6 +674,15 @@ bool Store::createSchema()
                        "path TEXT NOT NULL, base TEXT NOT NULL, created_at TEXT NOT NULL, "
                        "PRIMARY KEY (terminal_id, path))"),
         QStringLiteral("CREATE INDEX IF NOT EXISTS agent_worktrees_space ON agent_worktrees (space_id)"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS pull_requests (id TEXT PRIMARY KEY, space_id TEXT NOT NULL, "
+                       "terminal_id TEXT NOT NULL, repo TEXT NOT NULL, number INTEGER NOT NULL, url TEXT NOT NULL, "
+                       "title TEXT NOT NULL, head_ref TEXT NOT NULL, base_ref TEXT NOT NULL, state TEXT NOT NULL, "
+                       "draft INTEGER NOT NULL DEFAULT 0, mergeable TEXT NOT NULL, checks TEXT NOT NULL, "
+                       "review TEXT NOT NULL, new_comments INTEGER NOT NULL DEFAULT 0, last_seen_at TEXT NOT NULL, "
+                       "updated_at TEXT NOT NULL, synced_at TEXT NOT NULL, closed_at TEXT NOT NULL, "
+                       "reopened INTEGER NOT NULL DEFAULT 0, payload TEXT NOT NULL)"),
+        QStringLiteral("CREATE UNIQUE INDEX IF NOT EXISTS pull_requests_ref ON pull_requests (space_id, repo, number)"),
+        QStringLiteral("CREATE INDEX IF NOT EXISTS pull_requests_terminal ON pull_requests (terminal_id)"),
     };
     for (const QString& statement : statements) {
         if (!query.exec(statement)) {

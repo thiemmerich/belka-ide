@@ -406,6 +406,8 @@ private slots:
     void titleBurstIsThrottledWithTrailingEdge();
     void statusIsNotThrottledDuringTitleBurst();
     void unchangedTitleEmitsNothing();
+    void pullRequestMethodsAndScope();
+    void pullRequestsSurviveTerminalAndDieWithSpace();
 };
 
 void TstServer::initTestCase()
@@ -413,6 +415,7 @@ void TstServer::initTestCase()
     qputenv("SHELL", "/bin/sh");
     qputenv("ENV", "");
     qputenv("PS1", "$ ");
+    qputenv("BELKA_GH_PROGRAM", "/nonexistent/belka-test-gh");
 }
 
 void TstServer::controlProtocolAndSpaceEvents()
@@ -1418,6 +1421,107 @@ void TstServer::activityEventsReachOnlyTheirTerminal()
         return sawEvent(control, QStringLiteral("activity.changed"), QStringLiteral("terminalId"), b.terminalId);
     }));
     QVERIFY(!sawEvent(agent, QStringLiteral("activity.changed"), QStringLiteral("terminalId"), b.terminalId));
+}
+
+void TstServer::pullRequestMethodsAndScope()
+{
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
+    Harness harness;
+    TestClient control(harness.socketPath);
+    const QString space = createSpace(control, harness);
+    const QString otherSpace = createSpace(control, harness);
+    const Spawned a = spawnAgentTerminal(control, harness, space, QStringLiteral("a"));
+    const Spawned b = spawnAgentTerminal(control, harness, space, QStringLiteral("b"));
+    spawnAgentTerminal(control, harness, otherSpace, QStringLiteral("c"));
+    QVERIFY(control.request(QStringLiteral("events.subscribe")).contains(QStringLiteral("result")));
+
+    TestClient agent(harness.socketPath);
+    QVERIFY(identify(agent, a.token).contains(QStringLiteral("result")));
+    QVERIFY(agent.request(QStringLiteral("events.subscribe")).contains(QStringLiteral("result")));
+
+    const QJsonObject added = resultOf(agent.request(QStringLiteral("pr.add"),
+                                                     {{QStringLiteral("spaceId"), space},
+                                                      {QStringLiteral("url"), QStringLiteral("acme/demo-app#12")},
+                                                      {QStringLiteral("terminalId"), b.terminalId}}));
+    const QString prId = added.value(QStringLiteral("id")).toString();
+    QVERIFY(!prId.isEmpty());
+    QCOMPARE(added.value(QStringLiteral("terminalId")).toString(), a.terminalId);
+    QCOMPARE(added.value(QStringLiteral("url")).toString(), QStringLiteral("https://github.com/acme/demo-app/pull/12"));
+    QVERIFY(waitUntil([&] { return sawEvent(agent, QStringLiteral("pr.changed"), QStringLiteral("id"), prId); }));
+
+    QCOMPARE(errorKeyOf(agent.request(QStringLiteral("pr.add"), {{QStringLiteral("spaceId"), space},
+                                                                 {QStringLiteral("url"), QStringLiteral("acme/demo-app#12")}})),
+             QStringLiteral("already_tracked"));
+    QCOMPARE(errorKeyOf(agent.request(QStringLiteral("pr.add"), {{QStringLiteral("spaceId"), space},
+                                                                 {QStringLiteral("url"), QStringLiteral("not a pr")}})),
+             QStringLiteral("invalid_pr_ref"));
+    QCOMPARE(resultOf(agent.request(QStringLiteral("pr.list"), {{QStringLiteral("spaceId"), space}}))
+                 .value(QStringLiteral("prs")).toArray().size(), 1);
+    QCOMPARE(resultOf(agent.request(QStringLiteral("pr.list"), {{QStringLiteral("spaceId"), space},
+                                                                {QStringLiteral("closed"), true}}))
+                 .value(QStringLiteral("prs")).toArray().size(), 0);
+
+    QCOMPARE(errorCodeOf(agent.request(QStringLiteral("pr.add"), {{QStringLiteral("spaceId"), otherSpace},
+                                                                  {QStringLiteral("url"), QStringLiteral("acme/demo-app#5")}})),
+             QStringLiteral("forbidden"));
+    QCOMPARE(errorKeyOf(agent.request(QStringLiteral("pr.list"), {{QStringLiteral("spaceId"), otherSpace}})),
+             QStringLiteral("outside_space"));
+
+    const QJsonObject foreign = resultOf(control.request(QStringLiteral("pr.add"),
+                                                         {{QStringLiteral("spaceId"), otherSpace},
+                                                          {QStringLiteral("url"), QStringLiteral("acme/demo-app#5")}}));
+    const QString foreignId = foreign.value(QStringLiteral("id")).toString();
+    QCOMPARE(errorKeyOf(agent.request(QStringLiteral("pr.remove"), {{QStringLiteral("prId"), foreignId}})),
+             QStringLiteral("outside_space"));
+    QVERIFY(!sawEvent(agent, QStringLiteral("pr.changed"), QStringLiteral("id"), foreignId));
+    QCOMPARE(resultOf(control.request(QStringLiteral("pr.list"), {{QStringLiteral("spaceId"), space}}))
+                 .value(QStringLiteral("prs")).toArray().size(), 1);
+
+    const QJsonObject seen = resultOf(agent.request(QStringLiteral("pr.seen"), {{QStringLiteral("prId"), prId}}));
+    QCOMPARE(seen.value(QStringLiteral("newComments")).toInt(), 0);
+    QVERIFY(seen.value(QStringLiteral("comments")).toArray().isEmpty());
+
+    QVERIFY(agent.request(QStringLiteral("pr.remove"), {{QStringLiteral("prId"), prId}}).contains(QStringLiteral("result")));
+    QVERIFY(waitUntil([&] { return sawEvent(control, QStringLiteral("pr.removed"), QStringLiteral("prId"), prId); }));
+    QCOMPARE(errorKeyOf(agent.request(QStringLiteral("pr.seen"), {{QStringLiteral("prId"), prId}})),
+             QStringLiteral("pull_request_not_found"));
+    QCOMPARE(resultOf(agent.request(QStringLiteral("pr.list"), {{QStringLiteral("spaceId"), space}}))
+                 .value(QStringLiteral("prs")).toArray().size(), 0);
+
+    QVERIFY(resultOf(control.request(QStringLiteral("pr.refresh"), {{QStringLiteral("spaceId"), space}})).isEmpty());
+    QCOMPARE(errorKeyOf(control.request(QStringLiteral("pr.refresh"), {{QStringLiteral("spaceId"), QStringLiteral("nope")}})),
+             QStringLiteral("space_not_found"));
+    QVERIFY(waitUntil([&] { return sawEvent(control, QStringLiteral("pr.syncError"), QStringLiteral("spaceId"), space); }));
+    QVERIFY(!sawEvent(agent, QStringLiteral("pr.syncError"), QStringLiteral("spaceId"), otherSpace));
+    QVERIFY(!sawEvent(agent, QStringLiteral("pr.changed"), QStringLiteral("spaceId"), otherSpace));
+}
+
+void TstServer::pullRequestsSurviveTerminalAndDieWithSpace()
+{
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
+    Harness harness;
+    TestClient control(harness.socketPath);
+    const QString space = createSpace(control, harness);
+    const Spawned a = spawnAgentTerminal(control, harness, space, QStringLiteral("a"));
+    const QString prId = resultOf(control.request(QStringLiteral("pr.add"),
+                                                  {{QStringLiteral("spaceId"), space},
+                                                   {QStringLiteral("url"), QStringLiteral("acme/demo-app#12")},
+                                                   {QStringLiteral("terminalId"), a.terminalId}}))
+                             .value(QStringLiteral("id")).toString();
+    QVERIFY(!prId.isEmpty());
+
+    QVERIFY(control.request(QStringLiteral("terminal.close"), {{QStringLiteral("terminalId"), a.terminalId}})
+                .contains(QStringLiteral("result")));
+    {
+        server::Store store(harness.dataDir);
+        const QList<server::StoredPullRequest> left = store.loadPullRequests(space, false);
+        QCOMPARE(left.size(), 1);
+        QCOMPARE(left.first().pullRequest.terminalId, QString());
+    }
+
+    QVERIFY(control.request(QStringLiteral("space.close"), {{QStringLiteral("spaceId"), space}}).contains(QStringLiteral("result")));
+    server::Store store(harness.dataDir);
+    QVERIFY(store.loadPullRequests(space, false).isEmpty());
 }
 
 void TstServer::identifiedAgentWorksOnlyItsOwnActivities()

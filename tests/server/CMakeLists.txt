@@ -1,6 +1,7 @@
 belka_add_test(tst_agentdetector SOURCES tst_agentdetector.cpp LIBS belka_server_core)
 belka_add_test(tst_store SOURCES tst_store.cpp LIBS belka_server_core)
 belka_add_test(tst_server SOURCES tst_server.cpp LIBS belka_server_core)
+belka_add_test(tst_prsync SOURCES tst_prsync.cpp LIBS belka_server_core)
 belka_add_test(tst_terminalsession SOURCES tst_terminalsession.cpp LIBS belka_server_core)
 belka_add_test(tst_attach SOURCES tst_attach.cpp LIBS belka_server_core)
 target_compile_definitions(tst_attach PRIVATE BELKA_SERVER_PATH="$<TARGET_FILE:belka-server>")
