@@ -188,10 +188,10 @@ MainWindow::MainWindow(backend::AgentBackend* backend, QWidget* parent) : QMainW
     m_tools->addWidget(m_board);
     m_settings = new SettingsView(m_backend, nullptr);
     m_tools->addWidget(m_settings);
-m_prs = new PrsView;
-m_prs->setBackend(m_backend);
-m_prs->setSnapshot(m_backend->snapshot());
-m_tools->addWidget(m_prs);
+    m_prs = new PrsView;
+    m_prs->setBackend(m_backend);
+    m_prs->setSnapshot(m_backend->snapshot());
+    m_tools->addWidget(m_prs);
     body->addWidget(m_tools, 1);
     body->setContentsMargins(0, 0, theme::islandGap, 0);
     outer->addLayout(body, 1);
