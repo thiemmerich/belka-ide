@@ -16,6 +16,7 @@
 #include <QLocalSocket>
 #include <QLockFile>
 #include <QPoint>
+#include <QPointer>
 #include <QRect>
 #include <QRegularExpression>
 
@@ -781,6 +782,10 @@ bool ControlServer::handleLine(QLocalSocket* socket, const QByteArray& line)
     if (method == QLatin1String("terminal.attach")) {
         return attachTerminal(socket, id, params);
     }
+    if (method == QLatin1String("pr.discover")) {
+        discoverPullRequests(socket, id, text(params, QStringLiteral("spaceId")));
+        return false;
+    }
     if (method == QLatin1String("events.subscribe")) {
         m_clients[socket].subscribed = true;
         updateWatching();
@@ -795,6 +800,25 @@ bool ControlServer::handleLine(QLocalSocket* socket, const QByteArray& line)
         emit shutdownRequested();
     }
     return false;
+}
+
+void ControlServer::discoverPullRequests(QLocalSocket* socket, const QJsonValue& id, const QString& spaceId)
+{
+    QPointer<ControlServer> self(this);
+    QPointer<QLocalSocket> target(socket);
+    m_state->discoverPullRequests(spaceId, [self, target, id](const Result<QList<protocol::PullRequestCandidate>>& result) {
+        if (!self || !target) {
+            return;
+        }
+        const Response response = mapped(result, [](const QList<protocol::PullRequestCandidate>& candidates) {
+            QJsonArray array;
+            for (const protocol::PullRequestCandidate& candidate : candidates) {
+                array.append(protocol::toJson(candidate));
+            }
+            return QJsonObject {{QStringLiteral("candidates"), array}};
+        });
+        self->send(target, envelope(id, response));
+    });
 }
 
 void ControlServer::identify(QLocalSocket* socket, const QJsonValue& id, const QJsonObject& params)

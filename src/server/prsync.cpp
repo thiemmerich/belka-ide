@@ -95,7 +95,8 @@ QString ghMessage(const ProcessResult& result)
 bool isNotWorkBranch(const QString& branch)
 {
     return branch.isEmpty() || branch == QLatin1String("HEAD") || branch == QLatin1String("main")
-           || branch == QLatin1String("master") || branch == QLatin1String("dev");
+           || branch == QLatin1String("master") || branch == QLatin1String("dev") || branch == QLatin1String("develop")
+           || branch.startsWith(QLatin1String("release")) || branch.startsWith(QLatin1String("staging"));
 }
 
 QString stateFrom(const QString& graphqlState)
@@ -325,6 +326,13 @@ struct PrSyncRun {
     QList<QString> repoOrder;
 };
 
+struct PrSyncSearch {
+    QList<PrSyncWorktree> worktrees;
+    PrSyncCandidates outcome;
+    QMap<QString, QString> defaultBranches;
+    PrSync::CandidatesHandler done;
+};
+
 PrSync::PrSync(QObject* parent) : QObject(parent), m_timer(new QTimer(this))
 {
     m_programOverride = QProcessEnvironment::systemEnvironment().value(QStringLiteral("BELKA_GH_PROGRAM"));
@@ -404,59 +412,138 @@ void PrSync::startNext()
         auto run = std::make_shared<PrSyncRun>();
         run->job = *job;
         run->outcome.spaceId = job->spaceId;
-        discover(run, 0);
+        fetch(run);
     }
 }
 
-void PrSync::discover(const std::shared_ptr<PrSyncRun>& run, int index)
+void PrSync::findCandidates(const QList<PrSyncWorktree>& worktrees, CandidatesHandler done)
 {
-    if (index >= run->job.worktrees.size()) {
-        fetch(run);
+    auto search = std::make_shared<PrSyncSearch>();
+    search->worktrees = worktrees;
+    search->done = std::move(done);
+    searchWorktree(search, 0);
+}
+
+void PrSync::searchWorktree(const std::shared_ptr<PrSyncSearch>& search, int index)
+{
+    if (index >= search->worktrees.size()) {
+        search->done(search->outcome);
         return;
     }
-    const PrSyncWorktree worktree = run->job.worktrees.at(index);
+    const PrSyncWorktree worktree = search->worktrees.at(index);
     QPointer<PrSync> self(this);
     runProcess(this, QStringLiteral("git"), {QStringLiteral("-C"), worktree.path, QStringLiteral("rev-parse"),
                                             QStringLiteral("--abbrev-ref"), QStringLiteral("HEAD")},
-               worktree.path, [self, run, index, worktree](const ProcessResult& branchResult) {
+               worktree.path, [self, search, index, worktree](const ProcessResult& branchResult) {
                    if (!self) {
                        return;
                    }
                    const QString branch = branchResult.out;
                    if (!branchResult.ok || isNotWorkBranch(branch)) {
-                       self->discover(run, index + 1);
+                       self->searchWorktree(search, index + 1);
+                       return;
+                   }
+                   self->resolveRepo(search, index, worktree, branch);
+               });
+}
+
+void PrSync::resolveRepo(const std::shared_ptr<PrSyncSearch>& search, int index, const PrSyncWorktree& worktree,
+                         const QString& branch)
+{
+    QPointer<PrSync> self(this);
+    runProcess(this, QStringLiteral("git"),
+               {QStringLiteral("-C"), worktree.path, QStringLiteral("rev-parse"), QStringLiteral("--path-format=absolute"),
+                QStringLiteral("--git-common-dir")},
+               worktree.path, [self, search, index, worktree, branch](const ProcessResult& commonResult) {
+                   if (!self) {
+                       return;
+                   }
+                   if (!commonResult.ok) {
+                       self->searchWorktree(search, index + 1);
+                       return;
+                   }
+                   const QString repoKey = commonResult.out;
+                   if (search->defaultBranches.contains(repoKey)) {
+                       self->listCandidate(search, index, worktree, branch, search->defaultBranches.value(repoKey));
                        return;
                    }
                    runProcess(self, self->ghProgram(),
-                              {QStringLiteral("pr"), QStringLiteral("list"), QStringLiteral("--head"), branch,
-                               QStringLiteral("--state"), QStringLiteral("open"), QStringLiteral("--json"),
-                               QStringLiteral("number,url"), QStringLiteral("--limit"), QStringLiteral("1")},
-                              worktree.path, [self, run, index, worktree](const ProcessResult& listResult) {
+                              {QStringLiteral("repo"), QStringLiteral("view"), QStringLiteral("--json"),
+                               QStringLiteral("defaultBranchRef")},
+                              worktree.path,
+                              [self, search, index, worktree, branch, repoKey](const ProcessResult& viewResult) {
                                   if (!self) {
                                       return;
                                   }
-                                  if (!listResult.ok) {
-                                      const QString code = ghErrorCode(listResult);
+                                  if (viewResult.ok) {
+                                      search->defaultBranches.insert(
+                                          repoKey, QJsonDocument::fromJson(viewResult.out.toUtf8()).object()
+                                                       .value(QStringLiteral("defaultBranchRef")).toObject()
+                                                       .value(QStringLiteral("name")).toString());
+                                  } else {
+                                      const QString code = ghErrorCode(viewResult);
                                       if (isFatalGhError(code)) {
-                                          run->outcome.errorCode = code;
-                                          run->outcome.errorMessage = ghMessage(listResult);
-                                          self->finish(run);
+                                          search->outcome.errorCode = code;
+                                          search->outcome.errorMessage = ghMessage(viewResult);
+                                          search->done(search->outcome);
                                           return;
                                       }
-                                  } else {
-                                      const QJsonArray found = QJsonDocument::fromJson(listResult.out.toUtf8()).array();
-                                      if (!found.isEmpty()) {
-                                          const QJsonObject item = found.first().toObject();
-                                          const QString url = item.value(QStringLiteral("url")).toString();
-                                          const std::optional<PullRequestRef> ref = parsePullRequestRef(url);
-                                          if (ref) {
-                                              run->outcome.discovered.append(
-                                                  PrSyncDiscovery {worktree.terminalId, ref->repo, ref->number, url});
-                                          }
-                                      }
+                                      search->defaultBranches.insert(repoKey, QString());
                                   }
-                                  self->discover(run, index + 1);
+                                  self->listCandidate(search, index, worktree, branch, search->defaultBranches.value(repoKey));
                               });
+               });
+}
+
+void PrSync::listCandidate(const std::shared_ptr<PrSyncSearch>& search, int index, const PrSyncWorktree& worktree,
+                           const QString& branch, const QString& defaultBranch)
+{
+    if (branch == defaultBranch) {
+        searchWorktree(search, index + 1);
+        return;
+    }
+    QPointer<PrSync> self(this);
+    runProcess(this, ghProgram(),
+               {QStringLiteral("pr"), QStringLiteral("list"), QStringLiteral("--head"), branch,
+                QStringLiteral("--state"), QStringLiteral("open"), QStringLiteral("--json"),
+                QStringLiteral("number,url,title,headRefName"), QStringLiteral("--limit"), QStringLiteral("1")},
+               worktree.path, [self, search, index, worktree](const ProcessResult& listResult) {
+                   if (!self) {
+                       return;
+                   }
+                   if (!listResult.ok) {
+                       const QString code = ghErrorCode(listResult);
+                       if (isFatalGhError(code)) {
+                           search->outcome.errorCode = code;
+                           search->outcome.errorMessage = ghMessage(listResult);
+                           search->done(search->outcome);
+                           return;
+                       }
+                       self->searchWorktree(search, index + 1);
+                       return;
+                   }
+                   const QJsonArray found = QJsonDocument::fromJson(listResult.out.toUtf8()).array();
+                   if (!found.isEmpty()) {
+                       const QJsonObject item = found.first().toObject();
+                       const QString url = item.value(QStringLiteral("url")).toString();
+                       const std::optional<PullRequestRef> ref = parsePullRequestRef(url);
+                       const bool seen = ref && std::any_of(search->outcome.candidates.cbegin(), search->outcome.candidates.cend(),
+                                                            [&ref](const protocol::PullRequestCandidate& known) {
+                                                                return known.repo == ref->repo && known.number == ref->number;
+                                                            });
+                       if (ref && !seen) {
+                           protocol::PullRequestCandidate candidate;
+                           candidate.terminalId = worktree.terminalId;
+                           candidate.agentName = worktree.agentName;
+                           candidate.repo = ref->repo;
+                           candidate.number = ref->number;
+                           candidate.url = url;
+                           candidate.title = item.value(QStringLiteral("title")).toString();
+                           candidate.headRef = item.value(QStringLiteral("headRefName")).toString();
+                           search->outcome.candidates.append(candidate);
+                       }
+                   }
+                   self->searchWorktree(search, index + 1);
                });
 }
 
@@ -473,9 +560,6 @@ void PrSync::fetch(const std::shared_ptr<PrSyncRun>& run)
     };
     for (const PrSyncTarget& target : run->job.targets) {
         add(target.repo, target.number);
-    }
-    for (const PrSyncDiscovery& discovery : run->outcome.discovered) {
-        add(discovery.repo, discovery.number);
     }
     fetchRepo(run, 0);
 }
