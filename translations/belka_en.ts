@@ -1524,6 +1524,10 @@ MIT license.</source>
         <translation>An environment to follow, coordinate and review coding agents.
 MIT license.</translation>
     </message>
+    <message>
+        <source>The agent of this PR is no longer open</source>
+        <translation>The agent of this PR is no longer open</translation>
+    </message>
 </context>
 <context>
     <name>belka::app::NameDialog</name>
@@ -1817,7 +1821,7 @@ MIT license.</translation>
     </message>
     <message>
         <source>This PR is already in this space&apos;s list.</source>
-        <translation>This PR is already in this space's list.</translation>
+        <translation>This PR is already in this space&apos;s list.</translation>
     </message>
     <message>
         <source>Could not read this PR. Use its URL or owner/repo#number.</source>

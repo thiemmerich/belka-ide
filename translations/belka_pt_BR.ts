@@ -1524,6 +1524,10 @@ MIT license.</source>
         <translation>Ambiente para acompanhar, coordenar e revisar agentes de código.
 Licença MIT.</translation>
     </message>
+    <message>
+        <source>The agent of this PR is no longer open</source>
+        <translation>O agente deste PR não está mais aberto</translation>
+    </message>
 </context>
 <context>
     <name>belka::app::NameDialog</name>

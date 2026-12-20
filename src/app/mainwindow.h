@@ -87,6 +87,7 @@ private:
     void updatePendingCount();
     void showCounterMenu(model::AgentStatus status);
     void sendReview(const QString& paneId);
+    void sendPullRequestToAgent(const belka::protocol::PullRequest& pr);
     QString agentName(const QString& paneId) const;
     QString connectionText() const;
     void updateConnectionLabel();

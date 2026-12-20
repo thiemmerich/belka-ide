@@ -27,6 +27,7 @@
 #include "review/commentpopover.h"
 #include "review/reviewsender.h"
 #include "review/reviewsession.h"
+#include "review/sendprdialog.h"
 #include "review/sendreviewdialog.h"
 
 #include <QApplication>
@@ -329,6 +330,7 @@ void MainWindow::connectBackend()
     connect(m_prs, &PrsView::statusMessage, this, [this](const QString& message) {
         showStatus(message);
     });
+    connect(m_prs, &PrsView::sendToAgentRequested, this, &MainWindow::sendPullRequestToAgent);
     connect(m_activity, &ActivityView::attentionChanged, this, [this](bool attention) {
         m_rail->setDot(ToolRail::Tool::Activity, attention, theme::statusDone);
     });
@@ -812,6 +814,24 @@ void MainWindow::sendReview(const QString& paneId)
     } else {
         m_sender->sendToPullRequest(dialog.pullRequestNumber(), m_review->pullRequestComments(paneId), worktree);
     }
+}
+
+void MainWindow::sendPullRequestToAgent(const protocol::PullRequest& pr)
+{
+    const model::Agent* agent = m_backend->snapshot().findAgent(pr.terminalId);
+    if (!agent) {
+        showStatus(tr("The agent of this PR is no longer open"), kStatusMessageMs);
+        return;
+    }
+    review::SendPrDialog dialog(pr, agent->title, this);
+    applyDialogFrame(&dialog, DialogSizing::Resizable, QStringLiteral("send-pr"));
+    if (dialog.exec() != QDialog::Accepted || dialog.prompt().isEmpty())
+        return;
+    const QString paneId = agent->paneId;
+    m_sender->sendToAgent(paneId, dialog.prompt(), agent->cwd);
+    m_backend->markPullRequestSeen(pr.id, [](bool, const protocol::PullRequest&, const QString&) {});
+    showTool(Tool::Console);
+    m_console->selectAgent(paneId);
 }
 
 QString MainWindow::agentName(const QString& paneId) const
