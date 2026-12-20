@@ -45,7 +45,7 @@ public:
 
 signals:
     void exited(int exitCode);
-    void statusChanged(const QString& agent, belka::protocol::Status status);
+    void statusChanged(const QString& agent, belka::protocol::Status status, const QString& blockedReason);
     void titleChanged(const QString& title);
     void foregroundCwdChanged(const QString& cwd);
 
@@ -63,6 +63,7 @@ private:
     QByteArray m_rawTail;
     QString m_agent;
     protocol::Status m_status = protocol::Status::Unknown;
+    QString m_blockedReason;
     QString m_title;
     QString m_foregroundCwd;
     protocol::Status m_reportedStatus = protocol::Status::Unknown;

@@ -73,6 +73,7 @@ QJsonObject toJson(const Terminal& terminal)
             {QStringLiteral("exitCode"), terminal.exitCode ? QJsonValue(*terminal.exitCode) : QJsonValue()},
             {QStringLiteral("agent"), orNull(terminal.agent)},
             {QStringLiteral("status"), statusToString(terminal.status)},
+            {QStringLiteral("blockedReason"), terminal.blockedReason},
             {QStringLiteral("agentSession"), orNull(terminal.agentSession)},
             {QStringLiteral("title"), terminal.title},
             {QStringLiteral("order"), terminal.order},
@@ -129,6 +130,7 @@ std::optional<Terminal> terminalFromJson(const QJsonObject& object)
         terminal.exitCode = exitCode.toInt();
     terminal.agent = object.value(QStringLiteral("agent")).toString();
     terminal.status = statusFromString(object.value(QStringLiteral("status")).toString());
+    terminal.blockedReason = object.value(QStringLiteral("blockedReason")).toString();
     terminal.agentSession = object.value(QStringLiteral("agentSession")).toString();
     terminal.title = object.value(QStringLiteral("title")).toString();
     terminal.order = object.value(QStringLiteral("order")).toInt();

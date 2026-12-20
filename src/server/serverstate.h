@@ -207,7 +207,7 @@ private:
     bool persist(const Entry& entry);
     bool useAgentCommand(Entry& entry, const QStringList& command);
     void onStatusChanged(const QString& terminalId, TerminalSession* session, const QString& agent,
-                         protocol::Status status);
+                         protocol::Status status, const QString& blockedReason);
     void onTitleChanged(const QString& terminalId, TerminalSession* session, const QString& title);
     void onForegroundCwdChanged(const QString& terminalId, TerminalSession* session, const QString& cwd);
     void onExited(const QString& terminalId, TerminalSession* session, int exitCode);

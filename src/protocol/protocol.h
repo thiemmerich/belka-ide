@@ -36,6 +36,7 @@ struct Terminal {
     std::optional<int> exitCode;
     QString agent;
     Status status = Status::Unknown;
+    QString blockedReason;
     QString agentSession;
     QString title;
     int order = 0;

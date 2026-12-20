@@ -300,12 +300,26 @@ bool bypassFlagIn(const QStringList& command)
     return false;
 }
 
+QStringList screenTail(const QStringList& screenLines)
+{
+    return screenLines.mid(qMax<qsizetype>(0, screenLines.size() - 15));
+}
+
+QString blockedReasonFromScreen(const QStringList& screenLines)
+{
+    const QStringList tail = screenTail(screenLines);
+    if (hasTrustDialog(tail))
+        return QStringLiteral("trust");
+    if (hasPermissionDialog(tail))
+        return QStringLiteral("permission");
+    return {};
+}
+
 protocol::Status claudeStatusFromScreen(const QStringList& screenLines, protocol::Status previous)
 {
-    const qsizetype first = qMax<qsizetype>(0, screenLines.size() - 15);
-    const QStringList tail = screenLines.mid(first);
+    const QStringList tail = screenTail(screenLines);
 
-    if (hasPermissionDialog(tail) || hasTrustDialog(tail))
+    if (!blockedReasonFromScreen(tail).isEmpty())
         return protocol::Status::Blocked;
 
     for (const QString& line : tail) {
@@ -323,6 +337,7 @@ AgentTracker::Update AgentTracker::observe(const QString& processName, const QSt
     m_agent = agentForProcess(processName);
     if (m_agent.isEmpty()) {
         m_status = protocol::Status::Unknown;
+        m_blockedReason.clear();
         m_reported = protocol::Status::Unknown;
         m_hasScreen = false;
         return {};
@@ -331,8 +346,9 @@ AgentTracker::Update AgentTracker::observe(const QString& processName, const QSt
     const protocol::Status fromScreen = statusFromScreen(screenLines, now);
     const bool reportIsFresh = m_reported != protocol::Status::Unknown && m_reportedAt.secsTo(now) < kReportWindowSeconds;
     m_status = reportIsFresh ? m_reported : fromScreen;
+    m_blockedReason = m_status == protocol::Status::Blocked ? blockedReasonFromScreen(screenLines) : QString();
 
-    return {m_agent, m_status};
+    return {m_agent, m_status, m_blockedReason};
 }
 
 protocol::Status AgentTracker::statusFromScreen(const QStringList& screenLines, const QDateTime& now)

@@ -577,6 +577,7 @@ Result<protocol::Terminal> ServerState::restartTerminal(const QString& terminalI
     it->terminal.alive = true;
     it->terminal.exitCode.reset();
     it->terminal.status = protocol::Status::Unknown;
+    it->terminal.blockedReason.clear();
     emit terminalUpdated(protocol::toJson(it->terminal));
     return R::success(it->terminal);
 }
@@ -1405,8 +1406,8 @@ TerminalSession* ServerState::launch(const protocol::Terminal& terminal, const Q
     connect(session, &TerminalSession::exited, this,
             [this, terminalId, session](int exitCode) { onExited(terminalId, session, exitCode); });
     connect(session, &TerminalSession::statusChanged, this,
-            [this, terminalId, session](const QString& agent, protocol::Status status) {
-                onStatusChanged(terminalId, session, agent, status);
+            [this, terminalId, session](const QString& agent, protocol::Status status, const QString& blockedReason) {
+                onStatusChanged(terminalId, session, agent, status, blockedReason);
             });
     connect(session, &TerminalSession::titleChanged, this,
             [this, terminalId, session](const QString& title) { onTitleChanged(terminalId, session, title); });
@@ -1441,26 +1442,34 @@ bool ServerState::persist(const Entry& entry)
 }
 
 void ServerState::onStatusChanged(const QString& terminalId, TerminalSession* session, const QString& agent,
-                                  protocol::Status status)
+                                  protocol::Status status, const QString& blockedReason)
 {
     auto it = m_terminals.find(terminalId);
     if (it == m_terminals.end() || it->session != session) {
         return;
     }
     const bool agentChanged = it->terminal.agent != agent;
-    if (!agentChanged && it->terminal.status == status) {
+    const bool statusChanged = it->terminal.status != status;
+    const bool reasonChanged = it->terminal.blockedReason != blockedReason;
+    if (!agentChanged && !statusChanged && !reasonChanged) {
         return;
     }
     it->terminal.agent = agent;
     it->terminal.status = status;
+    it->terminal.blockedReason = blockedReason;
     if (agentChanged && !persist(*it)) {
         log(QStringLiteral("falha ao gravar agente do terminal %1").arg(terminalId));
     }
-    emit terminalStatusChanged(QJsonObject {
-        {QStringLiteral("terminalId"), terminalId},
-        {QStringLiteral("status"), protocol::statusToString(status)},
-        {QStringLiteral("agent"), nullableText(agent)},
-    });
+    if (agentChanged || statusChanged) {
+        emit terminalStatusChanged(QJsonObject {
+            {QStringLiteral("terminalId"), terminalId},
+            {QStringLiteral("status"), protocol::statusToString(status)},
+            {QStringLiteral("agent"), nullableText(agent)},
+        });
+    }
+    if (reasonChanged) {
+        emit terminalUpdated(protocol::toJson(it->terminal));
+    }
 }
 
 void ServerState::setMcpConnected(const QString& terminalId, bool connected)
@@ -1536,6 +1545,7 @@ void ServerState::onExited(const QString& terminalId, TerminalSession* session, 
         it->terminal.alive = false;
         it->terminal.exitCode = exitCode;
         it->terminal.status = protocol::Status::Unknown;
+        it->terminal.blockedReason.clear();
         emit terminalUpdated(protocol::toJson(it->terminal));
         log(QStringLiteral("terminal %1 encerrou com código %2").arg(terminalId).arg(exitCode));
     }

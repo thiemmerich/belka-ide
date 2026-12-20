@@ -5,9 +5,11 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QJsonDocument>
 #include <QStringList>
+#include <QThread>
 
 #include <algorithm>
 
@@ -22,6 +24,8 @@ const QStringList kColors {QStringLiteral("yellow"), QStringLiteral("blue"), QSt
                            QStringLiteral("pink"), QStringLiteral("gray")};
 constexpr int kDefaultReadLines = 30;
 constexpr int kMaxReadLines = 200;
+constexpr int kStartupWaitMs = 8000;
+constexpr int kStartupPollMs = 500;
 
 QJsonObject response(const QJsonValue& id, const QJsonObject& result)
 {
@@ -797,6 +801,44 @@ void McpServer::startAgent(const QJsonObject& args, QString* text, bool* isError
     if (args.contains(QStringLiteral("command")))
         extra.insert(QStringLiteral("command"), args.value(QStringLiteral("command")).toString().trimmed());
     managerAction(QStringLiteral("agent.start"), args, QStringLiteral("Agent started: %1."), text, isError, extra);
+    if (*isError) {
+        return;
+    }
+    QString error;
+    const std::optional<protocol::Terminal> started = findAgent(args.value(QStringLiteral("name")).toString().trimmed(), &error);
+    if (!started) {
+        return;
+    }
+    if (const std::optional<protocol::Terminal> trusting = awaitFolderTrust(started->id)) {
+        const QString folder = trusting->foregroundCwd.isEmpty() ? trusting->cwd : trusting->foregroundCwd;
+        *text = QStringLiteral("Agent started, but Claude Code is asking whether to trust the folder %1. Ask the person to "
+                               "confirm it in the Belka window (Trust button) before sending anything.")
+                    .arg(folder);
+    }
+}
+
+std::optional<protocol::Terminal> McpServer::awaitFolderTrust(const QString& terminalId) const
+{
+    QElapsedTimer waited;
+    waited.start();
+    for (;;) {
+        QString error;
+        for (const protocol::Terminal& terminal : spaceTerminals(&error)) {
+            if (terminal.id != terminalId) {
+                continue;
+            }
+            if (terminal.blockedReason == QLatin1String("trust")) {
+                return terminal;
+            }
+            if (terminal.status == protocol::Status::Idle || terminal.status == protocol::Status::Working) {
+                return std::nullopt;
+            }
+        }
+        if (waited.elapsed() >= kStartupWaitMs) {
+            return std::nullopt;
+        }
+        QThread::msleep(kStartupPollMs);
+    }
 }
 
 void McpServer::stopAgent(const QJsonObject& args, QString* text, bool* isError) const
@@ -834,8 +876,12 @@ QString McpServer::agentLine(const protocol::Terminal& terminal) const
     if (terminal.manager) {
         name += QStringLiteral(" (manager)");
     }
+    QString status = statusLabel(terminal.status);
+    if (terminal.blockedReason == QLatin1String("trust")) {
+        status = QStringLiteral("bloqueado (confiar na pasta)");
+    }
     return QStringLiteral("[%1] %2 · %3 · %4 · %5")
-        .arg(terminal.id, name, statusLabel(terminal.status), terminal.agent.isEmpty() ? QStringLiteral("—") : terminal.agent,
+        .arg(terminal.id, name, status, terminal.agent.isEmpty() ? QStringLiteral("—") : terminal.agent,
              terminal.alive ? QStringLiteral("alive") : QStringLiteral("stopped"));
 }
 

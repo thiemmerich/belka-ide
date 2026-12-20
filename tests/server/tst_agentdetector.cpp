@@ -32,6 +32,12 @@ private slots:
     void fixtureBlocked() { QCOMPARE(claudeStatusFromScreen(fixtureLines("claude-blocked.txt"), Status::Unknown), Status::Blocked); }
     void fixtureIdle() { QCOMPARE(claudeStatusFromScreen(fixtureLines("claude-idle.txt"), Status::Unknown), Status::Idle); }
     void fixtureTrust() { QCOMPARE(claudeStatusFromScreen(fixtureLines("claude-trust.txt"), Status::Idle), Status::Blocked); }
+    void blockedReasonReadsTheDialog()
+    {
+        QCOMPARE(blockedReasonFromScreen(fixtureLines("claude-trust.txt")), QStringLiteral("trust"));
+        QCOMPARE(blockedReasonFromScreen(fixtureLines("claude-blocked.txt")), QStringLiteral("permission"));
+        QCOMPARE(blockedReasonFromScreen(fixtureLines("claude-idle.txt")), QString());
+    }
 
     void transitionWorkingToDoneToIdle()
     {

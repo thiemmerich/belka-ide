@@ -166,7 +166,10 @@ QString consoleStyleSheet()
                                    height: %17px; border: none; border-radius: 4px; }
         QTabBar#consoleTabs::tab:hover:!selected { background: %6; }
         QTabBar#consoleTabs::tab:selected { background: %5; color: #DFE1E5; border-bottom: 2px solid %8; }
-        QLabel#blockedBanner { background: %7; color: #1E2127; padding: 6px 12px; }
+        QLabel#blockedBanner, QWidget#trustBanner { background: %7; color: #1E2127; }
+        QLabel#blockedBanner { padding: 6px 12px; }
+        QLabel#trustBannerText { color: #1E2127; padding: 6px 12px; }
+        QPushButton#trustButton { background: #1E2127; color: #DFE1E5; border: none; border-radius: 4px; padding: 3px 12px; margin-right: 6px; }
         QWidget#shellBanner { background: #2B2D30; }
         QLabel#shellBannerText { color: #9DA0A8; padding: 6px 12px; }
         QToolButton#shellBannerClose { background: transparent; color: #9DA0A8; border: none; padding: 2px 8px; }
@@ -817,6 +820,9 @@ struct ConsoleView::Private {
     QTabBar* tabs = nullptr;
     QToolButton* plusButton = nullptr;
     QLabel* blockedBanner = nullptr;
+    QWidget* trustBanner = nullptr;
+    QPushButton* trustButton = nullptr;
+    QString trustPane;
     QWidget* shellBanner = nullptr;
     QToolButton* shellBannerClose = nullptr;
     bool shellNoticeDismissed = false;
@@ -1252,6 +1258,27 @@ struct ConsoleView::Private {
         }
     }
 
+    terminal::TerminalWidget* agentTerminal(const QString& pane) const
+    {
+        QWidget* view = agentViews.value(pane, nullptr);
+        return view ? view->findChild<terminal::TerminalWidget*>() : nullptr;
+    }
+
+    void confirmFolderTrust(const QString& pane)
+    {
+        terminal::TerminalWidget* term = agentTerminal(pane);
+        if (!term)
+            return;
+        term->typeText(QStringLiteral("1"));
+        QTimer::singleShot(700, q, [this, pane] {
+            const model::Agent* a = agent(pane);
+            if (!a || a->blockedReason != QLatin1String("trust"))
+                return;
+            if (terminal::TerminalWidget* t = agentTerminal(pane))
+                t->pressEnter();
+        });
+    }
+
     void focusAgentTerminal(const QString& pane)
     {
         QWidget* view = agentViews.value(pane, nullptr);
@@ -1521,7 +1548,10 @@ struct ConsoleView::Private {
         if (view)
             views->setCurrentWidget(view);
 
-        blockedBanner->setVisible(current && current->status == model::AgentStatus::Blocked);
+        const bool folderTrust = current && current->blockedReason == QLatin1String("trust");
+        trustPane = folderTrust ? paneId : QString();
+        trustBanner->setVisible(folderTrust);
+        blockedBanner->setVisible(current && current->status == model::AgentStatus::Blocked && !folderTrust);
 
         shellBanner->setVisible(!plain() && paneId.isEmpty() && hasWorkspace(workspaceId) && !shellNoticeDismissed);
 
@@ -1833,6 +1863,20 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     d->blockedBanner->setVisible(false);
     mainLayout->addWidget(d->blockedBanner);
 
+    d->trustBanner = new QWidget;
+    d->trustBanner->setObjectName(QStringLiteral("trustBanner"));
+    auto* trustLayout = new QHBoxLayout(d->trustBanner);
+    trustLayout->setContentsMargins(0, 0, 0, 0);
+    trustLayout->setSpacing(0);
+    auto* trustText = new QLabel(tr("Claude Code is asking whether to trust this folder."));
+    trustText->setObjectName(QStringLiteral("trustBannerText"));
+    d->trustButton = new QPushButton(tr("Trust"));
+    d->trustButton->setObjectName(QStringLiteral("trustButton"));
+    trustLayout->addWidget(trustText, 1);
+    trustLayout->addWidget(d->trustButton);
+    d->trustBanner->setVisible(false);
+    mainLayout->addWidget(d->trustBanner);
+
     d->shellBanner = styledWidget(QStringLiteral("shellBanner"));
     auto* shellBannerLayout = new QHBoxLayout(d->shellBanner);
     shellBannerLayout->setContentsMargins(0, 0, 4, 0);
@@ -2001,6 +2045,7 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
         hideMcpSetup(d->workspaceId);
         d->mcpBar->setVisible(false);
     });
+    connect(d->trustButton, &QPushButton::clicked, this, [this] { d->confirmFolderTrust(d->trustPane); });
     connect(d->shellBannerClose, &QToolButton::clicked, this, [this] {
         d->shellNoticeDismissed = true;
         d->shellBanner->setVisible(false);

@@ -1089,6 +1089,14 @@
         <source>Not now</source>
         <translation>Not now</translation>
     </message>
+    <message>
+        <source>Claude Code is asking whether to trust this folder.</source>
+        <translation>Claude Code is asking whether to trust this folder.</translation>
+    </message>
+    <message>
+        <source>Trust</source>
+        <translation>Trust</translation>
+    </message>
 </context>
 <context>
     <name>belka::app::GitToolView</name>
