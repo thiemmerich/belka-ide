@@ -265,6 +265,100 @@ std::optional<Activity> activityFromJson(const QJsonObject& object)
     return activity;
 }
 
+QJsonObject toJson(const PullRequest& pr)
+{
+    QJsonArray checks;
+    for (const PullRequestCheck& check : pr.checkList)
+        checks.append(QJsonObject{{QStringLiteral("name"), check.name},
+                                  {QStringLiteral("state"), check.state},
+                                  {QStringLiteral("url"), check.url},
+                                  {QStringLiteral("detail"), check.detail}});
+    QJsonArray reviews;
+    for (const PullRequestReview& review : pr.reviews)
+        reviews.append(QJsonObject{{QStringLiteral("author"), review.author},
+                                   {QStringLiteral("state"), review.state},
+                                   {QStringLiteral("submittedAt"), review.submittedAt}});
+    QJsonArray comments;
+    for (const PullRequestComment& comment : pr.comments)
+        comments.append(QJsonObject{{QStringLiteral("author"), comment.author},
+                                    {QStringLiteral("path"), comment.path},
+                                    {QStringLiteral("line"), comment.line},
+                                    {QStringLiteral("body"), comment.body},
+                                    {QStringLiteral("diffHunk"), comment.diffHunk},
+                                    {QStringLiteral("url"), comment.url},
+                                    {QStringLiteral("createdAt"), comment.createdAt}});
+    return {{QStringLiteral("id"), pr.id},
+            {QStringLiteral("spaceId"), pr.spaceId},
+            {QStringLiteral("terminalId"), pr.terminalId},
+            {QStringLiteral("repo"), pr.repo},
+            {QStringLiteral("number"), pr.number},
+            {QStringLiteral("url"), pr.url},
+            {QStringLiteral("title"), pr.title},
+            {QStringLiteral("headRef"), pr.headRef},
+            {QStringLiteral("baseRef"), pr.baseRef},
+            {QStringLiteral("state"), pr.state},
+            {QStringLiteral("draft"), pr.draft},
+            {QStringLiteral("mergeable"), pr.mergeable},
+            {QStringLiteral("checks"), pr.checks},
+            {QStringLiteral("checkList"), checks},
+            {QStringLiteral("review"), pr.review},
+            {QStringLiteral("reviews"), reviews},
+            {QStringLiteral("newComments"), pr.newComments},
+            {QStringLiteral("comments"), comments},
+            {QStringLiteral("updatedAt"), pr.updatedAt},
+            {QStringLiteral("syncedAt"), pr.syncedAt},
+            {QStringLiteral("closedAt"), pr.closedAt}};
+}
+
+std::optional<PullRequest> pullRequestFromJson(const QJsonObject& object)
+{
+    PullRequest pr;
+    pr.id = object.value(QStringLiteral("id")).toString();
+    pr.spaceId = object.value(QStringLiteral("spaceId")).toString();
+    if (pr.id.isEmpty() || pr.spaceId.isEmpty())
+        return std::nullopt;
+    pr.terminalId = object.value(QStringLiteral("terminalId")).toString();
+    pr.repo = object.value(QStringLiteral("repo")).toString();
+    pr.number = object.value(QStringLiteral("number")).toInt();
+    pr.url = object.value(QStringLiteral("url")).toString();
+    pr.title = object.value(QStringLiteral("title")).toString();
+    pr.headRef = object.value(QStringLiteral("headRef")).toString();
+    pr.baseRef = object.value(QStringLiteral("baseRef")).toString();
+    pr.state = object.value(QStringLiteral("state")).toString(QStringLiteral("open"));
+    pr.draft = object.value(QStringLiteral("draft")).toBool();
+    pr.mergeable = object.value(QStringLiteral("mergeable")).toString(QStringLiteral("unknown"));
+    pr.checks = object.value(QStringLiteral("checks")).toString(QStringLiteral("none"));
+    for (const QJsonValue& value : object.value(QStringLiteral("checkList")).toArray()) {
+        const QJsonObject item = value.toObject();
+        pr.checkList.append({item.value(QStringLiteral("name")).toString(),
+                             item.value(QStringLiteral("state")).toString(),
+                             item.value(QStringLiteral("url")).toString(),
+                             item.value(QStringLiteral("detail")).toString()});
+    }
+    pr.review = object.value(QStringLiteral("review")).toString(QStringLiteral("none"));
+    for (const QJsonValue& value : object.value(QStringLiteral("reviews")).toArray()) {
+        const QJsonObject item = value.toObject();
+        pr.reviews.append({item.value(QStringLiteral("author")).toString(),
+                           item.value(QStringLiteral("state")).toString(),
+                           item.value(QStringLiteral("submittedAt")).toString()});
+    }
+    pr.newComments = object.value(QStringLiteral("newComments")).toInt();
+    for (const QJsonValue& value : object.value(QStringLiteral("comments")).toArray()) {
+        const QJsonObject item = value.toObject();
+        pr.comments.append({item.value(QStringLiteral("author")).toString(),
+                            item.value(QStringLiteral("path")).toString(),
+                            item.value(QStringLiteral("line")).toInt(),
+                            item.value(QStringLiteral("body")).toString(),
+                            item.value(QStringLiteral("diffHunk")).toString(),
+                            item.value(QStringLiteral("url")).toString(),
+                            item.value(QStringLiteral("createdAt")).toString()});
+    }
+    pr.updatedAt = object.value(QStringLiteral("updatedAt")).toString();
+    pr.syncedAt = object.value(QStringLiteral("syncedAt")).toString();
+    pr.closedAt = object.value(QStringLiteral("closedAt")).toString();
+    return pr;
+}
+
 QJsonObject toJson(const AgentWorktree& worktree)
 {
     return {{QStringLiteral("terminalId"), worktree.terminalId},
