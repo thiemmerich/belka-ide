@@ -1738,10 +1738,11 @@ void ServerState::applyPullRequestSync(const PrSyncOutcome& outcome)
     if (!m_spaces.contains(spaceId)) {
         return;
     }
-    if (outcome.errorCode.isEmpty()) {
-        m_prSyncErrors.remove(spaceId);
-    } else if (m_prSyncErrors.value(spaceId) != outcome.errorCode) {
-        m_prSyncErrors.insert(spaceId, outcome.errorCode);
+    const bool hadError = m_prSyncErrors.remove(spaceId);
+    if (!outcome.errorCode.isEmpty()) {
+        m_prSyncErrors.insert(spaceId);
+    }
+    if (hadError || !outcome.errorCode.isEmpty()) {
         emit pullRequestSyncError(QJsonObject {{QStringLiteral("spaceId"), spaceId},
                                                {QStringLiteral("code"), outcome.errorCode},
                                                {QStringLiteral("message"), outcome.errorMessage}});
