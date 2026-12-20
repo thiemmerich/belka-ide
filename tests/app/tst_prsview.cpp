@@ -235,7 +235,7 @@ private slots:
         QStringList messages;
         QObject::connect(&view, &PrsView::statusMessage, &view,
                          [&messages](const QString& text) { messages.append(text); });
-        buttonWithText(&view, QStringLiteral("Find agents' PRs"))->click();
+        buttonWithText(&view, QStringLiteral("Find PRs"))->click();
         QCOMPARE(m_backend->discoverCalls, 1);
         QCOMPARE(messages, QStringList{QStringLiteral("No new PRs in the agents' worktrees")});
     }
@@ -260,7 +260,7 @@ private slots:
         PrsView view;
         view.setBackend(m_backend.get());
         view.selectSpace(QStringLiteral("ws1"));
-        buttonWithText(&view, QStringLiteral("Find agents' PRs"))->click();
+        buttonWithText(&view, QStringLiteral("Find PRs"))->click();
 
         QDialog* dialog = view.findChild<QDialog*>();
         QVERIFY(dialog);
@@ -283,7 +283,7 @@ private slots:
         PrsView view;
         view.setBackend(m_backend.get());
         view.selectSpace(QStringLiteral("ws1"));
-        buttonWithText(&view, QStringLiteral("Find agents' PRs"))->click();
+        buttonWithText(&view, QStringLiteral("Find PRs"))->click();
         QLabel* notice = nullptr;
         for (QLabel* label : view.findChildren<QLabel*>(QStringLiteral("prsNotice")))
             notice = label;

@@ -1844,10 +1844,6 @@ MIT license.</translation>
         <translation>Could not read this PR. Use its URL or owner/repo#number.</translation>
     </message>
     <message>
-        <source>Find agents&apos; PRs</source>
-        <translation>Find agents&apos; PRs</translation>
-    </message>
-    <message>
         <source>Look for open PRs of the branches in the agents&apos; worktrees</source>
         <translation>Look for open PRs of the branches in the agents&apos; worktrees</translation>
     </message>
@@ -1862,6 +1858,10 @@ MIT license.</translation>
     <message>
         <source>Add (%1)</source>
         <translation>Add (%1)</translation>
+    </message>
+    <message>
+        <source>Find PRs</source>
+        <translation>Find PRs</translation>
     </message>
 </context>
 <context>
