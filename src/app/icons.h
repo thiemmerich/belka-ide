@@ -29,6 +29,7 @@ enum class Icon {
     Board,
     List,
     Restart,
+    PullRequest,
 };
 
 QIcon icon(Icon which, const QColor& color, int size = 18);

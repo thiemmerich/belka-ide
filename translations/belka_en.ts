@@ -1623,6 +1623,208 @@ MIT license.</translation>
     </message>
 </context>
 <context>
+    <name>belka::app::PrsView</name>
+    <message>
+        <source>PRs need an updated belka-server.</source>
+        <translation>PRs need an updated belka-server.</translation>
+    </message>
+    <message>
+        <source>PRs</source>
+        <translation>PRs</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Refresh</translation>
+    </message>
+    <message>
+        <source>Add a PR by URL</source>
+        <translation>Add a PR by URL</translation>
+    </message>
+    <message>
+        <source>The GitHub CLI (gh) was not found. Install it to follow PRs.</source>
+        <translation>The GitHub CLI (gh) was not found. Install it to follow PRs.</translation>
+    </message>
+    <message>
+        <source>gh is not logged in. Run: gh auth login</source>
+        <translation>gh is not logged in. Run: gh auth login</translation>
+    </message>
+    <message>
+        <source>%1 open</source>
+        <translation>%1 open</translation>
+    </message>
+    <message>
+        <source>updated %1</source>
+        <translation>updated %1</translation>
+    </message>
+    <message>
+        <source>No open PR in this space. The agent adds one with add_pr when it opens a PR, or use the +.</source>
+        <translation>No open PR in this space. The agent adds one with add_pr when it opens a PR, or use the +.</translation>
+    </message>
+    <message>
+        <source>Closed (%1)</source>
+        <translation>Closed (%1)</translation>
+    </message>
+    <message>
+        <source>Select a PR to see its checks, reviews and comments.</source>
+        <translation>Select a PR to see its checks, reviews and comments.</translation>
+    </message>
+    <message>
+        <source>added by you</source>
+        <translation>added by you</translation>
+    </message>
+    <message>
+        <source>merged</source>
+        <translation>merged</translation>
+    </message>
+    <message>
+        <source>closed</source>
+        <translation>closed</translation>
+    </message>
+    <message>
+        <source>Reopen tracking</source>
+        <translation>Reopen tracking</translation>
+    </message>
+    <message>
+        <source>CI failed</source>
+        <translation>CI failed</translation>
+    </message>
+    <message>
+        <source>CI failed: %1</source>
+        <translation>CI failed: %1</translation>
+    </message>
+    <message>
+        <source>CI running (%1/%2)</source>
+        <translation>CI running (%1/%2)</translation>
+    </message>
+    <message>
+        <source>CI green</source>
+        <translation>CI green</translation>
+    </message>
+    <message>
+        <source>approved</source>
+        <translation>approved</translation>
+    </message>
+    <message>
+        <source>changes requested</source>
+        <translation>changes requested</translation>
+    </message>
+    <message>
+        <source>review pending</source>
+        <translation>review pending</translation>
+    </message>
+    <message>
+        <source>conflict with %1</source>
+        <translation>conflict with %1</translation>
+    </message>
+    <message>
+        <source>ready to merge</source>
+        <translation>ready to merge</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n new comment(s)</source>
+        <translation>
+            <numerusform>%n new comment</numerusform>
+            <numerusform>%n new comments</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>draft</source>
+        <translation>draft</translation>
+    </message>
+    <message>
+        <source>opened by %1</source>
+        <translation>opened by %1</translation>
+    </message>
+    <message>
+        <source>with conflict</source>
+        <translation>with conflict</translation>
+    </message>
+    <message>
+        <source>no conflict</source>
+        <translation>no conflict</translation>
+    </message>
+    <message>
+        <source>Send to agent…</source>
+        <translation>Send to agent…</translation>
+    </message>
+    <message>
+        <source>Added by you, so there is no agent to send it to.</source>
+        <translation>Added by you, so there is no agent to send it to.</translation>
+    </message>
+    <message>
+        <source>Open on GitHub</source>
+        <translation>Open on GitHub</translation>
+    </message>
+    <message>
+        <source>Mark as seen</source>
+        <translation>Mark as seen</translation>
+    </message>
+    <message>
+        <source>Remove from list</source>
+        <translation>Remove from list</translation>
+    </message>
+    <message>
+        <source>Checks · %1 failed, %2 passed</source>
+        <translation>Checks · %1 failed, %2 passed</translation>
+    </message>
+    <message>
+        <source>view log</source>
+        <translation>view log</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>Review</translation>
+    </message>
+    <message>
+        <source>commented</source>
+        <translation>commented</translation>
+    </message>
+    <message>
+        <source>pending</source>
+        <translation>pending</translation>
+    </message>
+    <message>
+        <source>Comments · %1 new</source>
+        <translation>Comments · %1 new</translation>
+    </message>
+    <message>
+        <source>new</source>
+        <translation>new</translation>
+    </message>
+    <message>
+        <source>Add PR</source>
+        <translation>Add PR</translation>
+    </message>
+    <message>
+        <source>PR URL or owner/repo#number</source>
+        <translation>PR URL or owner/repo#number</translation>
+    </message>
+    <message>
+        <source>%1 s ago</source>
+        <translation>%1 s ago</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>%1 min ago</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>%1 h ago</translation>
+    </message>
+    <message>
+        <source>%1 d ago</source>
+        <translation>%1 d ago</translation>
+    </message>
+    <message>
+        <source>This PR is already in this space&apos;s list.</source>
+        <translation>This PR is already in this space's list.</translation>
+    </message>
+    <message>
+        <source>Could not read this PR. Use its URL or owner/repo#number.</source>
+        <translation>Could not read this PR. Use its URL or owner/repo#number.</translation>
+    </message>
+</context>
+<context>
     <name>belka::app::SettingsView</name>
     <message>
         <source>Settings</source>
@@ -1964,6 +2166,10 @@ MIT license.</translation>
     <message>
         <source>Settings</source>
         <translation>Settings</translation>
+    </message>
+    <message>
+        <source>Pull requests</source>
+        <translation>Pull requests</translation>
     </message>
 </context>
 <context>
