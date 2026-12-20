@@ -975,6 +975,7 @@ struct ConsoleView::Private {
         for (terminal::TerminalWidget* term : q->findChildren<terminal::TerminalWidget*>())
             term->setFont(theme::monoFont(10));
         applyMetrics();
+        applyColumns();
         refresh();
         tree->doItemsLayout();
         tree->viewport()->update();
