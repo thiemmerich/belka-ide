@@ -76,6 +76,8 @@ struct ErrorText {
 
 constexpr ErrorText kErrorTexts[] = {
     {"space_name_empty", QT_TRANSLATE_NOOP("BelkaErrors", "space name is empty")},
+    {"gh_missing", QT_TRANSLATE_NOOP("BelkaErrors", "the GitHub CLI (gh) was not found")},
+    {"gh_auth", QT_TRANSLATE_NOOP("BelkaErrors", "gh is not logged in: run gh auth login")},
     {"space_folder_missing", QT_TRANSLATE_NOOP("BelkaErrors", "space folder does not exist")},
     {"id_generation_failed", QT_TRANSLATE_NOOP("BelkaErrors", "could not generate an id")},
     {"database_write_failed", QT_TRANSLATE_NOOP("BelkaErrors", "could not write to the database")},
@@ -277,6 +279,22 @@ void finishPullRequests(const QJsonObject& response, const PullRequestsDone& don
         }
     }
     done(true, prs, {});
+}
+
+void finishPullRequestCandidates(const QJsonObject& response, const PullRequestCandidatesDone& done)
+{
+    if (response.contains(QStringLiteral("error"))) {
+        done(false, {}, describe(response.value(QStringLiteral("error")).toObject()));
+        return;
+    }
+    QList<protocol::PullRequestCandidate> candidates;
+    for (const QJsonValue& value : response.value(QStringLiteral("result")).toObject()
+                                       .value(QStringLiteral("candidates")).toArray()) {
+        if (const auto candidate = protocol::pullRequestCandidateFromJson(value.toObject())) {
+            candidates.append(*candidate);
+        }
+    }
+    done(true, candidates, {});
 }
 
 void finishWorktrees(const QJsonObject& response, const WorktreesDone& done)
@@ -809,9 +827,20 @@ void BelkaBackend::listPullRequests(const QString& spaceId, bool closed, PullReq
             [done](const QJsonObject& response) { finishPullRequests(response, done); });
 }
 
-void BelkaBackend::addPullRequest(const QString& spaceId, const QString& url, PullRequestDone done)
+void BelkaBackend::discoverPullRequests(const QString& spaceId, PullRequestCandidatesDone done)
 {
-    request(QStringLiteral("pr.add"), {{QStringLiteral("spaceId"), spaceId}, {QStringLiteral("url"), url}},
+    request(QStringLiteral("pr.discover"), {{QStringLiteral("spaceId"), spaceId}},
+            [done](const QJsonObject& response) { finishPullRequestCandidates(response, done); });
+}
+
+void BelkaBackend::addPullRequest(const QString& spaceId, const QString& url, PullRequestDone done,
+                                  const QString& terminalId)
+{
+    QJsonObject params {{QStringLiteral("spaceId"), spaceId}, {QStringLiteral("url"), url}};
+    if (!terminalId.isEmpty()) {
+        params.insert(QStringLiteral("terminalId"), terminalId);
+    }
+    request(QStringLiteral("pr.add"), params,
             [done](const QJsonObject& response) { finishPullRequest(response, done); });
 }
 

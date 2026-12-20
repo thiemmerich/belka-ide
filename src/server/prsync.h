@@ -32,31 +32,30 @@ struct PrSyncTarget {
 
 struct PrSyncWorktree {
     QString terminalId;
+    QString agentName;
     QString path;
 };
 
 struct PrSyncJob {
     QString spaceId;
     QList<PrSyncTarget> targets;
-    QList<PrSyncWorktree> worktrees;
-};
-
-struct PrSyncDiscovery {
-    QString terminalId;
-    QString repo;
-    int number = 0;
-    QString url;
 };
 
 struct PrSyncOutcome {
     QString spaceId;
-    QList<PrSyncDiscovery> discovered;
     QList<protocol::PullRequest> pullRequests;
     QString errorCode;
     QString errorMessage;
 };
 
+struct PrSyncCandidates {
+    QList<protocol::PullRequestCandidate> candidates;
+    QString errorCode;
+    QString errorMessage;
+};
+
 struct PrSyncRun;
+struct PrSyncSearch;
 
 class PrSync : public QObject {
     Q_OBJECT
@@ -65,6 +64,7 @@ public:
     using JobProvider = std::function<std::optional<PrSyncJob>(const QString& spaceId)>;
     using SpacesProvider = std::function<QStringList()>;
     using ResultHandler = std::function<void(const PrSyncOutcome& outcome)>;
+    using CandidatesHandler = std::function<void(const PrSyncCandidates& candidates)>;
 
     explicit PrSync(QObject* parent = nullptr);
     ~PrSync() override;
@@ -77,10 +77,15 @@ public:
 
     void request(const QString& spaceId);
     void requestAll();
+    void findCandidates(const QList<PrSyncWorktree>& worktrees, CandidatesHandler done);
 
 private:
     void startNext();
-    void discover(const std::shared_ptr<PrSyncRun>& run, int index);
+    void searchWorktree(const std::shared_ptr<PrSyncSearch>& search, int index);
+    void resolveRepo(const std::shared_ptr<PrSyncSearch>& search, int index, const PrSyncWorktree& worktree,
+                     const QString& branch);
+    void listCandidate(const std::shared_ptr<PrSyncSearch>& search, int index, const PrSyncWorktree& worktree,
+                       const QString& branch, const QString& defaultBranch);
     void fetch(const std::shared_ptr<PrSyncRun>& run);
     void fetchRepo(const std::shared_ptr<PrSyncRun>& run, int index);
     void finish(const std::shared_ptr<PrSyncRun>& run);

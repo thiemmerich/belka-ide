@@ -253,7 +253,8 @@ Pull requests acompanhados por space (ferramenta PRs). Ficam no servidor e são 
 | Método | Parâmetros | Resposta |
 |---|---|---|
 | `pr.list` | `{ "spaceId", "closed"?: false }` | `{ "prs": [PullRequest] }`; sem `closed`, os abertos (inclui os reabertos ainda não sincronizados); com `closed: true`, os fechados e mesclados, do mais recente para o mais antigo |
-| `pr.add` | `{ "spaceId", "url", "terminalId"? }` | `PullRequest`; `url` é `https://github.com/dono/repo/pull/12` (com ou sem `/files`, `#` ou `?`) ou `dono/repo#12`; `invalid_pr_ref` se não reconhece; `already_tracked` se o space já acompanha esse PR; dispara sincronização imediata. Conexão identificada usa o próprio terminal como dono, ignorando `terminalId` |
+| `pr.add` | `{ "spaceId", "url", "terminalId"? }` | `PullRequest`; `url` é `https://github.com/dono/repo/pull/12` (com ou sem `/files`, `#` ou `?`) ou `dono/repo#12`; `invalid_pr_ref` se não reconhece; `already_tracked` se o space já acompanha esse PR; dispara sincronização imediata. Conexão identificada usa o próprio terminal como dono, ignorando `terminalId`; a janela (sem identificação) pode passar `terminalId` para dar o PR a um terminal do space |
+| `pr.discover` | `{ "spaceId" }` | `{ "candidates": [PullRequestCandidate] }`; só lê, não registra nada. Para cada worktree informada com branch de trabalho, roda `gh pr list --head <branch> --state open` e devolve os PRs achados que o space ainda não acompanha. Sem worktree informada, lista vazia. Erro de `gh` (`gh_missing`, `gh_auth`, `gh_failed`) vem como erro do método. Conexão identificada recebe só o próprio space |
 | `pr.remove` | `{ "prId" }` | `{}`; deixa de acompanhar o PR |
 | `pr.seen` | `{ "prId" }` | `PullRequest`; zera `newComments` e limpa a lista de comentários novos, e marca `lastSeenAt` com o instante atual |
 | `pr.reopen` | `{ "prId" }` | `PullRequest`; PR fechado volta para a lista de abertos. Se ele continuar mesclado ou fechado no GitHub, sai da lista de abertos na sincronização seguinte. Em PR já aberto, não faz nada |
@@ -275,7 +276,8 @@ PullRequest { "id": "p1", "spaceId": "s1", "terminalId": "t1", "repo": "acme/dem
 
 - Ids no formato `p1`, `p2`…
 - Sincronização: a cada 60 s se há janela conectada, senão a cada 300 s; `pr.add` e `pr.refresh` disparam uma na hora. Uma por vez. Um GraphQL por repositório, com alias por número (`gh api graphql`).
-- A worktree do space também descobre PR: a cada sincronização, cada worktree com branch que não é `main`, `master`, `dev` ou `HEAD` roda `gh pr list --head <branch> --state open`; achou PR ainda não acompanhado, acompanha com o terminal dono dessa worktree.
+- A sincronização não procura PR novo. A busca nas worktrees é o `pr.discover`, sob demanda. Uma branch é de trabalho quando não é `HEAD`, `main`, `master`, `dev`, `develop`, nem começa com `release` ou `staging`. Também fica de fora a branch padrão do repositório, que o servidor lê com `gh repo view` uma vez por repositório (cache por pasta `.git` comum).
+- `PullRequestCandidate`: `{ "terminalId", "agentName", "repo", "number", "url", "title", "headRef" }`. Candidato é só sugestão: a janela registra o escolhido com `pr.add` e o `terminalId` do candidato.
 - `newComments` conta só comentários criados depois de `lastSeenAt` (o instante do `pr.add` ou do último `pr.seen`).
 - PR fechado ou mesclado há mais de 7 dias (`closedAt`) sai do banco na sincronização, com `pr.removed`.
 - Escopo, para conexão identificada: `pr.list`, `pr.add`, `pr.refresh` só do próprio space; `pr.remove`, `pr.seen`, `pr.reopen` só de PR do próprio space; caso contrário `forbidden` com `outside_space`. Eventos `pr.*` chegam só às conexões identificadas do mesmo space. A janela tem acesso total.

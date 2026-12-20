@@ -359,6 +359,32 @@ std::optional<PullRequest> pullRequestFromJson(const QJsonObject& object)
     return pr;
 }
 
+QJsonObject toJson(const PullRequestCandidate& candidate)
+{
+    return {{QStringLiteral("terminalId"), candidate.terminalId},
+            {QStringLiteral("agentName"), candidate.agentName},
+            {QStringLiteral("repo"), candidate.repo},
+            {QStringLiteral("number"), candidate.number},
+            {QStringLiteral("url"), candidate.url},
+            {QStringLiteral("title"), candidate.title},
+            {QStringLiteral("headRef"), candidate.headRef}};
+}
+
+std::optional<PullRequestCandidate> pullRequestCandidateFromJson(const QJsonObject& object)
+{
+    PullRequestCandidate candidate;
+    candidate.terminalId = object.value(QStringLiteral("terminalId")).toString();
+    candidate.agentName = object.value(QStringLiteral("agentName")).toString();
+    candidate.repo = object.value(QStringLiteral("repo")).toString();
+    candidate.number = object.value(QStringLiteral("number")).toInt();
+    candidate.url = object.value(QStringLiteral("url")).toString();
+    candidate.title = object.value(QStringLiteral("title")).toString();
+    candidate.headRef = object.value(QStringLiteral("headRef")).toString();
+    if (candidate.repo.isEmpty() || candidate.number <= 0)
+        return std::nullopt;
+    return candidate;
+}
+
 QJsonObject toJson(const AgentWorktree& worktree)
 {
     return {{QStringLiteral("terminalId"), worktree.terminalId},

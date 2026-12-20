@@ -3,7 +3,9 @@
 #include "model/modeltypes.h"
 #include "protocol/protocol.h"
 
+#include <QCheckBox>
 #include <QDateTime>
+#include <QDialog>
 #include <QDir>
 #include <QLabel>
 #include <QList>
@@ -74,9 +76,21 @@ public:
         done(true, prs, {});
     }
 
-    void addPullRequest(const QString& spaceId, const QString& url, belka::backend::PullRequestDone done) override
+    void discoverPullRequests(const QString&, belka::backend::PullRequestCandidatesDone done) override
+    {
+        ++discoverCalls;
+        if (!discoverError.isEmpty()) {
+            done(false, {}, discoverError);
+            return;
+        }
+        done(true, candidates, {});
+    }
+
+    void addPullRequest(const QString& spaceId, const QString& url, belka::backend::PullRequestDone done,
+                        const QString& terminalId) override
     {
         addedUrls.append(url);
+        addedTerminals.append(terminalId);
         PullRequest added = makePr(QStringLiteral("pr-added"), QStringLiteral("open"), QString());
         added.spaceId = spaceId;
         prs.append(added);
@@ -96,6 +110,10 @@ public:
     }
 
     QList<PullRequest> prs;
+    QList<belka::protocol::PullRequestCandidate> candidates;
+    QString discoverError;
+    int discoverCalls = 0;
+    QStringList addedTerminals;
     QStringList addedUrls;
     QStringList seenIds;
     QStringList removedIds;
@@ -207,6 +225,71 @@ private slots:
         view.selectSpace(QStringLiteral("ws1"));
         view.addByUrl(QStringLiteral("  https://github.com/acme/demo-app/pull/1  "));
         QCOMPARE(m_backend->addedUrls, QStringList{QStringLiteral("https://github.com/acme/demo-app/pull/1")});
+    }
+
+    void findAgentPullRequestsWithoutCandidatesShowsMessage()
+    {
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+        QStringList messages;
+        QObject::connect(&view, &PrsView::statusMessage, &view,
+                         [&messages](const QString& text) { messages.append(text); });
+        buttonWithText(&view, QStringLiteral("Find agents' PRs"))->click();
+        QCOMPARE(m_backend->discoverCalls, 1);
+        QCOMPARE(messages, QStringList{QStringLiteral("No new PRs in the agents' worktrees")});
+    }
+
+    void findAgentPullRequestsConfirmAddsOnlyCheckedCandidates()
+    {
+        belka::protocol::PullRequestCandidate first;
+        first.terminalId = QStringLiteral("p1");
+        first.agentName = QStringLiteral("worker1");
+        first.repo = QStringLiteral("acme/demo-app");
+        first.number = 1;
+        first.url = QStringLiteral("https://github.com/acme/demo-app/pull/1");
+        first.title = QStringLiteral("Add demo feature");
+        first.headRef = QStringLiteral("feat/demo");
+        belka::protocol::PullRequestCandidate second = first;
+        second.terminalId = QStringLiteral("p2");
+        second.number = 2;
+        second.url = QStringLiteral("https://github.com/octo/tools/pull/2");
+        second.repo = QStringLiteral("octo/tools");
+        m_backend->candidates = {first, second};
+
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+        buttonWithText(&view, QStringLiteral("Find agents' PRs"))->click();
+
+        QDialog* dialog = view.findChild<QDialog*>();
+        QVERIFY(dialog);
+        QList<QCheckBox*> boxes = dialog->findChildren<QCheckBox*>();
+        QCOMPARE(boxes.size(), 2);
+        QVERIFY(boxes.at(0)->text().contains(QStringLiteral("acme/demo-app#1")));
+        boxes.at(1)->setChecked(false);
+        QPushButton* confirm = dialog->findChild<QPushButton*>(QStringLiteral("primary"));
+        QVERIFY(confirm);
+        QCOMPARE(confirm->text(), QStringLiteral("Add (1)"));
+        confirm->click();
+
+        QCOMPARE(m_backend->addedUrls, QStringList{QStringLiteral("https://github.com/acme/demo-app/pull/1")});
+        QCOMPARE(m_backend->addedTerminals, QStringList{QStringLiteral("p1")});
+    }
+
+    void findAgentPullRequestsErrorShowsNotice()
+    {
+        m_backend->discoverError = QStringLiteral("gh is not logged in: run gh auth login");
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+        buttonWithText(&view, QStringLiteral("Find agents' PRs"))->click();
+        QLabel* notice = nullptr;
+        for (QLabel* label : view.findChildren<QLabel*>(QStringLiteral("prsNotice")))
+            notice = label;
+        QVERIFY(notice);
+        QVERIFY(!notice->isHidden());
+        QVERIFY(notice->text().contains(QStringLiteral("gh auth login")));
     }
 
     void markSeenAndRemoveCallBackend()

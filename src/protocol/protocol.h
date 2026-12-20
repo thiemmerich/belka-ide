@@ -139,6 +139,16 @@ struct PullRequest {
     QString closedAt;
 };
 
+struct PullRequestCandidate {
+    QString terminalId;
+    QString agentName;
+    QString repo;
+    int number = 0;
+    QString url;
+    QString title;
+    QString headRef;
+};
+
 struct Snapshot {
     QList<Space> spaces;
     QList<Terminal> terminals;
@@ -158,6 +168,8 @@ QJsonObject toJson(const Activity& activity);
 std::optional<Activity> activityFromJson(const QJsonObject& object);
 QJsonObject toJson(const PullRequest& pr);
 std::optional<PullRequest> pullRequestFromJson(const QJsonObject& object);
+QJsonObject toJson(const PullRequestCandidate& candidate);
+std::optional<PullRequestCandidate> pullRequestCandidateFromJson(const QJsonObject& object);
 
 QString defaultSocketPath();
 QString defaultDataDir();

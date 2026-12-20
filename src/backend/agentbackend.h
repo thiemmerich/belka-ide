@@ -19,6 +19,8 @@ using ActivitiesDone = std::function<void(bool ok, const QList<protocol::Activit
 using ActivityDone = std::function<void(bool ok, const protocol::Activity& activity, const QString& error)>;
 using PullRequestsDone = std::function<void(bool ok, const QList<protocol::PullRequest>& prs, const QString& error)>;
 using PullRequestDone = std::function<void(bool ok, const protocol::PullRequest& pr, const QString& error)>;
+using PullRequestCandidatesDone =
+    std::function<void(bool ok, const QList<protocol::PullRequestCandidate>& candidates, const QString& error)>;
 using Done = std::function<void(bool ok, const QString& id, const QString& error)>;
 
 class AgentBackend : public QObject {
@@ -139,9 +141,15 @@ public:
         Q_UNUSED(spaceId); Q_UNUSED(closed);
         done(false, {}, unsupported());
     }
-    virtual void addPullRequest(const QString& spaceId, const QString& url, PullRequestDone done)
+    virtual void discoverPullRequests(const QString& spaceId, PullRequestCandidatesDone done)
     {
-        Q_UNUSED(spaceId); Q_UNUSED(url);
+        Q_UNUSED(spaceId);
+        done(false, {}, unsupported());
+    }
+    virtual void addPullRequest(const QString& spaceId, const QString& url, PullRequestDone done,
+                                const QString& terminalId = {})
+    {
+        Q_UNUSED(spaceId); Q_UNUSED(url); Q_UNUSED(terminalId);
         done(false, {}, unsupported());
     }
     virtual void removePullRequest(const QString& prId, Done done) { Q_UNUSED(prId); done(false, {}, unsupported()); }

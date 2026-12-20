@@ -1659,6 +1659,41 @@ Result<Empty> ServerState::refreshPullRequests(const QString& spaceId)
     return R::success({});
 }
 
+void ServerState::discoverPullRequests(const QString& spaceId, PullRequestCandidatesDone done)
+{
+    using R = Result<QList<protocol::PullRequestCandidate>>;
+    if (!m_spaces.contains(spaceId)) {
+        done(R::failure(QStringLiteral("not_found"), QStringLiteral("space_not_found"), QStringLiteral("space not found")));
+        return;
+    }
+    if (!m_prSync) {
+        done(R::failure(QStringLiteral("internal"), QStringLiteral("sync_unavailable"), QStringLiteral("pull request sync is not running")));
+        return;
+    }
+    QList<PrSyncWorktree> worktrees;
+    for (const protocol::AgentWorktree& worktree : m_store->loadAgentWorktreesOfSpace(spaceId)) {
+        const auto owner = m_terminals.constFind(worktree.terminalId);
+        QString agentName;
+        if (owner != m_terminals.constEnd()) {
+            agentName = owner->terminal.name.isEmpty() ? owner->terminal.agent : owner->terminal.name;
+        }
+        worktrees.append(PrSyncWorktree {worktree.terminalId, agentName, worktree.path});
+    }
+    m_prSync->findCandidates(worktrees, [this, spaceId, done](const PrSyncCandidates& found) {
+        if (!found.errorCode.isEmpty()) {
+            done(R::failure(QStringLiteral("unavailable"), found.errorCode, found.errorMessage));
+            return;
+        }
+        QList<protocol::PullRequestCandidate> candidates;
+        for (const protocol::PullRequestCandidate& candidate : found.candidates) {
+            if (!m_store->findPullRequest(spaceId, candidate.repo, candidate.number)) {
+                candidates.append(candidate);
+            }
+        }
+        done(R::success(candidates));
+    });
+}
+
 void ServerState::setPullRequestWatching(bool watching)
 {
     if (m_prSync) {
@@ -1684,9 +1719,6 @@ std::optional<PrSyncJob> ServerState::pullRequestJob(const QString& spaceId) con
             job.targets.append(PrSyncTarget {stored.pullRequest.repo, stored.pullRequest.number});
         }
     }
-    for (const protocol::AgentWorktree& worktree : m_store->loadAgentWorktreesOfSpace(spaceId)) {
-        job.worktrees.append(PrSyncWorktree {worktree.terminalId, worktree.path});
-    }
     return job;
 }
 
@@ -1705,22 +1737,6 @@ void ServerState::applyPullRequestSync(const PrSyncOutcome& outcome)
                                                {QStringLiteral("message"), outcome.errorMessage}});
     }
     const QString now = nowIso();
-    for (const PrSyncDiscovery& found : outcome.discovered) {
-        if (m_store->findPullRequest(spaceId, found.repo, found.number)) {
-            continue;
-        }
-        StoredPullRequest stub;
-        stub.pullRequest.id = m_store->nextId(QStringLiteral("p"));
-        stub.pullRequest.spaceId = spaceId;
-        stub.pullRequest.terminalId = found.terminalId;
-        stub.pullRequest.repo = found.repo;
-        stub.pullRequest.number = found.number;
-        stub.pullRequest.url = found.url;
-        stub.lastSeenAt = now;
-        if (!stub.pullRequest.id.isEmpty() && m_store->savePullRequest(stub)) {
-            emit pullRequestChanged(protocol::toJson(stub.pullRequest));
-        }
-    }
     for (const protocol::PullRequest& fetched : outcome.pullRequests) {
         const std::optional<StoredPullRequest> existing = m_store->findPullRequest(spaceId, fetched.repo, fetched.number);
         if (!existing) {

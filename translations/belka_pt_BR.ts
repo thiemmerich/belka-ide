@@ -264,6 +264,14 @@
         <source>command turns off the agent&apos;s permission prompts; only the window can start it that way</source>
         <translation>o comando desliga os pedidos de permissão do agente; só a janela pode iniciá-lo assim</translation>
     </message>
+    <message>
+        <source>the GitHub CLI (gh) was not found</source>
+        <translation>o GitHub CLI (gh) não foi encontrado</translation>
+    </message>
+    <message>
+        <source>gh is not logged in: run gh auth login</source>
+        <translation>gh não está logado: rode gh auth login</translation>
+    </message>
 </context>
 <context>
     <name>CLI</name>
@@ -1826,6 +1834,26 @@ Licença MIT.</translation>
     <message>
         <source>Could not read this PR. Use its URL or owner/repo#number.</source>
         <translation>Não foi possível ler este PR. Use a URL ou owner/repo#número.</translation>
+    </message>
+    <message>
+        <source>Find agents&apos; PRs</source>
+        <translation>Buscar PRs dos agentes</translation>
+    </message>
+    <message>
+        <source>Look for open PRs of the branches in the agents&apos; worktrees</source>
+        <translation>Procura PRs abertos das branches nas worktrees dos agentes</translation>
+    </message>
+    <message>
+        <source>No new PRs in the agents&apos; worktrees</source>
+        <translation>Nenhum PR novo nas worktrees dos agentes</translation>
+    </message>
+    <message>
+        <source>PRs in the agents&apos; worktrees</source>
+        <translation>PRs nas worktrees dos agentes</translation>
+    </message>
+    <message>
+        <source>Add (%1)</source>
+        <translation>Adicionar (%1)</translation>
     </message>
 </context>
 <context>
