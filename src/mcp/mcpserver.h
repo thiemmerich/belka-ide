@@ -63,6 +63,7 @@ private:
     QString agentLine(const protocol::Terminal& terminal) const;
     QList<protocol::Terminal> spaceTerminals(QString* error) const;
     std::optional<protocol::Terminal> findAgent(const QString& name, QString* error) const;
+    std::optional<protocol::Terminal> awaitFolderTrust(const QString& terminalId) const;
     static QString activityFailure(const QString& code, const QString& message);
     static QString worktreeFailure(const QString& code, const QString& message, const QString& path);
     Actors actors() const;

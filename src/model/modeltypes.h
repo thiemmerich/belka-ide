@@ -37,6 +37,7 @@ struct Agent {
     bool mcpConnected = false;
     bool manager = false;
     QString agentCommand;
+    QString blockedReason;
 };
 
 struct Snapshot {

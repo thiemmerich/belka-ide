@@ -204,6 +204,7 @@ void TerminalSession::observe(const QDateTime& now)
 
     QString agent = update.agent;
     protocol::Status status = update.status;
+    QString blockedReason = update.blockedReason;
     if (m_reportedAt.isValid() && m_reportedAt.msecsTo(now) < kReportWindowMs) {
         status = m_reportedStatus;
         if (agent.isEmpty()) {
@@ -213,10 +214,14 @@ void TerminalSession::observe(const QDateTime& now)
     if (agent.isEmpty()) {
         status = protocol::Status::Unknown;
     }
-    if (agent != m_agent || status != m_status) {
+    if (status != protocol::Status::Blocked) {
+        blockedReason.clear();
+    }
+    if (agent != m_agent || status != m_status || blockedReason != m_blockedReason) {
         m_agent = agent;
         m_status = status;
-        emit statusChanged(agent, status);
+        m_blockedReason = blockedReason;
+        emit statusChanged(agent, status, blockedReason);
     }
 
     const QString title = m_screen.title();

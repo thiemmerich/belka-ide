@@ -1159,14 +1159,27 @@ void TerminalWidget::inputMethodEvent(QInputMethodEvent* event)
 {
     const QString commit = event->commitString();
     if (!commit.isEmpty()) {
-        d->scrollOffset = 0;
-        d->echoPending = true;
-        for (const auto codepoint : commit.toUcs4()) {
-            vterm_keyboard_unichar(d->vt, static_cast<uint32_t>(codepoint), VTERM_MOD_NONE);
-        }
-        update();
+        typeText(commit);
     }
     event->accept();
+}
+
+void TerminalWidget::typeText(const QString& text)
+{
+    d->scrollOffset = 0;
+    d->echoPending = true;
+    for (const auto codepoint : text.toUcs4()) {
+        vterm_keyboard_unichar(d->vt, static_cast<uint32_t>(codepoint), VTERM_MOD_NONE);
+    }
+    update();
+}
+
+void TerminalWidget::pressEnter()
+{
+    d->scrollOffset = 0;
+    d->echoPending = true;
+    vterm_keyboard_key(d->vt, VTERM_KEY_ENTER, VTERM_MOD_NONE);
+    update();
 }
 
 QVariant TerminalWidget::inputMethodQuery(Qt::InputMethodQuery query) const

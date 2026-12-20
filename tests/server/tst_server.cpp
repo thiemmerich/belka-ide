@@ -2406,7 +2406,7 @@ void TstServer::statusIsNotThrottledDuringTitleBurst()
     for (int i = 0; i < 5; ++i) {
         emit session->titleChanged(QStringLiteral("rajada %1").arg(i));
     }
-    emit session->statusChanged(QStringLiteral("claude"), protocol::Status::Working);
+    emit session->statusChanged(QStringLiteral("claude"), protocol::Status::Working, QString());
     QVERIFY(waitUntil([&] {
         return sawEvent(client, QStringLiteral("terminal.status_changed"), QStringLiteral("terminalId"), terminalId);
     }, 300));

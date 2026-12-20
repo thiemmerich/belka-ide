@@ -30,6 +30,8 @@ public:
     int scrollbackLines() const;
     int scrollOffset() const;
     void feed(const QByteArray& bytes);
+    void typeText(const QString& text);
+    void pressEnter();
 
 signals:
     void finished(int exitCode);

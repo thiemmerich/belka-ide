@@ -223,6 +223,7 @@ private slots:
     void activityLineWithoutChanges();
     void activityButtonSnapshot111();
     void blockedBannerFollowsStatus();
+    void folderTrustBannerReplacesPermissionLine();
     void shellBannerFollowsSelection();
     void shellSnapshot();
     void snapshotWithoutCurrentPane();
@@ -467,7 +468,7 @@ void TestConsoleView::reviewBarAndButton()
     QVERIFY(label);
     QVERIFY(label->isVisibleTo(&view));
 
-    auto* button = view.findChild<QPushButton*>();
+    auto* button = view.findChild<QPushButton*>(QStringLiteral("reviewButton"));
     QVERIFY(button);
     QSignalSpy reviewSpy(&view, &ConsoleView::reviewRequested);
     QTest::mouseClick(button, Qt::LeftButton);
@@ -600,6 +601,36 @@ void TestConsoleView::blockedBannerFollowsStatus()
 
     view.setAgentStatus(QStringLiteral("w1:p2"), model::AgentStatus::Idle);
     QVERIFY(!banner->isVisibleTo(&view));
+}
+
+void TestConsoleView::folderTrustBannerReplacesPermissionLine()
+{
+    ConsoleView view;
+    view.setAttachEnabled(false);
+    model::Snapshot snapshot = makeSnapshot();
+    for (model::Agent& a : snapshot.agents) {
+        if (a.paneId == QStringLiteral("w1:p2")) {
+            a.status = model::AgentStatus::Blocked;
+            a.blockedReason = QStringLiteral("trust");
+        }
+    }
+    view.setSnapshot(snapshot);
+    view.selectAgent(QStringLiteral("w1:p2"));
+
+    auto* trustBanner = view.findChild<QWidget*>(QStringLiteral("trustBanner"));
+    QVERIFY(trustBanner);
+    QVERIFY(trustBanner->isVisibleTo(&view));
+    QVERIFY(view.findChild<QPushButton*>(QStringLiteral("trustButton"))->isVisibleTo(&view));
+    QLabel* permission = findLabel(&view, QStringLiteral("Agent waiting for permission"));
+    QVERIFY(permission);
+    QVERIFY(!permission->isVisibleTo(&view));
+
+    for (model::Agent& a : snapshot.agents) {
+        a.blockedReason.clear();
+    }
+    view.setSnapshot(snapshot);
+    QVERIFY(!trustBanner->isVisibleTo(&view));
+    QVERIFY(permission->isVisibleTo(&view));
 }
 
 void TestConsoleView::snapshotWithoutCurrentPane()

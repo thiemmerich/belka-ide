@@ -37,7 +37,7 @@ QJsonObject noteObject(const QString& id, const QString& boardId, const QString&
 }
 
 QJsonObject agentTerminalObject(const QString& id, const QString& name, const QString& spaceId, protocol::Status status,
-                                const QString& agent, bool alive, bool manager = false)
+                                const QString& agent, bool alive, bool manager = false, const QString& blockedReason = {})
 {
     protocol::Terminal terminal;
     terminal.id = id;
@@ -47,6 +47,7 @@ QJsonObject agentTerminalObject(const QString& id, const QString& name, const QS
     terminal.agent = agent;
     terminal.alive = alive;
     terminal.manager = manager;
+    terminal.blockedReason = blockedReason;
     return protocol::toJson(terminal);
 }
 
@@ -161,6 +162,8 @@ private:
                                                             protocol::Status::Blocked, QStringLiteral("claude"), false),
                                         agentTerminalObject(QStringLiteral("t30"), QStringLiteral("agent-belka-manager"), QStringLiteral("s1"),
                                                             protocol::Status::Idle, QStringLiteral("claude"), true, true),
+                                        agentTerminalObject(QStringLiteral("t40"), QStringLiteral("agent-belka-confianca"), QStringLiteral("s1"),
+                                                            protocol::Status::Blocked, QStringLiteral("claude"), true, false, QStringLiteral("trust")),
                                         agentTerminalObject(QStringLiteral("t8"), QStringLiteral("agent-outro"), QStringLiteral("s2"),
                                                             protocol::Status::Idle, QStringLiteral("claude"), true)}}});
         }
@@ -366,7 +369,20 @@ private slots:
             QStringLiteral("[t7] agent-belka-worker2 · trabalhando · — · alive"),
             QStringLiteral("[t12] agent-belka-bloqueado · bloqueado · claude · stopped"),
             QStringLiteral("[t30] agent-belka-manager (manager) · ocioso · claude · alive"),
+            QStringLiteral("[t40] agent-belka-confianca · bloqueado (confiar na pasta) · claude · alive"),
         }));
+    }
+
+    void startAgentReportsFolderTrust()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("start_agent"), {{QStringLiteral("name"), QStringLiteral("agent-belka-confianca")}}),
+        }, kToken);
+        const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(!result.value(QStringLiteral("isError")).toBool());
+        const QString text = resultText(result);
+        QVERIFY(text.contains(QStringLiteral("asking whether to trust the folder")));
+        QVERIFY(text.contains(QStringLiteral("Trust button")));
     }
 
     void readAgentReadsScreenAndClampsLines()

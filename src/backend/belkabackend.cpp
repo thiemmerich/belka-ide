@@ -315,6 +315,7 @@ model::Agent toModelAgent(const protocol::Terminal& terminal)
     agent.canWriteGeneral = terminal.canWriteGeneral;
     agent.manager = terminal.manager;
     agent.agentCommand = terminal.agentCommand;
+    agent.blockedReason = terminal.blockedReason;
     return agent;
 }
 
