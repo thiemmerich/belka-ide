@@ -3,6 +3,7 @@
 #include "backend/agentbackend.h"
 #include "model/modeltypes.h"
 #include "protocol/protocol.h"
+#include "review/reviewsession.h"
 
 #include <QCheckBox>
 #include <QDateTime>
@@ -748,6 +749,80 @@ private slots:
         QVERIFY(!error->isHidden());
         QVERIFY(error->text().contains(QStringLiteral("gh auth login")));
         QVERIFY(error->text().startsWith(QStringLiteral("Could not read the GitHub conversations")));
+    }
+
+    void plusOnPrDiffEmitsCommentRequest()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+
+        PrsFilesView view;
+        view.resize(900, 600);
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        QSignalSpy requests(&view, &PrsFilesView::commentRequested);
+        QVERIFY(requests.isValid());
+
+        QTRY_COMPARE(view.fileCount(), 3);
+        QWidget* row = fileRow(view, QStringLiteral("src/app.cpp"));
+        QVERIFY(row);
+        QTest::mouseClick(row, Qt::LeftButton, {}, row->rect().center());
+        QTRY_VERIFY(view.showingDiff());
+
+        auto* rightEditor = view.findChild<QTextEdit*>(QStringLiteral("rightEditor"));
+        auto* rightGutter = view.findChild<QWidget*>(QStringLiteral("rightGutter"));
+        QVERIFY(rightEditor && rightGutter);
+        const QPoint plus = gutterPoint(rightEditor, rightGutter, 0);
+        QTest::mouseClick(rightGutter, Qt::LeftButton, {}, QPoint(rightGutter->width() - 4, plus.y()));
+
+        QCOMPARE(requests.count(), 1);
+        const QList<QVariant> args = requests.takeFirst();
+        QCOMPARE(args.at(0).toString(), QStringLiteral("pr:pr1"));
+        QCOMPARE(args.at(1).toString(), QStringLiteral("src/app.cpp"));
+        QCOMPARE(args.at(2).toInt(), 0);
+    }
+
+    void pendingCommentShowsMarkerFooterAndRemoveClearsIt()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+        belka::review::ReviewSession session;
+        session.add(QStringLiteral("pr:pr1"), QStringLiteral("src/app.cpp"), 0, QStringLiteral("line"), QStringLiteral("rename this"));
+
+        PrsFilesView view;
+        view.resize(900, 600);
+        view.setReviewSession(&session);
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        QTRY_COMPARE(view.fileCount(), 3);
+        QWidget* row = fileRow(view, QStringLiteral("src/app.cpp"));
+        QVERIFY(row);
+        QTest::mouseClick(row, Qt::LeftButton, {}, row->rect().center());
+        QTRY_VERIFY(view.showingDiff());
+
+        auto* count = view.findChild<QLabel*>(QStringLiteral("prsReviewCount"));
+        QVERIFY(count);
+        QTRY_COMPARE(count->text(), QStringLiteral("Pending review \u00B7 1"));
+        QVERIFY(view.findChild<QFrame*>(QStringLiteral("prsReviewFooter"))->isVisible());
+
+        auto* rightEditor = view.findChild<QTextEdit*>(QStringLiteral("rightEditor"));
+        auto* rightGutter = view.findChild<QWidget*>(QStringLiteral("rightGutter"));
+        QVERIFY(rightEditor && rightGutter);
+        QTest::mouseClick(rightGutter, Qt::LeftButton, {}, gutterPoint(rightEditor, rightGutter, 0));
+        QFrame* card = view.findChild<QFrame*>(QStringLiteral("prsThreadCard"));
+        QVERIFY(card);
+        QCOMPARE(card->findChild<QLabel*>(QStringLiteral("prsPendingBody"))->text(), QStringLiteral("rename this"));
+
+        QTest::mouseClick(card->findChild<QPushButton*>(QStringLiteral("prsPendingRemove")), Qt::LeftButton);
+        QTRY_COMPARE(session.count(QStringLiteral("pr:pr1")), 0);
+        QTRY_VERIFY(!view.findChild<QFrame*>(QStringLiteral("prsReviewFooter"))->isVisible());
+        QTRY_VERIFY(!view.findChild<QFrame*>(QStringLiteral("prsThreadCard")));
     }
 
 private:
