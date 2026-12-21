@@ -1643,6 +1643,41 @@ MIT license.</translation>
     </message>
 </context>
 <context>
+    <name>belka::app::PrsCommitsView</name>
+    <message>
+        <source>Loading the commits...</source>
+        <translation>Loading the commits...</translation>
+    </message>
+    <message>
+        <source>Could not read the commits.</source>
+        <translation>Could not read the commits.</translation>
+    </message>
+    <message>
+        <source>Could not read the commits: %1</source>
+        <translation>Could not read the commits: %1</translation>
+    </message>
+    <message>
+        <source>No commits in this branch that are not in the base.</source>
+        <translation>No commits in this branch that are not in the base.</translation>
+    </message>
+    <message>
+        <source>%1 s ago</source>
+        <translation>%1 s ago</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>%1 min ago</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>%1 h ago</translation>
+    </message>
+    <message>
+        <source>%1 d ago</source>
+        <translation>%1 d ago</translation>
+    </message>
+</context>
+<context>
     <name>belka::app::PrsFilesView</name>
     <message>
         <source>Previous difference</source>
@@ -1799,6 +1834,69 @@ MIT license.</translation>
     <message>
         <source>Send to agent (%1)</source>
         <translation>Send to agent (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>belka::app::PrsThreadsView</name>
+    <message>
+        <source>Could not read the GitHub conversations: %1</source>
+        <translation>Could not read the GitHub conversations: %1</translation>
+    </message>
+    <message>
+        <source>Loading the conversations...</source>
+        <translation>Loading the conversations...</translation>
+    </message>
+    <message>
+        <source>No conversations on this PR.</source>
+        <translation>No conversations on this PR.</translation>
+    </message>
+    <message>
+        <source>No open conversations.</source>
+        <translation>No open conversations.</translation>
+    </message>
+    <message>
+        <source>Hide resolved/outdated</source>
+        <translation>Hide resolved/outdated</translation>
+    </message>
+    <message>
+        <source>Show %1 resolved/outdated</source>
+        <translation>Show %1 resolved/outdated</translation>
+    </message>
+    <message>
+        <source>outdated</source>
+        <translation>outdated</translation>
+    </message>
+    <message>
+        <source>Line %1</source>
+        <translation>Line %1</translation>
+    </message>
+    <message>
+        <source>resolved</source>
+        <translation>resolved</translation>
+    </message>
+    <message>
+        <source>new</source>
+        <translation>new</translation>
+    </message>
+    <message>
+        <source>Open on GitHub</source>
+        <translation>Open on GitHub</translation>
+    </message>
+    <message>
+        <source>%1 s ago</source>
+        <translation>%1 s ago</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>%1 min ago</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>%1 h ago</translation>
+    </message>
+    <message>
+        <source>%1 d ago</source>
+        <translation>%1 d ago</translation>
     </message>
 </context>
 <context>
@@ -2033,6 +2131,22 @@ MIT license.</translation>
     <message>
         <source>Summary</source>
         <translation>Summary</translation>
+    </message>
+    <message>
+        <source>Comments %1</source>
+        <translation>Comments %1</translation>
+    </message>
+    <message>
+        <source>Comments</source>
+        <translation>Comments</translation>
+    </message>
+    <message>
+        <source>Commits %1</source>
+        <translation>Commits %1</translation>
+    </message>
+    <message>
+        <source>Commits</source>
+        <translation>Commits</translation>
     </message>
 </context>
 <context>

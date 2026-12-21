@@ -2,8 +2,10 @@
 
 #include "backend/agentbackend.h"
 #include "app/markdown.h"
-#include "prsfilesview.h"
 #include "dialogframe.h"
+#include "prscommitsview.h"
+#include "prsfilesview.h"
+#include "prsthreadsview.h"
 #include "island.h"
 #include "theme/theme.h"
 
@@ -221,6 +223,8 @@ QString prsStyleSheet()
 
 }
 
+enum class DetailTab { Summary, Files, Comments, Commits };
+
 struct PrsView::Private {
     backend::AgentBackend* backend = nullptr;
     model::Snapshot snapshot;
@@ -247,11 +251,17 @@ struct PrsView::Private {
     QVBoxLayout* detailLayout = nullptr;
     QTimer* ageTimer = nullptr;
     PrsFilesView* files = nullptr;
+    PrsThreadsView* threads = nullptr;
+    PrsCommitsView* commits = nullptr;
     QPointer<QPushButton> filesTab;
+    QPointer<QPushButton> threadsTab;
+    QPointer<QPushButton> commitsTab;
     QList<protocol::AgentWorktree> worktrees;
-    bool detailFiles = false;
+    DetailTab detailTab = DetailTab::Summary;
     QString filesPrId;
     int filesCount = -1;
+    int threadsCount = -1;
+    int commitsCount = -1;
 };
 
 PrsView::PrsView(QWidget* parent) : QWidget(parent), d(std::make_unique<Private>())
@@ -391,7 +401,22 @@ void PrsView::buildUi()
     d->files->hide();
     connect(d->files, &PrsFilesView::changesLoaded, this, [this](int count) {
         d->filesCount = count;
-        updateFilesTabText();
+        updateTabTexts();
+        refreshCommits();
+    });
+    d->threads = new PrsThreadsView(detailHost);
+    d->threads->hide();
+    connect(d->threads, &PrsThreadsView::countChanged, this, [this](int count) {
+        d->threadsCount = count;
+        updateTabTexts();
+    });
+    connect(d->threads, &PrsThreadsView::openFileRequested, this,
+            [this](const QString& path, int rightLine) { openThreadFile(path, rightLine); });
+    d->commits = new PrsCommitsView(detailHost);
+    d->commits->hide();
+    connect(d->commits, &PrsCommitsView::countChanged, this, [this](int count) {
+        d->commitsCount = count;
+        updateTabTexts();
     });
     connect(d->files, &PrsFilesView::commentRequested, this,
             [this](const QString& reviewKey, const QString& file, int line, const QString& lineText, const QPoint& globalPos) {
@@ -430,6 +455,7 @@ void PrsView::setBackend(backend::AgentBackend* agentBackend)
         disconnect(d->backend, nullptr, this, nullptr);
     d->backend = agentBackend;
     d->files->setBackend(agentBackend);
+    d->threads->setBackend(agentBackend);
     if (!d->backend)
         return;
     connectBackend();
@@ -692,8 +718,6 @@ void PrsView::loadWorktrees()
         if (!self || self->d->workspaceId != space || !ok)
             return;
         self->d->worktrees = worktrees;
-        if (!self->d->detailFiles)
-            return;
         if (const PullRequest* pr = findIn(self->d->open, self->d->selectedId))
             self->updateFiles(*pr);
     });
@@ -704,7 +728,7 @@ void PrsView::updateFiles(const PullRequest& pr)
     if (d->filesPrId != pr.id) {
         d->filesPrId = pr.id;
         d->filesCount = -1;
-        updateFilesTabText();
+        updateTabTexts();
     }
     QList<PrsFilesView::Candidate> candidates;
     for (const auto& worktree : std::as_const(d->worktrees)) {
@@ -718,11 +742,28 @@ void PrsView::updateFiles(const PullRequest& pr)
     d->files->setPullRequest(pr, candidates);
 }
 
-void PrsView::updateFilesTabText()
+void PrsView::updateTabTexts()
 {
-    if (!d->filesTab)
-        return;
-    d->filesTab->setText(d->filesCount >= 0 ? tr("Files %1").arg(d->filesCount) : tr("Files"));
+    if (d->filesTab)
+        d->filesTab->setText(d->filesCount >= 0 ? tr("Files %1").arg(d->filesCount) : tr("Files"));
+    if (d->threadsTab)
+        d->threadsTab->setText(d->threadsCount >= 0 ? tr("Comments %1").arg(d->threadsCount) : tr("Comments"));
+    if (d->commitsTab)
+        d->commitsTab->setText(d->commitsCount >= 0 ? tr("Commits %1").arg(d->commitsCount) : tr("Commits"));
+}
+
+void PrsView::refreshCommits()
+{
+    const PullRequest* pr = findIn(d->open, d->selectedId);
+    if (pr)
+        d->commits->setSource(*pr, d->files->worktreePath(), d->files->messageText());
+}
+
+void PrsView::openThreadFile(const QString& path, int rightLine)
+{
+    d->detailTab = DetailTab::Files;
+    rebuildDetail();
+    d->files->openFile(path, rightLine);
 }
 
 QWidget* PrsView::makeTabs()
@@ -735,33 +776,40 @@ QWidget* PrsView::makeTabs()
 
     auto* summary = new QPushButton(tr("Summary"));
     auto* files = new QPushButton;
-    for (QPushButton* tab : {summary, files}) {
+    auto* comments = new QPushButton;
+    auto* commits = new QPushButton;
+    const std::pair<QPushButton*, DetailTab> tabs[] = {
+        {summary, DetailTab::Summary},
+        {files, DetailTab::Files},
+        {comments, DetailTab::Comments},
+        {commits, DetailTab::Commits},
+    };
+    for (const auto& [tab, which] : tabs) {
         tab->setObjectName(QStringLiteral("prTab"));
         tab->setCheckable(true);
         tab->setCursor(Qt::PointingHandCursor);
+        tab->setChecked(d->detailTab == which);
+        connect(tab, &QPushButton::clicked, this, [this, which] {
+            d->detailTab = which;
+            rebuildDetail();
+        });
+        layout->addWidget(tab);
     }
-    summary->setChecked(!d->detailFiles);
-    files->setChecked(d->detailFiles);
-    connect(summary, &QPushButton::clicked, this, [this] {
-        d->detailFiles = false;
-        rebuildDetail();
-    });
-    connect(files, &QPushButton::clicked, this, [this] {
-        d->detailFiles = true;
-        rebuildDetail();
-    });
     d->filesTab = files;
-    layout->addWidget(summary);
-    layout->addWidget(files);
+    d->threadsTab = comments;
+    d->commitsTab = commits;
     layout->addStretch(1);
-    updateFilesTabText();
+    updateTabTexts();
     return bar;
 }
 
 void PrsView::rebuildDetail()
 {
-    d->detailLayout->removeWidget(d->files);
-    d->files->hide();
+    QWidget* const pages[] = {d->files, d->threads, d->commits};
+    for (QWidget* page : pages) {
+        d->detailLayout->removeWidget(page);
+        page->hide();
+    }
     clearLayout(d->detailLayout);
     const PullRequest* pr = findIn(d->open, d->selectedId);
     if (!pr) {
@@ -773,12 +821,28 @@ void PrsView::rebuildDetail()
         return;
     }
     d->detailLayout->addWidget(makeDetailHead(*pr));
-    if (d->detailFiles)
-        updateFiles(*pr);
+    updateFiles(*pr);
+    d->threads->setPullRequest(*pr);
+    refreshCommits();
     d->detailLayout->addWidget(makeTabs());
-    if (d->detailFiles) {
-        d->detailLayout->addWidget(d->files, 1);
-        d->files->show();
+
+    QWidget* page = nullptr;
+    switch (d->detailTab) {
+    case DetailTab::Files:
+        page = d->files;
+        break;
+    case DetailTab::Comments:
+        page = d->threads;
+        break;
+    case DetailTab::Commits:
+        page = d->commits;
+        break;
+    case DetailTab::Summary:
+        break;
+    }
+    if (page) {
+        d->detailLayout->addWidget(page, 1);
+        page->show();
         return;
     }
     if (!pr->checkList.isEmpty())
@@ -1127,7 +1191,7 @@ void PrsView::selectPullRequest(const QString& prId)
     if (!findIn(d->open, prId))
         return;
     if (prId != d->selectedId)
-        d->detailFiles = false;
+        d->detailTab = DetailTab::Summary;
     d->selectedId = prId;
     rebuildLists();
     rebuildDetail();

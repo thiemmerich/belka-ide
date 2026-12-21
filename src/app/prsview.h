@@ -57,7 +57,9 @@ private:
     void loadPullRequests();
     void loadWorktrees();
     void updateFiles(const protocol::PullRequest& pr);
-    void updateFilesTabText();
+    void updateTabTexts();
+    void refreshCommits();
+    void openThreadFile(const QString& path, int rightLine);
     QWidget* makeTabs();
     void applyList(const QList<protocol::PullRequest>& prs, bool closedList);
     void applyChange(const protocol::PullRequest& pr);

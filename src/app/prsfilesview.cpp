@@ -84,6 +84,17 @@ ScanResult scanWorktrees(const QString& headRef, const QString& baseRef, const Q
     return result;
 }
 
+int chunkAtRightLine(const diff::DiffDocument& document, int line)
+{
+    const int target = line - 1;
+    for (int i = 0; i < document.chunks.size(); ++i) {
+        const diff::Chunk& chunk = document.chunks.at(i);
+        if (target < chunk.rightStart + std::max(chunk.rightCount, 1))
+            return i;
+    }
+    return 0;
+}
+
 int lineCount(const QString& text)
 {
     if (text.isEmpty())
@@ -183,6 +194,8 @@ struct PrsFilesView::Private {
     int selected = -1;
     int generation = 0;
     bool unified = false;
+    QString pendingPath;
+    int pendingLine = 0;
 
     QFrame* band = nullptr;
     QLabel* bandTitle = nullptr;
@@ -411,6 +424,8 @@ void PrsFilesView::setPullRequest(const protocol::PullRequest& pr, const QList<C
     d->file = {};
     d->fileLoaded = false;
     d->selected = -1;
+    d->pendingPath.clear();
+    d->pendingLine = 0;
     d->threads.clear();
     d->threadsError.clear();
     const int generation = ++d->generation;
@@ -711,9 +726,38 @@ QString PrsFilesView::ageText(const QString& isoTime) const
     return tr("%1 d ago").arg(seconds / 86400);
 }
 
+void PrsFilesView::openFile(const QString& path, int rightLine)
+{
+    d->pendingPath = path;
+    d->pendingLine = rightLine;
+    selectPendingFile();
+}
+
+void PrsFilesView::selectPendingFile()
+{
+    if (d->pendingPath.isEmpty() || !d->scan.found)
+        return;
+    const QString path = d->pendingPath;
+    const int line = d->pendingLine;
+    d->pendingPath.clear();
+    d->pendingLine = 0;
+    const auto& files = d->scan.files;
+    const auto found = std::find_if(files.cbegin(), files.cend(),
+                                    [&path](const git::FileChange& change) { return change.path == path; });
+    if (found == files.cend())
+        return;
+    showFile(static_cast<int>(found - files.cbegin()));
+    d->pendingLine = line;
+}
+
 int PrsFilesView::fileCount() const
 {
     return d->scan.found ? d->scan.files.size() : 0;
+}
+
+QString PrsFilesView::worktreePath() const
+{
+    return d->scan.found && !d->scan.baseMissing ? d->scan.path : QString();
 }
 
 QString PrsFilesView::bandText() const
@@ -791,6 +835,7 @@ void PrsFilesView::showScan()
     rebuildList();
     showDiffMessage(tr("Select a file to see its diff."));
     updateToolbar();
+    selectPendingFile();
     emit changesLoaded(d->scan.files.size());
 }
 
@@ -860,6 +905,7 @@ void PrsFilesView::showFile(int index)
         return;
     d->selected = index;
     d->fileLoaded = false;
+    d->pendingLine = 0;
     closeThread();
     updateRowSelection();
     showDiffMessage(tr("Loading the diff..."));
@@ -902,7 +948,8 @@ void PrsFilesView::showFileResult()
         markLines();
         d->views->setCurrentWidget(page);
         if (activeChunkCount() > 0)
-            goToChunk(0);
+            goToChunk(d->pendingLine > 0 ? chunkAtRightLine(file.document, d->pendingLine) : 0);
+        d->pendingLine = 0;
     }
     updateToolbar();
 }
