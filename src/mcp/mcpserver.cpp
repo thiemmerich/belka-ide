@@ -8,6 +8,9 @@
 #include <QElapsedTimer>
 #include <QHash>
 #include <QJsonDocument>
+#include <QProcess>
+#include <QProcessEnvironment>
+#include <QRegularExpression>
 #include <QStringList>
 #include <QThread>
 
@@ -27,6 +30,11 @@ constexpr int kMaxReadLines = 200;
 constexpr int kStartupWaitMs = 8000;
 constexpr int kStartupPollMs = 500;
 constexpr int kIdleSettleMs = 2500;
+constexpr int kDefaultFailureLines = 80;
+constexpr int kMinFailureLines = 20;
+constexpr int kMaxFailureLines = 400;
+constexpr int kMaxFailureJobs = 3;
+constexpr int kGhTimeoutMs = 60 * 1000;
 
 QJsonObject response(const QJsonValue& id, const QJsonObject& result)
 {
@@ -95,6 +103,52 @@ QString agentFailure(const QString& code, const QString& message)
         return QStringLiteral("The agent is working: wait for it to finish.");
     }
     return message;
+}
+
+QString stripLogLine(const QString& line)
+{
+    static const QRegularExpression columns(QStringLiteral("^[^\\t]*\\t[^\\t]*\\t"));
+    static const QRegularExpression timestamp(QStringLiteral("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z ?"));
+    QString text = line;
+    if (text.endsWith(QLatin1Char('\r'))) {
+        text.chop(1);
+    }
+    const QRegularExpressionMatch columnMatch = columns.match(text);
+    if (!columnMatch.hasMatch()) {
+        return text;
+    }
+    text = text.mid(columnMatch.capturedLength());
+    const QRegularExpressionMatch timestampMatch = timestamp.match(text);
+    return timestampMatch.hasMatch() ? text.mid(timestampMatch.capturedLength()) : text;
+}
+
+QString failedJobLog(const QString& repo, const QString& jobId, QString* error)
+{
+    QString program = QProcessEnvironment::systemEnvironment().value(QStringLiteral("BELKA_GH_PROGRAM"));
+    if (program.isEmpty()) {
+        program = QStringLiteral("gh");
+    }
+    QProcess process;
+    process.start(program, {QStringLiteral("run"), QStringLiteral("view"), QStringLiteral("--job"), jobId,
+                            QStringLiteral("--log-failed"), QStringLiteral("-R"), repo});
+    if (!process.waitForStarted()) {
+        *error = QStringLiteral("could not run gh: %1").arg(process.errorString());
+        return {};
+    }
+    if (!process.waitForFinished(kGhTimeoutMs)) {
+        process.kill();
+        process.waitForFinished();
+        *error = QStringLiteral("gh did not finish the log of job %1 in 60 s").arg(jobId);
+        return {};
+    }
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        const QStringList errorLines = QString::fromUtf8(process.readAllStandardError()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        *error = errorLines.isEmpty()
+            ? QStringLiteral("gh failed with exit code %1").arg(process.exitCode())
+            : QStringLiteral("gh failed with exit code %1: %2").arg(process.exitCode()).arg(errorLines.last().trimmed());
+        return {};
+    }
+    return QString::fromUtf8(process.readAllStandardOutput());
 }
 
 QJsonObject boardProp()
@@ -267,7 +321,7 @@ QJsonObject McpServer::initialize(const QJsonValue& id, const QJsonObject& param
             "finish. "
             "Worktrees: when you create or enter a worktree, call set_worktree with its path; when you finish or "
             "abandon it, call clear_worktree. This way Belka knows what to review. "
-            "PRs: add_pr after you open one; list_prs to check, not gh. "
+            "PRs: add_pr after you open one; list_prs to check, not gh; pr_failure shows the log of the CI job that failed. "
             "Agents: list_agents shows the terminals of your space; read_agent reads the screen of one of them; "
             "prompt_agent types a text into one and presses Enter. To talk to another session, use your client's "
             "message channel, if there is one (in Claude Code, SendMessage; ListAgents finds the name). Belka is for "
@@ -393,6 +447,11 @@ QJsonObject McpServer::toolsList(const QJsonValue& id) const
     tools.append(tool(QStringLiteral("remove_pr"),
         QStringLiteral("Stops tracking a pull request in your space."),
         prIdProps, QJsonArray {QStringLiteral("id")}));
+    QJsonObject prFailureProps = prIdProps;
+    prFailureProps.insert(QStringLiteral("lines"), intProp(QStringLiteral("How many log lines to show per failing job, from 20 to 400. Default: 80.")));
+    tools.append(tool(QStringLiteral("pr_failure"),
+        QStringLiteral("Shows the end of the log of the failing CI jobs of a pull request in your space, so you can fix it without running gh."),
+        prFailureProps, QJsonArray {QStringLiteral("id")}));
     return response(id, {{QStringLiteral("tools"), tools}});
 }
 
@@ -461,6 +520,8 @@ void McpServer::dispatchTool(const QString& name, const QJsonObject& args, const
         addPr(args, text, isError);
     } else if (name == QLatin1String("remove_pr")) {
         removePr(args, text, isError);
+    } else if (name == QLatin1String("pr_failure")) {
+        prFailureLog(args, text, isError);
     } else {
         fail(text, isError, QStringLiteral("unknown tool: %1").arg(name));
     }
@@ -1038,6 +1099,86 @@ void McpServer::removePr(const QJsonObject& args, QString* text, bool* isError) 
         return;
     }
     *text = QStringLiteral("PR removed.");
+}
+
+void McpServer::prFailureLog(const QJsonObject& args, QString* text, bool* isError) const
+{
+    QString error;
+    const QString prId = requiredString(args, QStringLiteral("id"), &error);
+    if (!error.isEmpty()) {
+        fail(text, isError, error);
+        return;
+    }
+    const int lineCount = std::clamp(args.value(QStringLiteral("lines")).toInt(kDefaultFailureLines), kMinFailureLines, kMaxFailureLines);
+
+    const BoardClient::Reply reply = m_board->request(QStringLiteral("pr.list"), {{QStringLiteral("spaceId"), m_board->spaceId()}});
+    if (!reply.ok) {
+        fail(text, isError, prFailure(reply.errorCode, reply.errorMessage));
+        return;
+    }
+    std::optional<protocol::PullRequest> target;
+    for (const QJsonValue& value : reply.result.value(QStringLiteral("prs")).toArray()) {
+        const std::optional<protocol::PullRequest> pr = protocol::pullRequestFromJson(value.toObject());
+        if (pr && pr->id == prId) {
+            target = pr;
+            break;
+        }
+    }
+    if (!target) {
+        fail(text, isError, QStringLiteral("PR not found: %1").arg(prId));
+        return;
+    }
+
+    static const QRegularExpression jobUrl(QStringLiteral("/actions/runs/\\d+/job/(\\d+)"));
+    QStringList blocks;
+    QStringList unavailable;
+    int failingChecks = 0;
+    int actionJobs = 0;
+    for (const protocol::PullRequestCheck& check : target->checkList) {
+        if (!protocol::isFailingCheck(check.state)) {
+            continue;
+        }
+        ++failingChecks;
+        const QRegularExpressionMatch match = jobUrl.match(check.url);
+        if (!match.hasMatch()) {
+            unavailable.append(check.url.isEmpty()
+                ? QStringLiteral("%1: log not available from GitHub Actions").arg(check.name)
+                : QStringLiteral("%1 (%2): log not available from GitHub Actions").arg(check.name, check.url));
+            continue;
+        }
+        ++actionJobs;
+        if (actionJobs > kMaxFailureJobs) {
+            continue;
+        }
+        const QString jobId = match.captured(1);
+        const QString log = failedJobLog(target->repo, jobId, &error);
+        if (!error.isEmpty()) {
+            fail(text, isError, error);
+            return;
+        }
+        QStringList rows;
+        for (const QString& line : log.split(QLatin1Char('\n'))) {
+            rows.append(stripLogLine(line));
+        }
+        while (!rows.isEmpty() && rows.last().trimmed().isEmpty()) {
+            rows.removeLast();
+        }
+        const QStringList tail = rows.mid(qMax(0, static_cast<int>(rows.size()) - lineCount));
+        blocks.append(QStringLiteral("== %1 (job %2) ==\n%3").arg(check.name, jobId,
+            tail.isEmpty() ? QStringLiteral("(empty log)") : tail.join(QLatin1Char('\n'))));
+    }
+
+    if (failingChecks == 0) {
+        *text = QStringLiteral("No failing checks in %1#%2.").arg(target->repo).arg(target->number);
+        return;
+    }
+    if (actionJobs > kMaxFailureJobs) {
+        blocks.append(QStringLiteral("Showing %1 of %2 failing jobs.").arg(kMaxFailureJobs).arg(actionJobs));
+    }
+    if (!unavailable.isEmpty()) {
+        blocks.append(unavailable.join(QLatin1Char('\n')));
+    }
+    *text = blocks.join(QStringLiteral("\n\n"));
 }
 
 QString McpServer::prLine(const protocol::PullRequest& pr)

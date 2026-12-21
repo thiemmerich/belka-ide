@@ -285,6 +285,7 @@ PullRequest { "id": "p1", "spaceId": "s1", "terminalId": "t1", "repo": "acme/dem
 - Escopo, para conexão identificada: `pr.list`, `pr.add`, `pr.refresh` só do próprio space; `pr.remove`, `pr.seen`, `pr.reopen` só de PR do próprio space; caso contrário `forbidden` com `outside_space`. Eventos `pr.*` chegam só às conexões identificadas do mesmo space. A janela tem acesso total.
 - `terminal.close` só limpa o `terminalId` do PR (o PR continua). `space.close` apaga os PRs do space.
 - `BELKA_GH_PROGRAM` troca o programa `gh` (testes).
+- Ferramenta MCP `pr_failure` (no `belka-mcp`, não no servidor): `{ "id", "lines"? }`. Acha o PR no `pr.list` e, para até 3 checks que falharam com URL do GitHub Actions, roda `gh run view --job <id> --log-failed -R <repo>` (60 s por job). Mostra as últimas `lines` linhas de cada log (de 20 a 400, padrão 80), sem as colunas do `gh` nem o timestamp. Check que falhou sem URL do Actions sai como `log not available from GitHub Actions`. Id desconhecido, `gh` ausente, código de saída diferente de zero ou timeout viram erro curto da ferramenta. Também usa `BELKA_GH_PROGRAM`.
 
 ## Worktrees dos agentes
 
