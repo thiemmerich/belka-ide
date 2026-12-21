@@ -4,6 +4,7 @@
 
 #include <QCache>
 #include <QCoreApplication>
+#include <QDesktopServices>
 #include <QFontInfo>
 #include <QRegularExpression>
 #include <QStringList>
@@ -64,6 +65,12 @@ bool isWebLink(const QString& href)
 {
     const QString scheme = QUrl(href).scheme().toLower();
     return scheme == QLatin1String("http") || scheme == QLatin1String("https");
+}
+
+LinkOpener& linkOpener()
+{
+    static LinkOpener opener;
+    return opener;
 }
 
 struct CharChange {
@@ -202,6 +209,22 @@ std::unique_ptr<QTextDocument> toDocument(const QString& text, const QFont& font
     auto doc = build(text, font, style);
     doc->setTextWidth(width);
     return doc;
+}
+
+void setLinkOpener(LinkOpener opener)
+{
+    linkOpener() = std::move(opener);
+}
+
+bool openLink(const QUrl& url)
+{
+    if (!isWebLink(url.toString()))
+        return false;
+    if (const LinkOpener& opener = linkOpener())
+        opener(url);
+    else
+        QDesktopServices::openUrl(url);
+    return true;
 }
 
 }
