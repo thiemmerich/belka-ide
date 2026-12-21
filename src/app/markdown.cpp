@@ -77,11 +77,12 @@ struct BlockChange {
     QTextBlockFormat format;
 };
 
-void styleDocument(QTextDocument* doc, const QFont& font)
+void styleDocument(QTextDocument* doc, const QFont& font, const Style& style)
 {
     const qreal size = pointSize(font);
     const QString monoFamily = theme::monoFont(qRound(size)).family();
-    const QColor link = theme::accent();
+    const QColor link = style.link.isValid() ? style.link : theme::accent();
+    const QColor codeBackground = style.codeBackground.isValid() ? style.codeBackground : kCodeBackground;
 
     QVector<CharChange> charChanges;
     QVector<BlockChange> blockChanges;
@@ -99,7 +100,7 @@ void styleDocument(QTextDocument* doc, const QFont& font)
                 change.setBottomMargin(2);
             }
             if (code)
-                change.setBackground(kCodeBackground);
+                change.setBackground(codeBackground);
             blockChanges.append({block.position(), change});
         }
 
@@ -167,7 +168,7 @@ void markTaskItems(QTextDocument* doc)
     }
 }
 
-std::unique_ptr<QTextDocument> build(const QString& text, const QFont& font)
+std::unique_ptr<QTextDocument> build(const QString& text, const QFont& font, const Style& style)
 {
     auto doc = std::make_unique<QTextDocument>();
     doc->setDocumentMargin(0);
@@ -175,7 +176,7 @@ std::unique_ptr<QTextDocument> build(const QString& text, const QFont& font)
     const QTextDocument::MarkdownFeatures features(
         QTextDocument::MarkdownNoHTML | QTextDocument::MarkdownDialectGitHub);
     doc->setMarkdown(imagesAsText(text), features);
-    styleDocument(doc.get(), font);
+    styleDocument(doc.get(), font, style);
     markTaskItems(doc.get());
     return doc;
 }
@@ -191,14 +192,14 @@ QString toHtml(const QString& text, const QFont& font)
     if (const QString* hit = cache.object(key))
         return *hit;
 
-    const QString html = build(text, font)->toHtml();
+    const QString html = build(text, font, {})->toHtml();
     cache.insert(key, new QString(html));
     return html;
 }
 
-std::unique_ptr<QTextDocument> toDocument(const QString& text, const QFont& font, qreal width)
+std::unique_ptr<QTextDocument> toDocument(const QString& text, const QFont& font, qreal width, const Style& style)
 {
-    auto doc = build(text, font);
+    auto doc = build(text, font, style);
     doc->setTextWidth(width);
     return doc;
 }

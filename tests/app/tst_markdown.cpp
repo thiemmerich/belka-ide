@@ -1,6 +1,7 @@
 #include "app/markdown.h"
 #include "theme/theme.h"
 
+#include <QColor>
 #include <QFont>
 #include <QTest>
 #include <QTextBlock>
@@ -24,6 +25,8 @@ private slots:
     void httpsLinkIsAnchor();
     void javascriptLinkIsPlainText();
     void documentHeightGrowsWhenWidthShrinks();
+    void styleOverridesLinkAndCodeColors();
+    void invalidStyleKeepsDefaultColors();
 
 private:
     QFont baseFont() const { return QFont(QStringLiteral("Sans Serif"), 10); }
@@ -117,6 +120,49 @@ void TstMarkdown::documentHeightGrowsWhenWidthShrinks()
 
     QCOMPARE(wide->textWidth(), 800.0);
     QVERIFY(narrow->size().height() > wide->size().height());
+}
+
+void TstMarkdown::styleOverridesLinkAndCodeColors()
+{
+    const QColor red(0xD9, 0x53, 0x4F);
+    const QColor tint(0, 0, 0, 20);
+    const markdown::Style style{red, tint};
+    const auto doc = markdown::toDocument(
+        QStringLiteral("[site](https://example.com)\n\n```\nint x = 1;\n```"), baseFont(), 400, style);
+
+    bool linkFound = false;
+    bool codeFound = false;
+    for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
+        if (block.blockFormat().hasProperty(QTextFormat::BlockCodeFence)) {
+            QCOMPARE(block.blockFormat().background().color(), tint);
+            codeFound = true;
+        }
+        for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+            const QTextCharFormat format = it.fragment().charFormat();
+            if (format.isAnchor() && format.anchorHref() == QStringLiteral("https://example.com")) {
+                QCOMPARE(format.foreground().color(), red);
+                linkFound = true;
+            }
+        }
+    }
+    QVERIFY(linkFound);
+    QVERIFY(codeFound);
+}
+
+void TstMarkdown::invalidStyleKeepsDefaultColors()
+{
+    const auto doc = markdown::toDocument(
+        QStringLiteral("[site](https://example.com)"), baseFont(), 400, markdown::Style{});
+
+    bool linkFound = false;
+    for (QTextBlock::iterator it = doc->firstBlock().begin(); !it.atEnd(); ++it) {
+        const QTextCharFormat format = it.fragment().charFormat();
+        if (format.isAnchor()) {
+            QCOMPARE(format.foreground().color(), theme::accent());
+            linkFound = true;
+        }
+    }
+    QVERIFY(linkFound);
 }
 
 QTEST_MAIN(TstMarkdown)
