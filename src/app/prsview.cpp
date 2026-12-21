@@ -164,7 +164,7 @@ QString prsStyleSheet()
         #prsView QLabel { color: #C8CCD4; background: transparent; }
         QFrame#prsHead, QFrame#prDetailHead { background: transparent; border-bottom: 1px solid #393B40; }
         QLabel#prsHeadTitle { color: #DFE1E5; font-weight: bold; font-size: 13px; }
-        QLabel#prsMuted, QLabel#prAgo, QLabel#prMeta { color: #7F8691; font-size: 12px; }
+        QLabel#prsMuted, QLabel#prsUpdated, QLabel#prAgo, QLabel#prMeta { color: #7F8691; font-size: 12px; }
         QLabel#prsNotice { color: #E5A23B; background: rgba(229, 162, 59, 36); border-radius: 5px; padding: 6px 10px; margin: 8px 10px 0 10px; font-size: 12px; }
         QLabel#prsUnsupported { color: #7F8691; font-style: italic; }
         QLabel#prEmpty { color: #7F8691; font-style: italic; font-size: 12px; padding: 4px 8px; }
@@ -213,7 +213,8 @@ struct PrsView::Private {
     QPushButton* find = nullptr;
     QLabel* unsupported = nullptr;
     QWidget* content = nullptr;
-    QLabel* subtitle = nullptr;
+    QLabel* count = nullptr;
+    QLabel* updated = nullptr;
     QLabel* notice = nullptr;
     QVBoxLayout* listLayout = nullptr;
     QVBoxLayout* closedLayout = nullptr;
@@ -259,13 +260,20 @@ void PrsView::buildUi()
 
     auto* head = new QFrame;
     head->setObjectName(QStringLiteral("prsHead"));
-    auto* headLayout = new QHBoxLayout(head);
+    auto* headLayout = new QVBoxLayout(head);
     headLayout->setContentsMargins(14, 10, 14, 10);
-    headLayout->setSpacing(8);
+    headLayout->setSpacing(2);
+    auto* headRow = new QWidget;
+    auto* rowLayout = new QHBoxLayout(headRow);
+    rowLayout->setContentsMargins(0, 0, 0, 0);
+    rowLayout->setSpacing(8);
     auto* title = new QLabel(tr("PRs"));
     title->setObjectName(QStringLiteral("prsHeadTitle"));
-    d->subtitle = new QLabel;
-    d->subtitle->setObjectName(QStringLiteral("prsMuted"));
+    d->count = new QLabel;
+    d->count->setObjectName(QStringLiteral("prsMuted"));
+    d->updated = new QLabel;
+    d->updated->setObjectName(QStringLiteral("prsUpdated"));
+    d->updated->hide();
     auto* refresh = new QPushButton(QStringLiteral("⟳"));
     refresh->setObjectName(QStringLiteral("prButton"));
     refresh->setToolTip(tr("Refresh"));
@@ -275,11 +283,13 @@ void PrsView::buildUi()
     auto* add = new QPushButton(QStringLiteral("+"));
     add->setObjectName(QStringLiteral("prButton"));
     add->setToolTip(tr("Add a PR by URL"));
-    headLayout->addWidget(title);
-    headLayout->addWidget(d->subtitle, 1);
-    headLayout->addWidget(refresh);
-    headLayout->addWidget(d->find);
-    headLayout->addWidget(add);
+    rowLayout->addWidget(title);
+    rowLayout->addWidget(d->count, 1);
+    rowLayout->addWidget(refresh);
+    rowLayout->addWidget(d->find);
+    rowLayout->addWidget(add);
+    headLayout->addWidget(headRow);
+    headLayout->addWidget(d->updated);
     leftLayout->addWidget(head);
 
     connect(refresh, &QPushButton::clicked, this, [this] {
@@ -577,11 +587,10 @@ void PrsView::updateHeader()
     for (const PullRequest& pr : std::as_const(d->closed))
         consider(pr);
 
-    QString text = tr("%1 open").arg(d->supported ? d->open.size() : 0);
+    d->count->setText(tr("%1 open").arg(d->supported ? d->open.size() : 0));
     const QString ago = agoText(newest);
-    if (!ago.isEmpty())
-        text += QStringLiteral(" · ") + tr("updated %1").arg(ago);
-    d->subtitle->setText(text);
+    d->updated->setText(ago.isEmpty() ? QString() : tr("updated %1").arg(ago));
+    d->updated->setVisible(!ago.isEmpty());
 }
 
 void PrsView::updateAges()
