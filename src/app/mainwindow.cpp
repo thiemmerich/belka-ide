@@ -25,6 +25,7 @@
 #include "backend/belkabackend.h"
 #include "protocol/protocol.h"
 #include "review/commentpopover.h"
+#include "review/prprompt.h"
 #include "review/reviewsender.h"
 #include "review/reviewsession.h"
 #include "review/sendprdialog.h"
@@ -396,12 +397,21 @@ void MainWindow::connectReview()
 {
     connect(m_git, &GitToolView::commentRequested, this,
             [this](const QString& file, int line, const QString& lineText, const QPoint& globalPos) {
+                m_commentKey = m_git->currentPaneId();
+                m_popover->open(file, line, lineText, globalPos);
+            });
+    connect(m_prs, &PrsView::commentRequested, this,
+            [this](const QString& reviewKey, const QString& file, int line, const QString& lineText, const QPoint& globalPos) {
+                m_commentKey = reviewKey;
                 m_popover->open(file, line, lineText, globalPos);
             });
     connect(m_popover, &review::CommentPopover::submitted, this,
             [this](const QString& file, int line, const QString& lineText, const QString& body) {
-                m_review->add(m_git->currentPaneId(), file, line, lineText, body);
+                m_review->add(m_commentKey, file, line, lineText, body);
             });
+    m_prs->setReviewSession(m_review);
+    connect(m_prs, &PrsView::sendReviewRequested, this, &MainWindow::sendPullRequestReview);
+    connect(m_prs, &PrsView::sendThreadToAgentRequested, this, &MainWindow::sendPullRequestThread);
     connect(m_review, &review::ReviewSession::changed, this, &MainWindow::updatePendingCount);
     connect(m_git, &GitToolView::currentTargetChanged, this, &MainWindow::updatePendingCount);
     connect(m_git, &GitToolView::sendReviewRequested, this, &MainWindow::sendReview);
@@ -830,6 +840,56 @@ void MainWindow::sendPullRequestToAgent(const protocol::PullRequest& pr)
     const QString paneId = agent->paneId;
     m_sender->sendToAgent(paneId, dialog.prompt(), agent->cwd);
     m_backend->markPullRequestSeen(pr.id, [](bool, const protocol::PullRequest&, const QString&) {});
+    showTool(Tool::Console);
+    m_console->selectAgent(paneId);
+}
+
+const model::Agent* MainWindow::pullRequestAgent(const protocol::PullRequest& pr)
+{
+    const model::Agent* agent = m_backend->snapshot().findAgent(pr.terminalId);
+    if (!agent)
+        showStatus(tr("The agent of this PR is no longer open"), kStatusMessageMs);
+    return agent;
+}
+
+void MainWindow::sendPullRequestReview(const protocol::PullRequest& pr)
+{
+    const QString key = review::pullRequestReviewKey(pr.id);
+    if (m_review->count(key) == 0)
+        return;
+    const model::Agent* agent = pullRequestAgent(pr);
+    if (!agent)
+        return;
+    const QString paneId = agent->paneId;
+    const QString cwd = agent->cwd;
+    review::SendPrDialog dialog(review::pullRequestReviewPrompt(pr, cwd, m_review->agentPrompt(key)), agent->title, this);
+    applyDialogFrame(&dialog, DialogSizing::Resizable, QStringLiteral("send-pr-review"));
+    if (dialog.exec() != QDialog::Accepted || dialog.prompt().isEmpty())
+        return;
+
+    auto connection = std::make_shared<QMetaObject::Connection>();
+    *connection = connect(m_sender, &review::ReviewSender::finished, this, [this, key, connection](bool ok, const QString&) {
+        disconnect(*connection);
+        if (ok)
+            m_review->clear(key);
+    });
+    m_sender->sendToAgent(paneId, dialog.prompt(), cwd);
+    showTool(Tool::Console);
+    m_console->selectAgent(paneId);
+}
+
+void MainWindow::sendPullRequestThread(const protocol::PullRequest& pr, const protocol::PullRequestThread& thread)
+{
+    const model::Agent* agent = pullRequestAgent(pr);
+    if (!agent)
+        return;
+    const QString paneId = agent->paneId;
+    const QString cwd = agent->cwd;
+    review::SendPrDialog dialog(review::pullRequestThreadPrompt(pr, thread), agent->title, this);
+    applyDialogFrame(&dialog, DialogSizing::Resizable, QStringLiteral("send-pr-thread"));
+    if (dialog.exec() != QDialog::Accepted || dialog.prompt().isEmpty())
+        return;
+    m_sender->sendToAgent(paneId, dialog.prompt(), cwd);
     showTool(Tool::Console);
     m_console->selectAgent(paneId);
 }

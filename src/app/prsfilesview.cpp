@@ -7,10 +7,13 @@
 #include "git/repository.h"
 #include "icons.h"
 #include "markdown.h"
+#include "review/prprompt.h"
+#include "review/reviewsession.h"
 #include "theme/theme.h"
 
 #include <QButtonGroup>
 #include <QCoreApplication>
+#include <QCursor>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QFrame>
@@ -208,6 +211,10 @@ struct PrsFilesView::Private {
     QLabel* threadError = nullptr;
     QLabel* threadOutdated = nullptr;
     QFrame* threadCard = nullptr;
+    review::ReviewSession* review = nullptr;
+    QFrame* reviewFooter = nullptr;
+    QLabel* reviewCount = nullptr;
+    QPushButton* reviewSend = nullptr;
 };
 
 PrsFilesView::PrsFilesView(QWidget* parent)
@@ -248,16 +255,36 @@ PrsFilesView::PrsFilesView(QWidget* parent)
     bodyLayout->setContentsMargins(0, 0, 0, 0);
     bodyLayout->setSpacing(0);
 
+    d->reviewFooter = new QFrame;
+    d->reviewFooter->setObjectName(QStringLiteral("prsReviewFooter"));
+    auto* footerLayout = new QVBoxLayout(d->reviewFooter);
+    footerLayout->setContentsMargins(theme::px(12), theme::px(8), theme::px(12), theme::px(8));
+    footerLayout->setSpacing(theme::px(6));
+    d->reviewCount = new QLabel;
+    d->reviewCount->setObjectName(QStringLiteral("prsReviewCount"));
+    d->reviewSend = new QPushButton;
+    d->reviewSend->setObjectName(QStringLiteral("prsReviewSend"));
+    footerLayout->addWidget(d->reviewCount);
+    footerLayout->addWidget(d->reviewSend);
+    d->reviewFooter->hide();
+
     auto* listScroll = new QScrollArea;
     listScroll->setWidgetResizable(true);
     listScroll->setFrameShape(QFrame::NoFrame);
-    listScroll->setFixedWidth(theme::px(224));
     d->listBody = new QWidget;
     d->listLayout = new QVBoxLayout(d->listBody);
     d->listLayout->setContentsMargins(0, 0, 0, 0);
     d->listLayout->setSpacing(0);
     listScroll->setWidget(d->listBody);
-    bodyLayout->addWidget(listScroll);
+
+    auto* listColumn = new QWidget;
+    listColumn->setFixedWidth(theme::px(224));
+    auto* listColumnLayout = new QVBoxLayout(listColumn);
+    listColumnLayout->setContentsMargins(0, 0, 0, 0);
+    listColumnLayout->setSpacing(0);
+    listColumnLayout->addWidget(listScroll, 1);
+    listColumnLayout->addWidget(d->reviewFooter);
+    bodyLayout->addWidget(listColumn);
 
     auto* work = new QWidget;
     auto* workLayout = new QVBoxLayout(work);
@@ -334,11 +361,14 @@ PrsFilesView::PrsFilesView(QWidget* parent)
     connect(d->unifiedView, &diff::UnifiedDiffView::currentChunkChanged, this, [this] { updateToolbar(); });
     connect(d->side, &diff::SideBySideDiffView::lineMarkerClicked, this, &PrsFilesView::onMarkerClicked);
     connect(d->unifiedView, &diff::UnifiedDiffView::lineMarkerClicked, this, &PrsFilesView::onMarkerClicked);
+    connect(d->side, &diff::SideBySideDiffView::addCommentRequested, this, &PrsFilesView::requestComment);
+    connect(d->unifiedView, &diff::UnifiedDiffView::addCommentRequested, this, &PrsFilesView::requestComment);
+    connect(d->reviewSend, &QPushButton::clicked, this, [this] { emit sendReviewRequested(d->pr); });
     connect(d->threadOutdated, &QLabel::linkActivated, this, [this] {
         for (const auto& thread : std::as_const(d->threads)) {
             if (!thread.outdated)
                 continue;
-            openThread({thread}, d->threadOutdated->mapToGlobal(d->threadOutdated->rect().bottomLeft()));
+            openCard({thread}, {}, d->threadOutdated->mapToGlobal(d->threadOutdated->rect().bottomLeft()));
             return;
         }
     });
@@ -353,6 +383,17 @@ void PrsFilesView::setBackend(backend::AgentBackend* agentBackend)
 {
     d->backend = agentBackend;
     loadThreads();
+}
+
+void PrsFilesView::setReviewSession(review::ReviewSession* session)
+{
+    d->review = session;
+    if (!session)
+        return;
+    connect(session, &review::ReviewSession::changed, this, [this](const QString& paneId) {
+        if (paneId == review::pullRequestReviewKey(d->pr.id))
+            updateReview();
+    });
 }
 
 void PrsFilesView::setPullRequest(const protocol::PullRequest& pr, const QList<Candidate>& candidates)
@@ -377,6 +418,7 @@ void PrsFilesView::setPullRequest(const protocol::PullRequest& pr, const QList<C
 
     rebuildList();
     updateThreadNotes();
+    updateReviewFooter();
     d->band->hide();
     d->body->hide();
     d->message->setText(tr("Loading the branch..."));
@@ -415,7 +457,7 @@ void PrsFilesView::applyThreads()
     rebuildList();
     updateThreadNotes();
     if (showingDiff())
-        markThreadLines();
+        markLines();
 }
 
 void PrsFilesView::updateThreadNotes()
@@ -430,7 +472,7 @@ void PrsFilesView::updateThreadNotes()
     d->threadOutdated->setVisible(outdated > 0);
 }
 
-void PrsFilesView::markThreadLines()
+void PrsFilesView::markLines()
 {
     QList<int> left;
     QList<int> right;
@@ -442,6 +484,10 @@ void PrsFilesView::markThreadLines()
             left << thread.line - 1;
         else if (thread.side == QLatin1String("RIGHT"))
             right << thread.line - 1;
+    }
+    if (d->review) {
+        for (const review::ReviewComment& comment : d->review->commentsForFile(review::pullRequestReviewKey(d->pr.id), path))
+            right << comment.line;
     }
     d->side->setLineMarkers(left, right);
     d->unifiedView->setLineMarkers(left, right);
@@ -456,38 +502,40 @@ void PrsFilesView::onMarkerClicked(bool rightSide, int line, QPoint globalPos)
         if (thread.path == path && !thread.outdated && thread.line > 0 && thread.side == side && thread.line - 1 == line)
             matches << thread;
     }
-    if (!matches.isEmpty())
-        openThread(matches, globalPos);
+    QList<review::ReviewComment> pending;
+    if (rightSide && d->review) {
+        for (const review::ReviewComment& comment : d->review->commentsForFile(review::pullRequestReviewKey(d->pr.id), path)) {
+            if (comment.line == line)
+                pending << comment;
+        }
+    }
+    if (!matches.isEmpty() || !pending.isEmpty())
+        openCard(matches, pending, globalPos);
 }
 
-void PrsFilesView::openThread(const QList<protocol::PullRequestThread>& threads, QPoint anchorGlobal)
+void PrsFilesView::openCard(const QList<protocol::PullRequestThread>& threads, const QList<review::ReviewComment>& pending,
+                            QPoint anchorGlobal)
 {
     closeThread();
-    if (threads.isEmpty())
+    if (threads.isEmpty() && pending.isEmpty())
         return;
 
-    auto* card = new QFrame(this);
-    card->setObjectName(QStringLiteral("prsThreadCard"));
-    card->setFrameShape(QFrame::StyledPanel);
-    d->threadCard = card;
-    auto* column = new QVBoxLayout(card);
-    column->setContentsMargins(theme::px(12), theme::px(8), theme::px(12), theme::px(8));
-    column->setSpacing(theme::px(8));
+    QVBoxLayout* column = startCard(pending.isEmpty() ? tr("Conversation on GitHub") : tr("Pending comment"));
 
-    auto* head = new QHBoxLayout;
-    auto* title = new QLabel(tr("Conversation on GitHub"));
-    QFont titleFont = title->font();
-    titleFont.setBold(true);
-    title->setFont(titleFont);
-    head->addWidget(title);
-    head->addStretch(1);
-    auto* close = new QToolButton;
-    close->setText(QStringLiteral("\u00D7"));
-    close->setToolTip(tr("Close"));
-    close->setAutoRaise(true);
-    connect(close, &QToolButton::clicked, this, [this] { closeThread(); });
-    head->addWidget(close);
-    column->addLayout(head);
+    for (const review::ReviewComment& comment : pending) {
+        auto* body = new QLabel(comment.body);
+        body->setObjectName(QStringLiteral("prsPendingBody"));
+        body->setTextFormat(Qt::PlainText);
+        body->setWordWrap(true);
+        column->addWidget(body);
+        auto* actions = new QHBoxLayout;
+        auto* remove = new QPushButton(tr("Remove"));
+        remove->setObjectName(QStringLiteral("prsPendingRemove"));
+        connect(remove, &QPushButton::clicked, this, [this, id = comment.id] { removePending(id); });
+        actions->addWidget(remove);
+        actions->addStretch(1);
+        column->addLayout(actions);
+    }
 
     for (const auto& thread : threads) {
         if (thread.resolved) {
@@ -534,12 +582,76 @@ void PrsFilesView::openThread(const QList<protocol::PullRequestThread>& threads,
         column->addLayout(actions);
     }
 
+    showCard(anchorGlobal);
+}
+
+QVBoxLayout* PrsFilesView::startCard(const QString& title)
+{
+    auto* card = new QFrame(this);
+    card->setObjectName(QStringLiteral("prsThreadCard"));
+    card->setFrameShape(QFrame::StyledPanel);
+    d->threadCard = card;
+    auto* column = new QVBoxLayout(card);
+    column->setContentsMargins(theme::px(12), theme::px(8), theme::px(12), theme::px(8));
+    column->setSpacing(theme::px(8));
+
+    auto* head = new QHBoxLayout;
+    auto* heading = new QLabel(title);
+    QFont titleFont = heading->font();
+    titleFont.setBold(true);
+    heading->setFont(titleFont);
+    head->addWidget(heading);
+    head->addStretch(1);
+    auto* close = new QToolButton;
+    close->setText(QStringLiteral("\u00D7"));
+    close->setToolTip(tr("Close"));
+    close->setAutoRaise(true);
+    connect(close, &QToolButton::clicked, this, [this] { closeThread(); });
+    head->addWidget(close);
+    column->addLayout(head);
+    return column;
+}
+
+void PrsFilesView::showCard(QPoint anchorGlobal)
+{
+    QFrame* card = d->threadCard;
     card->setFixedWidth(width() * 6 / 10);
     card->adjustSize();
     placeThreadCard(anchorGlobal);
     card->show();
     card->raise();
     QCoreApplication::instance()->installEventFilter(this);
+}
+
+void PrsFilesView::removePending(int id)
+{
+    closeThread();
+    if (d->review)
+        d->review->remove(id);
+}
+
+void PrsFilesView::requestComment(int rightLine)
+{
+    const QStringList& lines = d->file.document.rightLines;
+    const QString lineText = rightLine >= 0 && rightLine < lines.size() ? lines.at(rightLine) : QString();
+    closeThread();
+    emit commentRequested(review::pullRequestReviewKey(d->pr.id), currentPath(), rightLine, lineText, QCursor::pos());
+}
+
+void PrsFilesView::updateReview()
+{
+    updateReviewFooter();
+    if (showingDiff())
+        markLines();
+}
+
+void PrsFilesView::updateReviewFooter()
+{
+    const int count = d->review ? d->review->count(review::pullRequestReviewKey(d->pr.id)) : 0;
+    d->reviewCount->setText(tr("Pending review · %1").arg(count));
+    d->reviewSend->setText(tr("Send to agent (%1)").arg(count));
+    d->reviewSend->setVisible(!d->pr.terminalId.isEmpty());
+    d->reviewFooter->setVisible(count > 0);
 }
 
 void PrsFilesView::closeThread()
@@ -787,7 +899,7 @@ void PrsFilesView::showFileResult()
             d->unifiedView->setDocument(file.document);
         else
             d->side->setDocument(file.document);
-        markThreadLines();
+        markLines();
         d->views->setCurrentWidget(page);
         if (activeChunkCount() > 0)
             goToChunk(0);

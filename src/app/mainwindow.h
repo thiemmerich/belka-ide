@@ -88,6 +88,9 @@ private:
     void showCounterMenu(model::AgentStatus status);
     void sendReview(const QString& paneId);
     void sendPullRequestToAgent(const belka::protocol::PullRequest& pr);
+    void sendPullRequestReview(const belka::protocol::PullRequest& pr);
+    void sendPullRequestThread(const belka::protocol::PullRequest& pr, const belka::protocol::PullRequestThread& thread);
+    const model::Agent* pullRequestAgent(const belka::protocol::PullRequest& pr);
     QString agentName(const QString& paneId) const;
     QString connectionText() const;
     void updateConnectionLabel();
@@ -102,6 +105,7 @@ private:
     QHash<QString, QElapsedTimer> m_scannedAt;
     QSet<QString> m_scanKeys;
     QString m_pendingAgentPane;
+    QString m_commentKey;
     QSet<QString> m_pendingTerminals;
     QTimer* m_terminalTimer = nullptr;
 

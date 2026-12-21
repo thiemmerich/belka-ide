@@ -4,6 +4,7 @@
 #include "protocol/protocol.h"
 
 #include <QList>
+#include <QPoint>
 #include <QString>
 #include <QStringList>
 #include <QWidget>
@@ -12,6 +13,10 @@
 
 class QLabel;
 class QLayout;
+
+namespace belka::review {
+class ReviewSession;
+}
 
 namespace belka::backend {
 class AgentBackend;
@@ -32,11 +37,16 @@ public:
     void setActive(bool active);
     void selectPullRequest(const QString& prId);
     void addByUrl(const QString& url);
+    void setReviewSession(review::ReviewSession* session);
 
 signals:
     void countChanged(int count);
     void statusMessage(const QString& message);
     void sendToAgentRequested(const belka::protocol::PullRequest& pr);
+    void commentRequested(const QString& reviewKey, const QString& file, int line, const QString& lineText,
+                          const QPoint& globalPos);
+    void sendReviewRequested(const belka::protocol::PullRequest& pr);
+    void sendThreadToAgentRequested(const belka::protocol::PullRequest& pr, const belka::protocol::PullRequestThread& thread);
 
 private:
     struct Private;

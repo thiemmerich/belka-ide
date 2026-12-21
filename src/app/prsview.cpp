@@ -393,6 +393,16 @@ void PrsView::buildUi()
         d->filesCount = count;
         updateFilesTabText();
     });
+    connect(d->files, &PrsFilesView::commentRequested, this,
+            [this](const QString& reviewKey, const QString& file, int line, const QString& lineText, const QPoint& globalPos) {
+                emit commentRequested(reviewKey, file, line, lineText, globalPos);
+            });
+    connect(d->files, &PrsFilesView::sendReviewRequested, this,
+            [this](const protocol::PullRequest& pr) { emit sendReviewRequested(pr); });
+    connect(d->files, &PrsFilesView::sendThreadToAgentRequested, this,
+            [this](const protocol::PullRequest& pr, const protocol::PullRequestThread& thread) {
+                emit sendThreadToAgentRequested(pr, thread);
+            });
     auto* detailScroll = new QScrollArea;
     detailScroll->setObjectName(QStringLiteral("prsScroll"));
     detailScroll->setWidgetResizable(true);
@@ -1121,6 +1131,11 @@ void PrsView::selectPullRequest(const QString& prId)
     d->selectedId = prId;
     rebuildLists();
     rebuildDetail();
+}
+
+void PrsView::setReviewSession(review::ReviewSession* session)
+{
+    d->files->setReviewSession(session);
 }
 
 void PrsView::addByUrl(const QString& url)
