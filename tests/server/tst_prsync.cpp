@@ -16,13 +16,14 @@ using belka::server::PrSyncWorktree;
 using belka::server::PrSyncJob;
 using belka::server::PrSyncOutcome;
 using belka::server::PrSyncTarget;
+using belka::server::PrSyncThreads;
 using belka::server::pullRequestFromGraphql;
 
 namespace {
 
 const char* kResponse = R"json({"data":{"repository":{
  "pr12":{"title":"Add export","url":"https://github.com/acme/demo-app/pull/12","state":"OPEN","isDraft":false,
-   "mergeable":"MERGEABLE","headRefName":"feat/export","baseRefName":"dev","updatedAt":"2026-12-19T10:00:00Z",
+   "mergeable":"MERGEABLE","headRefName":"feat/export","headRefOid":"0f1e2d3c","baseRefName":"dev","updatedAt":"2026-12-19T10:00:00Z",
    "closedAt":null,"reviewDecision":"CHANGES_REQUESTED",
    "commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"FAILURE","contexts":{"nodes":[
      {"name":"build","conclusion":"FAILURE","status":"COMPLETED","detailsUrl":"https://ci.example/build/1"},
@@ -104,6 +105,41 @@ QString makeWorktree(const QString& dir, const QString& branch)
     return dir;
 }
 
+const char* kThreadsResponse = R"json({"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[
+ {"path":"src/export.cpp","line":42,"originalLine":40,"diffSide":"RIGHT","isResolved":false,"isOutdated":false,
+  "comments":{"nodes":[
+    {"author":{"login":"octo"},"body":"Use a guard here.","createdAt":"2026-12-19T11:00:00Z",
+     "url":"https://github.com/acme/demo-app/pull/12#discussion_r1"},
+    {"author":{"login":"acme-dev"},"body":"Done.","createdAt":"2026-12-20T09:00:00Z",
+     "url":"https://github.com/acme/demo-app/pull/12#discussion_r2"}]}},
+ {"path":"src/old.cpp","line":null,"originalLine":7,"diffSide":"LEFT","isResolved":true,"isOutdated":true,
+  "comments":{"nodes":[
+    {"author":{"login":"octo"},"body":"Dead code.","createdAt":"2026-12-18T08:00:00Z",
+     "url":"https://github.com/acme/demo-app/pull/12#discussion_r3"}]}}
+]}}}}})json";
+
+QString fakeGhWithThreads(const QString& dir)
+{
+    QFile response(dir + QStringLiteral("/threads.json"));
+    response.open(QIODevice::WriteOnly | QIODevice::Truncate);
+    response.write(kThreadsResponse);
+    response.close();
+    return writeScript(dir, QStringLiteral("gh"),
+                       QStringLiteral("if [ \"$1\" = \"api\" ]; then\n  cat '%1'\n  exit 0\nfi\nexit 1\n")
+                           .arg(dir + QStringLiteral("/threads.json")));
+}
+
+void runThreads(const QString& program, const QString& repo, int number, const QString& lastSeenAt,
+                PrSyncThreads* out)
+{
+    PrSync sync;
+    sync.setProgramOverride(program);
+    QList<PrSyncThreads> results;
+    sync.fetchThreads(repo, number, lastSeenAt, [&results](const PrSyncThreads& threads) { results.append(threads); });
+    QTRY_VERIFY_WITH_TIMEOUT(!results.isEmpty(), 20000);
+    *out = results.first();
+}
+
 const PullRequest* find(const QList<PullRequest>& prs, int number)
 {
     for (const PullRequest& pr : prs) {
@@ -130,6 +166,9 @@ private slots:
     void reportsGhFailureFirstLine();
     void keepsPartialDataOnGraphqlError();
     void discoversOnlyWorkBranchCandidates();
+    void fetchesReviewThreadsWithSideStateAndNewFlags();
+    void reportsGhErrorOnReviewThreads();
+    void reportsMissingPullRequestOnReviewThreads();
 };
 
 void TstPrSync::parsesGithubUrlsAndSlugs()
@@ -188,6 +227,7 @@ void TstPrSync::mapsOpenPullRequestWithFailingCheckAndComment()
     QCOMPARE(pr.number, 12);
     QCOMPARE(pr.title, QStringLiteral("Add export"));
     QCOMPARE(pr.headRef, QStringLiteral("feat/export"));
+    QCOMPARE(pr.headOid, QStringLiteral("0f1e2d3c"));
     QCOMPARE(pr.baseRef, QStringLiteral("dev"));
     QCOMPARE(pr.state, QStringLiteral("open"));
     QCOMPARE(pr.checks, QStringLiteral("failing"));
@@ -354,6 +394,79 @@ exit 1
     QCOMPARE(candidates.first().headRef, QStringLiteral("feat/demo"));
     QCOMPARE(candidates.first().terminalId, QStringLiteral("t0"));
     QCOMPARE(candidates.first().agentName, QStringLiteral("worker0"));
+}
+
+void TstPrSync::fetchesReviewThreadsWithSideStateAndNewFlags()
+{
+#ifdef Q_OS_WIN
+    QSKIP("fake gh is a shell script");
+#endif
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString gh = fakeGhWithThreads(dir.path());
+    QVERIFY(!gh.isEmpty());
+
+    PrSyncThreads outcome;
+    runThreads(gh, QStringLiteral("acme/demo-app"), 12, QStringLiteral("2026-12-19T12:00:00Z"), &outcome);
+    QVERIFY(outcome.errorCode.isEmpty());
+    QVERIFY(outcome.found);
+    QCOMPARE(outcome.threads.size(), 2);
+
+    const belka::protocol::PullRequestThread& open = outcome.threads.first();
+    QCOMPARE(open.path, QStringLiteral("src/export.cpp"));
+    QCOMPARE(open.line, 42);
+    QCOMPARE(open.originalLine, 40);
+    QCOMPARE(open.side, QStringLiteral("RIGHT"));
+    QVERIFY(!open.resolved);
+    QVERIFY(!open.outdated);
+    QCOMPARE(open.url, QStringLiteral("https://github.com/acme/demo-app/pull/12#discussion_r1"));
+    QCOMPARE(open.comments.size(), 2);
+    QCOMPARE(open.comments.first().author, QStringLiteral("octo"));
+    QCOMPARE(open.comments.first().body, QStringLiteral("Use a guard here."));
+    QVERIFY(!open.comments.first().isNew);
+    QVERIFY(open.comments.last().isNew);
+
+    const belka::protocol::PullRequestThread& old = outcome.threads.last();
+    QCOMPARE(old.side, QStringLiteral("LEFT"));
+    QCOMPARE(old.line, 0);
+    QCOMPARE(old.originalLine, 7);
+    QVERIFY(old.resolved);
+    QVERIFY(old.outdated);
+    QVERIFY(!old.comments.first().isNew);
+}
+
+void TstPrSync::reportsGhErrorOnReviewThreads()
+{
+#ifdef Q_OS_WIN
+    QSKIP("fake gh is a shell script");
+#endif
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString gh = writeScript(dir.path(), QStringLiteral("gh"),
+                                   QStringLiteral("echo 'To get started with GitHub CLI, please run:  gh auth login' >&2\nexit 4\n"));
+
+    PrSyncThreads outcome;
+    runThreads(gh, QStringLiteral("acme/demo-app"), 12, QString(), &outcome);
+    QCOMPARE(outcome.errorCode, QStringLiteral("gh_auth"));
+    QVERIFY(!outcome.errorMessage.isEmpty());
+    QVERIFY(outcome.threads.isEmpty());
+}
+
+void TstPrSync::reportsMissingPullRequestOnReviewThreads()
+{
+#ifdef Q_OS_WIN
+    QSKIP("fake gh is a shell script");
+#endif
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString gh = writeScript(dir.path(), QStringLiteral("gh"),
+                                   QStringLiteral("echo '{\"data\":{\"repository\":{\"pullRequest\":null}}}'\nexit 0\n"));
+
+    PrSyncThreads outcome;
+    runThreads(gh, QStringLiteral("acme/demo-app"), 99, QString(), &outcome);
+    QVERIFY(outcome.errorCode.isEmpty());
+    QVERIFY(!outcome.found);
+    QVERIFY(outcome.threads.isEmpty());
 }
 
 QTEST_GUILESS_MAIN(TstPrSync)

@@ -257,6 +257,7 @@ Pull requests acompanhados por space (ferramenta PRs). Ficam no servidor e são 
 | `pr.list` | `{ "spaceId", "closed"?: false }` | `{ "prs": [PullRequest] }`; sem `closed`, os abertos (inclui os reabertos ainda não sincronizados); com `closed: true`, os fechados e mesclados, do mais recente para o mais antigo |
 | `pr.add` | `{ "spaceId", "url", "terminalId"? }` | `PullRequest`; `url` é `https://github.com/dono/repo/pull/12` (com ou sem `/files`, `#` ou `?`) ou `dono/repo#12`; `invalid_pr_ref` se não reconhece; `already_tracked` se o space já acompanha esse PR; dispara sincronização imediata. Conexão identificada usa o próprio terminal como dono, ignorando `terminalId`; a janela (sem identificação) pode passar `terminalId` para dar o PR a um terminal do space |
 | `pr.discover` | `{ "spaceId" }` | `{ "candidates": [PullRequestCandidate] }`; só lê, não registra nada. Para cada worktree informada com branch de trabalho, roda `gh pr list --head <branch> --state open` e devolve os PRs achados que o space ainda não acompanha. Sem worktree informada, lista vazia. Erro de `gh` (`gh_missing`, `gh_auth`, `gh_failed`) vem como erro do método. Conexão identificada recebe só o próprio space |
+| `pr.threads` | `{ "prId" }` | `{ "threads": [PullRequestThread] }`; consulta as conversas de revisão no GitHub agora (`gh api graphql`, mesmo programa do `gh` da sincronização). Não grava nada no banco. Até 100 conversas por PR, com até 50 comentários cada. PR que não existe no space: `not_found` / `pull_request_not_found`. Falha do `gh` sai com os mesmos códigos de `pr.syncError` (`gh_missing`, `gh_auth`, `gh_failed`). Se o `gh` responder mas o PR não existir no GitHub, sai `not_found` / `pull_request_not_found`. Conexão identificada só lê PR do próprio space, como `pr.seen` |
 | `pr.remove` | `{ "prId" }` | `{}`; deixa de acompanhar o PR |
 | `pr.seen` | `{ "prId" }` | `PullRequest`; zera `newComments` e limpa a lista de comentários novos, e marca `lastSeenAt` com o instante atual |
 | `pr.reopen` | `{ "prId" }` | `PullRequest`; PR fechado volta para a lista de abertos. Se ele continuar mesclado ou fechado no GitHub, sai da lista de abertos na sincronização seguinte. Em PR já aberto, não faz nada |
@@ -266,7 +267,7 @@ Eventos: `pr.changed` com `{ "pr": PullRequest }` (criação, mudança de estado
 
 ```
 PullRequest { "id": "p1", "spaceId": "s1", "terminalId": "t1", "repo": "acme/demo-app", "number": 12,
-              "url": "https://github.com/acme/demo-app/pull/12", "title": "...", "headRef": "feat/x", "baseRef": "dev",
+              "url": "https://github.com/acme/demo-app/pull/12", "title": "...", "headRef": "feat/x", "headOid": "0f1e2d3c", "baseRef": "dev",
               "state": "open" | "merged" | "closed", "draft": false,
               "mergeable": "yes" | "conflict" | "unknown", "checks": "failing" | "pending" | "passing" | "none",
               "checkList": [{ "name", "state", "url", "detail" }],
@@ -279,6 +280,9 @@ PullRequest { "id": "p1", "spaceId": "s1", "terminalId": "t1", "repo": "acme/dem
 - Ids no formato `p1`, `p2`…
 - Sincronização: a cada 60 s se há janela conectada, senão a cada 300 s; `pr.add` e `pr.refresh` disparam uma na hora. Uma por vez. Um GraphQL por repositório, com alias por número (`gh api graphql`).
 - A sincronização não procura PR novo. A busca nas worktrees é o `pr.discover`, sob demanda. Uma branch é de trabalho quando não é `HEAD`, `main`, `master`, `dev`, `develop`, nem começa com `release` ou `staging`. Também fica de fora a branch padrão do repositório, que o servidor lê com `gh repo view` uma vez por repositório (cache por pasta `.git` comum).
+- `headOid` é o SHA da ponta da branch (`headRefOid` do GitHub), gravado a cada sincronização. Banco antigo ganha a coluna `head_oid` vazia na abertura, sem trocar a versão do esquema; o valor vem na próxima sincronização.
+- `PullRequestThread`: `{ "path", "line", "originalLine", "side": "LEFT" | "RIGHT", "resolved", "outdated", "url", "comments": [PullRequestThreadComment] }`. `line` é `0` quando a conversa está desatualizada (o GitHub devolve `null`). `url` é o do primeiro comentário.
+- `PullRequestThreadComment`: `{ "author", "body", "createdAt", "new" }`. `new` é `true` quando `createdAt` é posterior ao `lastSeenAt` do PR, o mesmo critério de `newComments`.
 - `PullRequestCandidate`: `{ "terminalId", "agentName", "repo", "number", "url", "title", "headRef" }`. Candidato é só sugestão: a janela registra o escolhido com `pr.add` e o `terminalId` do candidato.
 - `newComments` conta só comentários criados depois de `lastSeenAt` (o instante do `pr.add` ou do último `pr.seen`).
 - PR fechado ou mesclado há mais de 7 dias (`closedAt`) sai do banco na sincronização, com `pr.removed`.

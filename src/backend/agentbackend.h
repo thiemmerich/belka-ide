@@ -21,6 +21,8 @@ using PullRequestsDone = std::function<void(bool ok, const QList<protocol::PullR
 using PullRequestDone = std::function<void(bool ok, const protocol::PullRequest& pr, const QString& error)>;
 using PullRequestCandidatesDone =
     std::function<void(bool ok, const QList<protocol::PullRequestCandidate>& candidates, const QString& error)>;
+using PullRequestThreadsDone =
+    std::function<void(bool ok, const QList<protocol::PullRequestThread>& threads, const QString& error)>;
 using Done = std::function<void(bool ok, const QString& id, const QString& error)>;
 
 class AgentBackend : public QObject {
@@ -144,6 +146,11 @@ public:
     virtual void discoverPullRequests(const QString& spaceId, PullRequestCandidatesDone done)
     {
         Q_UNUSED(spaceId);
+        done(false, {}, unsupported());
+    }
+    virtual void pullRequestThreads(const QString& prId, PullRequestThreadsDone done)
+    {
+        Q_UNUSED(prId);
         done(false, {}, unsupported());
     }
     virtual void addPullRequest(const QString& spaceId, const QString& url, PullRequestDone done,

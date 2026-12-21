@@ -174,7 +174,8 @@ Problem activityDenial(const ServerState& state, const ClientScope& scope, const
 Problem prDenial(const ServerState& state, const ClientScope& scope, const QString& method, const QJsonObject& params)
 {
     const Problem outside {QStringLiteral("outside_space"), QStringLiteral("outside this terminal's space")};
-    if (method == QLatin1String("pr.remove") || method == QLatin1String("pr.seen") || method == QLatin1String("pr.reopen")) {
+    if (method == QLatin1String("pr.remove") || method == QLatin1String("pr.seen") || method == QLatin1String("pr.reopen")
+        || method == QLatin1String("pr.threads")) {
         const QString space = state.pullRequestSpace(text(params, QStringLiteral("prId")));
         return space.isEmpty() || space == scope.spaceId ? Problem() : outside;
     }
@@ -786,6 +787,10 @@ bool ControlServer::handleLine(QLocalSocket* socket, const QByteArray& line)
         discoverPullRequests(socket, id, text(params, QStringLiteral("spaceId")));
         return false;
     }
+    if (method == QLatin1String("pr.threads")) {
+        pullRequestThreads(socket, id, text(params, QStringLiteral("prId")));
+        return false;
+    }
     if (method == QLatin1String("events.subscribe")) {
         m_clients[socket].subscribed = true;
         updateWatching();
@@ -816,6 +821,25 @@ void ControlServer::discoverPullRequests(QLocalSocket* socket, const QJsonValue&
                 array.append(protocol::toJson(candidate));
             }
             return QJsonObject {{QStringLiteral("candidates"), array}};
+        });
+        self->send(target, envelope(id, response));
+    });
+}
+
+void ControlServer::pullRequestThreads(QLocalSocket* socket, const QJsonValue& id, const QString& prId)
+{
+    QPointer<ControlServer> self(this);
+    QPointer<QLocalSocket> target(socket);
+    m_state->pullRequestThreads(prId, [self, target, id](const Result<QList<protocol::PullRequestThread>>& result) {
+        if (!self || !target) {
+            return;
+        }
+        const Response response = mapped(result, [](const QList<protocol::PullRequestThread>& threads) {
+            QJsonArray array;
+            for (const protocol::PullRequestThread& thread : threads) {
+                array.append(protocol::toJson(thread));
+            }
+            return QJsonObject {{QStringLiteral("threads"), array}};
         });
         self->send(target, envelope(id, response));
     });
