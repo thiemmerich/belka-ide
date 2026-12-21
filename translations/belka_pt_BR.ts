@@ -1784,6 +1784,22 @@ Licença MIT.</translation>
         <source>Unresolved conversation on GitHub</source>
         <translation>Conversa não resolvida no GitHub</translation>
     </message>
+    <message>
+        <source>Pending comment</source>
+        <translation>Comentário pendente</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Remover</translation>
+    </message>
+    <message>
+        <source>Pending review · %1</source>
+        <translation>Revisão pendente · %1</translation>
+    </message>
+    <message>
+        <source>Send to agent (%1)</source>
+        <translation>Enviar ao agente (%1)</translation>
+    </message>
 </context>
 <context>
     <name>belka::app::PrsView</name>
