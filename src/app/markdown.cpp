@@ -1,0 +1,206 @@
+#include "app/markdown.h"
+
+#include "theme/theme.h"
+
+#include <QCache>
+#include <QCoreApplication>
+#include <QFontInfo>
+#include <QRegularExpression>
+#include <QStringList>
+#include <QTextBlock>
+#include <QTextCursor>
+#include <QTextDocument>
+#include <QUrl>
+#include <QVector>
+
+#include <utility>
+
+namespace belka::app::markdown {
+namespace {
+
+constexpr int kCacheLimit = 200;
+constexpr qreal kHeadingScale = 1.15;
+constexpr int kHeadingMaxLevel = 2;
+
+const QColor kCodeBackground{0x2B, 0x2D, 0x30};
+
+qreal pointSize(const QFont& font)
+{
+    return font.pointSizeF() > 0 ? font.pointSizeF() : QFontInfo(font).pointSizeF();
+}
+
+QString replaceImages(const QString& line)
+{
+    static const QRegularExpression image(QStringLiteral(R"(!\[([^\]]*)\]\([^)]*\))"));
+    QString result;
+    qsizetype last = 0;
+    auto matches = image.globalMatch(line);
+    while (matches.hasNext()) {
+        const auto match = matches.next();
+        result += line.mid(last, match.capturedStart() - last);
+        result += QCoreApplication::translate("belka::app::markdown", "[image: %1]").arg(match.captured(1));
+        last = match.capturedEnd();
+    }
+    return result + line.mid(last);
+}
+
+QString imagesAsText(const QString& text)
+{
+    QStringList lines;
+    bool inFence = false;
+    for (const QString& line : text.split(QLatin1Char('\n'))) {
+        const QString trimmed = line.trimmed();
+        if (trimmed.startsWith(QLatin1String("```")) || trimmed.startsWith(QLatin1String("~~~"))) {
+            inFence = !inFence;
+            lines << line;
+        } else {
+            lines << (inFence ? line : replaceImages(line));
+        }
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
+bool isWebLink(const QString& href)
+{
+    const QString scheme = QUrl(href).scheme().toLower();
+    return scheme == QLatin1String("http") || scheme == QLatin1String("https");
+}
+
+struct CharChange {
+    int position;
+    int length;
+    QTextCharFormat format;
+};
+
+struct BlockChange {
+    int position;
+    QTextBlockFormat format;
+};
+
+void styleDocument(QTextDocument* doc, const QFont& font)
+{
+    const qreal size = pointSize(font);
+    const QString monoFamily = theme::monoFont(qRound(size)).family();
+    const QColor link = theme::accent();
+
+    QVector<CharChange> charChanges;
+    QVector<BlockChange> blockChanges;
+
+    for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
+        const QTextBlockFormat blockFormat = block.blockFormat();
+        const int level = blockFormat.headingLevel();
+        const bool heading = level > 0;
+        const bool code = blockFormat.hasProperty(QTextFormat::BlockCodeFence);
+
+        if (heading || code) {
+            QTextBlockFormat change;
+            if (heading) {
+                change.setTopMargin(4);
+                change.setBottomMargin(2);
+            }
+            if (code)
+                change.setBackground(kCodeBackground);
+            blockChanges.append({block.position(), change});
+        }
+
+        for (auto it = block.begin(); !it.atEnd(); ++it) {
+            const QTextFragment fragment = it.fragment();
+            if (!fragment.isValid())
+                continue;
+
+            QTextCharFormat format = fragment.charFormat();
+            if (format.isAnchor()) {
+                if (isWebLink(format.anchorHref())) {
+                    format.setForeground(link);
+                } else {
+                    format.setAnchor(false);
+                    format.setAnchorHref(QString());
+                    format.clearForeground();
+                }
+            }
+            if (code || format.fontFixedPitch()) {
+                format.setFontFamilies({monoFamily});
+                format.setFontFixedPitch(true);
+                format.setFontPointSize(size);
+            }
+            if (heading) {
+                format.setFontWeight(QFont::Bold);
+                if (level <= kHeadingMaxLevel)
+                    format.setFontPointSize(size * kHeadingScale);
+            }
+            charChanges.append({fragment.position(), fragment.length(), format});
+        }
+    }
+
+    QTextCursor cursor(doc);
+    for (const BlockChange& change : std::as_const(blockChanges)) {
+        cursor.setPosition(change.position);
+        cursor.mergeBlockFormat(change.format);
+    }
+    for (const CharChange& change : std::as_const(charChanges)) {
+        cursor.setPosition(change.position);
+        cursor.setPosition(change.position + change.length, QTextCursor::KeepAnchor);
+        cursor.setCharFormat(change.format);
+    }
+}
+
+void markTaskItems(QTextDocument* doc)
+{
+    struct Task {
+        int position;
+        bool checked;
+    };
+    QVector<Task> tasks;
+    for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
+        const QTextBlockFormat::MarkerType marker = block.blockFormat().marker();
+        if (marker == QTextBlockFormat::MarkerType::Checked || marker == QTextBlockFormat::MarkerType::Unchecked)
+            tasks.append({block.position(), marker == QTextBlockFormat::MarkerType::Checked});
+    }
+
+    QTextCursor cursor(doc);
+    for (auto it = tasks.crbegin(); it != tasks.crend(); ++it) {
+        QTextBlockFormat plain;
+        plain.setMarker(QTextBlockFormat::MarkerType::NoMarker);
+        cursor.setPosition(it->position);
+        cursor.mergeBlockFormat(plain);
+        cursor.insertText(it->checked ? QStringLiteral("[x] ") : QStringLiteral("[ ] "));
+    }
+}
+
+std::unique_ptr<QTextDocument> build(const QString& text, const QFont& font)
+{
+    auto doc = std::make_unique<QTextDocument>();
+    doc->setDocumentMargin(0);
+    doc->setDefaultFont(font);
+    const QTextDocument::MarkdownFeatures features(
+        QTextDocument::MarkdownNoHTML | QTextDocument::MarkdownDialectGitHub);
+    doc->setMarkdown(imagesAsText(text), features);
+    styleDocument(doc.get(), font);
+    markTaskItems(doc.get());
+    return doc;
+}
+
+}
+
+QString toHtml(const QString& text, const QFont& font)
+{
+    static QCache<QString, QString> cache(kCacheLimit);
+
+    const QString key = text + QChar(0x1F) + font.family() + QChar(0x1F)
+                        + QString::number(pointSize(font)) + QChar(0x1F) + theme::accent().name();
+    if (const QString* hit = cache.object(key))
+        return *hit;
+
+    const QString html = build(text, font)->toHtml();
+    cache.insert(key, new QString(html));
+    return html;
+}
+
+std::unique_ptr<QTextDocument> toDocument(const QString& text, const QFont& font, qreal width)
+{
+    auto doc = build(text, font);
+    doc->setTextWidth(width);
+    return doc;
+}
+
+}
