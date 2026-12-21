@@ -28,8 +28,10 @@ public:
 
     void setBackend(backend::AgentBackend* agentBackend);
     void setPullRequest(const protocol::PullRequest& pr, const QList<Candidate>& candidates);
+    void openFile(const QString& path, int rightLine);
 
     int fileCount() const;
+    QString worktreePath() const;
     QString bandText() const;
     QString messageText() const;
     QString currentPath() const;
@@ -49,6 +51,7 @@ private:
     void showFileResult();
     void showFile(int index);
     void showFileStep(int step);
+    void selectPendingFile();
     void showDiffMessage(const QString& text);
     void rebuildList();
     void updateRowSelection();
