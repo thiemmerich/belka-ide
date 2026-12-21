@@ -34,7 +34,8 @@ constexpr int kDefaultFailureLines = 80;
 constexpr int kMinFailureLines = 20;
 constexpr int kMaxFailureLines = 400;
 constexpr int kMaxFailureJobs = 3;
-constexpr int kGhTimeoutMs = 60 * 1000;
+constexpr int kMaxFailureFetches = 6;
+constexpr int kGhBudgetMs = 60 * 1000;
 
 QJsonObject response(const QJsonValue& id, const QJsonObject& result)
 {
@@ -158,8 +159,9 @@ QString stripLogLine(const QString& line)
     return timestampMatch.hasMatch() ? text.mid(timestampMatch.capturedLength()) : text;
 }
 
-QString failedJobLog(const QString& repo, const QString& jobId, QString* error)
+QString failedJobLog(const QString& repo, const QString& jobId, int timeoutMs, QString* error, bool* started)
 {
+    *started = true;
     QString program = QProcessEnvironment::systemEnvironment().value(QStringLiteral("BELKA_GH_PROGRAM"));
     if (program.isEmpty()) {
         program = QStringLiteral("gh");
@@ -168,13 +170,14 @@ QString failedJobLog(const QString& repo, const QString& jobId, QString* error)
     process.start(program, {QStringLiteral("run"), QStringLiteral("view"), QStringLiteral("--job"), jobId,
                             QStringLiteral("--log-failed"), QStringLiteral("-R"), repo});
     if (!process.waitForStarted()) {
+        *started = false;
         *error = QStringLiteral("could not run gh: %1").arg(process.errorString());
         return {};
     }
-    if (!process.waitForFinished(kGhTimeoutMs)) {
+    if (!process.waitForFinished(timeoutMs)) {
         process.kill();
         process.waitForFinished();
-        *error = QStringLiteral("gh did not finish the log of job %1 in 60 s").arg(jobId);
+        *error = QStringLiteral("gh did not finish in time");
         return {};
     }
     if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
@@ -1202,9 +1205,14 @@ void McpServer::prFailureLog(const QJsonObject& args, QString* text, bool* isErr
 
     static const QRegularExpression jobUrl(QStringLiteral("/actions/runs/\\d+/job/(\\d+)"));
     QStringList blocks;
-    QStringList unavailable;
+    QStringList notes;
+    QStringList errors;
+    QStringList skipped;
+    QString firstError;
     int failingChecks = 0;
-    int actionJobs = 0;
+    int fetches = 0;
+    QElapsedTimer budget;
+    budget.start();
     for (const protocol::PullRequestCheck& check : target->checkList) {
         if (!protocol::isFailingCheck(check.state)) {
             continue;
@@ -1212,20 +1220,31 @@ void McpServer::prFailureLog(const QJsonObject& args, QString* text, bool* isErr
         ++failingChecks;
         const QRegularExpressionMatch match = jobUrl.match(check.url);
         if (!match.hasMatch()) {
-            unavailable.append(check.url.isEmpty()
+            notes.append(check.url.isEmpty()
                 ? QStringLiteral("%1: log not available from GitHub Actions").arg(check.name)
                 : QStringLiteral("%1 (%2): log not available from GitHub Actions").arg(check.name, check.url));
             continue;
         }
-        ++actionJobs;
-        if (actionJobs > kMaxFailureJobs) {
+        const QString jobId = match.captured(1);
+        const qint64 left = kGhBudgetMs - budget.elapsed();
+        if (blocks.size() >= kMaxFailureJobs || fetches >= kMaxFailureFetches || left <= 0) {
+            skipped.append(QStringLiteral("%1 (job %2)").arg(check.name, jobId));
             continue;
         }
-        const QString jobId = match.captured(1);
-        const QString log = failedJobLog(target->repo, jobId, &error);
-        if (!error.isEmpty()) {
+        ++fetches;
+        bool started = true;
+        const QString log = failedJobLog(target->repo, jobId, static_cast<int>(left), &error, &started);
+        if (!started) {
             fail(text, isError, error);
             return;
+        }
+        if (!error.isEmpty()) {
+            if (firstError.isEmpty()) {
+                firstError = error;
+            }
+            errors.append(QStringLiteral("%1 (job %2): %3").arg(check.name, jobId, error));
+            error.clear();
+            continue;
         }
         QStringList rows;
         for (const QString& line : log.split(QLatin1Char('\n'))) {
@@ -1234,20 +1253,31 @@ void McpServer::prFailureLog(const QJsonObject& args, QString* text, bool* isErr
         while (!rows.isEmpty() && rows.last().trimmed().isEmpty()) {
             rows.removeLast();
         }
+        if (rows.isEmpty()) {
+            notes.append(QStringLiteral("%1 (job %2): no failed step in the log; it was probably cancelled").arg(check.name, jobId));
+            continue;
+        }
         const QStringList tail = rows.mid(qMax(0, static_cast<int>(rows.size()) - lineCount));
-        blocks.append(QStringLiteral("== %1 (job %2) ==\n%3").arg(check.name, jobId,
-            tail.isEmpty() ? QStringLiteral("(empty log)") : tail.join(QLatin1Char('\n'))));
+        blocks.append(QStringLiteral("== %1 (job %2) ==\n%3").arg(check.name, jobId, tail.join(QLatin1Char('\n'))));
     }
 
     if (failingChecks == 0) {
         *text = QStringLiteral("No failing checks in %1#%2.").arg(target->repo).arg(target->number);
         return;
     }
-    if (actionJobs > kMaxFailureJobs) {
-        blocks.append(QStringLiteral("Showing %1 of %2 failing jobs.").arg(kMaxFailureJobs).arg(actionJobs));
+    if (blocks.isEmpty() && notes.isEmpty() && skipped.isEmpty() && !errors.isEmpty()) {
+        fail(text, isError, errors.size() == 1 ? firstError : errors.join(QLatin1Char('\n')));
+        return;
     }
-    if (!unavailable.isEmpty()) {
-        blocks.append(unavailable.join(QLatin1Char('\n')));
+    if (!errors.isEmpty()) {
+        blocks.append(errors.join(QLatin1Char('\n')));
+    }
+    if (!notes.isEmpty()) {
+        blocks.append(notes.join(QLatin1Char('\n')));
+    }
+    if (!skipped.isEmpty()) {
+        blocks.append(QStringLiteral("Not fetched (limit of %1 logs, %2 gh calls or 60 s): %3")
+                          .arg(kMaxFailureJobs).arg(kMaxFailureFetches).arg(skipped.join(QStringLiteral(", "))));
     }
     *text = blocks.join(QStringLiteral("\n\n"));
 }

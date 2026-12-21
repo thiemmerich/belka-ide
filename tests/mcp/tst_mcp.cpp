@@ -637,6 +637,41 @@ private slots:
         QCOMPARE(readCalls(), (QStringList {call, call}));
     }
 
+    void prFailureKeepsOtherLogsWhenOneJobIsEmptyOrFails()
+    {
+        if (!posixShell()) {
+            QSKIP("the fake gh is a shell script");
+        }
+        protocol::PullRequest pr = failingWithActions();
+        pr.checkList.clear();
+        for (int job = 101; job <= 106; ++job) {
+            pr.checkList.append(protocol::PullRequestCheck {QStringLiteral("job%1").arg(job), QStringLiteral("failure"),
+                QStringLiteral("https://github.com/acme/demo-app/actions/runs/77/job/%1").arg(job), {}});
+        }
+        m_fake->prs = QJsonArray {protocol::toJson(pr)};
+        installFakeGh(QByteArrayLiteral(
+            "case \"$4\" in\n"
+            "  101) exit 0 ;;\n"
+            "  102) echo 'HTTP 410' >&2; exit 1 ;;\n"
+            "esac\n"
+            "printf 'build\\tRun tests\\t2026-12-20T10:00:00.0000000Z boom %s\\n' \"$4\"\n"));
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("pr_failure"), {{QStringLiteral("id"), QStringLiteral("p4")}}),
+        }, kToken);
+
+        const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(!result.value(QStringLiteral("isError")).toBool());
+        const QString text = resultText(result);
+        for (int job = 103; job <= 105; ++job) {
+            QVERIFY2(text.contains(QStringLiteral("== job%1 (job %1) ==\nboom %1").arg(job)), qPrintable(text));
+        }
+        QVERIFY(text.contains(QStringLiteral("job102 (job 102): gh failed with exit code 1: HTTP 410")));
+        QVERIFY(text.contains(QStringLiteral("job101 (job 101): no failed step in the log")));
+        QVERIFY(text.contains(QStringLiteral("Not fetched")));
+        QVERIFY(text.contains(QStringLiteral("job106 (job 106)")));
+        QCOMPARE(static_cast<int>(readCalls().filter(QStringLiteral("--job 10")).size()), 5);
+    }
+
     void prFailureWithoutFailingChecksSaysSo()
     {
         const Run run = runMcp(BELKA_MCP_PATH, {}, {
