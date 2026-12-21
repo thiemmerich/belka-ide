@@ -16,6 +16,7 @@ class SendPrDialog : public QDialog {
 
 public:
     SendPrDialog(const protocol::PullRequest& pr, const QString& agentName, QWidget* parent = nullptr);
+    SendPrDialog(const QString& prompt, const QString& agentName, QWidget* parent = nullptr);
 
     QString prompt() const;
 

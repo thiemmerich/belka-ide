@@ -15,6 +15,11 @@ namespace belka::review {
 namespace theme = belka::theme;
 
 SendPrDialog::SendPrDialog(const protocol::PullRequest& pr, const QString& agentName, QWidget* parent)
+    : SendPrDialog(pullRequestPrompt(pr), agentName, parent)
+{
+}
+
+SendPrDialog::SendPrDialog(const QString& prompt, const QString& agentName, QWidget* parent)
     : QDialog(parent)
 {
     setWindowTitle(tr("Send to the agent"));
@@ -35,7 +40,7 @@ SendPrDialog::SendPrDialog(const protocol::PullRequest& pr, const QString& agent
     auto* target = new QLabel(tr("To: %1").arg(agentName), this);
 
     m_preview = new QPlainTextEdit(this);
-    m_preview->setPlainText(pullRequestPrompt(pr));
+    m_preview->setPlainText(prompt);
     QFont mono(QStringLiteral("JetBrains Mono"));
     mono.setStyleHint(QFont::Monospace);
     m_preview->setFont(mono);
@@ -59,7 +64,7 @@ SendPrDialog::SendPrDialog(const protocol::PullRequest& pr, const QString& agent
     layout->addLayout(buttons);
 
     const auto refresh = [this] {
-        const bool empty = prompt().trimmed().isEmpty();
+        const bool empty = m_preview->toPlainText().trimmed().isEmpty();
         m_emptyHint->setVisible(empty);
         m_sendButton->setEnabled(!empty);
     };
