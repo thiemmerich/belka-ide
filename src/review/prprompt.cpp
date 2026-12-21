@@ -116,8 +116,11 @@ QString pullRequestThreadPrompt(const protocol::PullRequest& pr, const protocol:
     for (const protocol::PullRequestThreadComment& comment : thread.comments)
         comments.append(comment.author + QStringLiteral(": ") + comment.body.trimmed());
 
-    return QStringLiteral("Conversation on GitHub in PR #%1 (%2, %3).\n\n%4\n\nFix what the conversation asks for and tell me when you are done.")
-        .arg(QString::number(pr.number), location, thread.url, comments.join(QStringLiteral("\n\n")));
+    if (!thread.url.isEmpty())
+        location += QStringLiteral(", ") + thread.url;
+
+    return QStringLiteral("Conversation on GitHub in PR #%1 (%2).\n\n%3\n\nFix what the conversation asks for and tell me when you are done.")
+        .arg(QString::number(pr.number), location, comments.join(QStringLiteral("\n\n")));
 }
 
 }
