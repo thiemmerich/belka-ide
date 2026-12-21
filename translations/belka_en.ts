@@ -1708,10 +1708,6 @@ MIT license.</translation>
         <translation>Loading the branch...</translation>
     </message>
     <message>
-        <source>This branch is not in any worktree of the space.</source>
-        <translation>This branch is not in any worktree of the space.</translation>
-    </message>
-    <message>
         <source>Open the PR on GitHub</source>
         <translation>Open the PR on GitHub</translation>
     </message>
@@ -1834,6 +1830,14 @@ MIT license.</translation>
     <message>
         <source>Send to agent (%1)</source>
         <translation>Send to agent (%1)</translation>
+    </message>
+    <message>
+        <source>This branch was not found in the folders of the space.</source>
+        <translation>This branch was not found in the folders of the space.</translation>
+    </message>
+    <message>
+        <source>Branch not checked out here; diff from local refs</source>
+        <translation>Branch not checked out here; diff from local refs</translation>
     </message>
 </context>
 <context>

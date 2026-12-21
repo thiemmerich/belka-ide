@@ -45,7 +45,9 @@ constexpr int kMaxSideLines = 5000;
 
 struct ScanResult {
     bool found = false;
+    bool checkedOut = true;
     bool baseMissing = false;
+    QString ref;
     QString path;
     QString agentName;
     git::AheadBehind aheadBehind;
@@ -60,28 +62,45 @@ struct FileResult {
     diff::DiffDocument document;
 };
 
+ScanResult scanRef(const git::Repository& repository, const PrsFilesView::Candidate& candidate, const QString& ref,
+                   const QString& baseRef, const QString& headOid, bool checkedOut)
+{
+    ScanResult result;
+    result.found = true;
+    result.checkedOut = checkedOut;
+    result.ref = ref;
+    result.path = candidate.path;
+    result.agentName = candidate.agentName;
+    if (!headOid.isEmpty())
+        result.aheadBehind = repository.aheadBehind(ref, headOid);
+    const QString base = QStringLiteral("origin/") + baseRef;
+    if (!repository.mergeBase(base)) {
+        result.baseMissing = true;
+        return result;
+    }
+    result.files = repository.changesBetween(base, ref, &result.error);
+    return result;
+}
+
 ScanResult scanWorktrees(const QString& headRef, const QString& baseRef, const QString& headOid,
                          const QList<PrsFilesView::Candidate>& candidates)
 {
-    ScanResult result;
     for (const auto& candidate : candidates) {
         auto repository = git::Repository::open(candidate.path);
-        if (!repository || repository->currentBranch() != headRef)
-            continue;
-        result.found = true;
-        result.path = candidate.path;
-        result.agentName = candidate.agentName;
-        if (!headOid.isEmpty())
-            result.aheadBehind = repository->aheadBehind(headRef, headOid);
-        const QString base = QStringLiteral("origin/") + baseRef;
-        if (!repository->mergeBase(base)) {
-            result.baseMissing = true;
-            return result;
-        }
-        result.files = repository->changesBetween(base, headRef, &result.error);
-        return result;
+        if (repository && repository->currentBranch() == headRef)
+            return scanRef(*repository, candidate, headRef, baseRef, headOid, true);
     }
-    return result;
+    const QString remoteRef = QStringLiteral("origin/") + headRef;
+    for (const auto& candidate : candidates) {
+        auto repository = git::Repository::open(candidate.path);
+        if (!repository)
+            continue;
+        if (repository->hasRef(headRef))
+            return scanRef(*repository, candidate, headRef, baseRef, headOid, false);
+        if (repository->hasRef(remoteRef))
+            return scanRef(*repository, candidate, remoteRef, baseRef, headOid, false);
+    }
+    return {};
 }
 
 int chunkAtRightLine(const diff::DiffDocument& document, int line)
@@ -798,15 +817,17 @@ void PrsFilesView::showScan()
         rebuildList();
         d->band->hide();
         d->body->hide();
-        d->message->setText(tr("This branch is not in any worktree of the space.") + QStringLiteral("<br><a href=\"%1\">%2</a>")
+        d->message->setText(tr("This branch was not found in the folders of the space.") + QStringLiteral("<br><a href=\"%1\">%2</a>")
                                 .arg(d->pr.url.toHtmlEscaped(), tr("Open the PR on GitHub")));
         d->message->show();
-        emit changesLoaded(0);
+        emit changesLoaded(-1);
         return;
     }
 
-    d->bandTitle->setText(tr("Local branch in the worktree of %1")
-                              .arg(scan.agentName.isEmpty() ? scan.path : scan.agentName));
+    d->bandTitle->setText(scan.checkedOut
+                              ? tr("Local branch in the worktree of %1")
+                                    .arg(scan.agentName.isEmpty() ? scan.path : scan.agentName)
+                              : tr("Branch not checked out here; diff from local refs"));
     d->bandRange->setText(QStringLiteral("origin/%1...%2").arg(d->pr.baseRef, d->pr.headRef));
     QStringList notes;
     if (scan.aheadBehind.known && scan.aheadBehind.ahead > 0)
@@ -825,7 +846,7 @@ void PrsFilesView::showScan()
                                 ? tr("origin/%1 does not exist in this worktree. Run git fetch in it.").arg(d->pr.baseRef)
                                 : scan.error);
         d->message->show();
-        emit changesLoaded(0);
+        emit changesLoaded(-1);
         return;
     }
 
@@ -922,7 +943,7 @@ void PrsFilesView::showFile(int index)
         d->fileLoaded = true;
         showFileResult();
     });
-    watcher->setFuture(QtConcurrent::run(loadFile, d->scan.path, d->pr.baseRef, d->pr.headRef,
+    watcher->setFuture(QtConcurrent::run(loadFile, d->scan.path, d->pr.baseRef, d->scan.ref,
                                          d->scan.files.at(index).path));
 }
 

@@ -21,6 +21,7 @@ public:
 
     QString workdir() const;
     QString currentBranch() const;
+    bool hasRef(const QString& ref) const;
     QString gitDirectory() const;
     std::optional<QString> mergeBase(const QString& baseRef) const;
 

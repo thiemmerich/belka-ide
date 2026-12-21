@@ -739,6 +739,10 @@ void PrsView::updateFiles(const PullRequest& pr)
         if (worktree.terminalId != pr.terminalId)
             candidates << PrsFilesView::Candidate{worktree.path, agentName(worktree.terminalId)};
     }
+    for (const model::Workspace& workspace : std::as_const(d->snapshot.workspaces)) {
+        if (workspace.id == d->workspaceId && !workspace.cwd.isEmpty())
+            candidates << PrsFilesView::Candidate{workspace.cwd, QString()};
+    }
     d->files->setPullRequest(pr, candidates);
 }
 
