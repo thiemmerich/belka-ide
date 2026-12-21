@@ -1,7 +1,11 @@
 #include "prsview.h"
 
 #include "backend/agentbackend.h"
+#include "app/markdown.h"
 #include "dialogframe.h"
+#include "prscommitsview.h"
+#include "prsfilesview.h"
+#include "prsthreadsview.h"
 #include "island.h"
 #include "theme/theme.h"
 
@@ -20,6 +24,9 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QStringList>
+#include <QTextBlock>
+#include <QTextCursor>
+#include <QTextDocument>
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -129,6 +136,23 @@ QFont monoFont()
     return theme::monoFont();
 }
 
+void setMarkdownText(QLabel* label, const QString& text)
+{
+    const auto doc = markdown::toDocument(text, label->font(), -1);
+    QTextBlockFormat noTopMargin;
+    noTopMargin.setTopMargin(0);
+    QTextCursor(doc->firstBlock()).mergeBlockFormat(noTopMargin);
+    QTextBlockFormat noBottomMargin;
+    noBottomMargin.setBottomMargin(0);
+    QTextCursor(doc->lastBlock()).mergeBlockFormat(noBottomMargin);
+
+    label->setTextFormat(Qt::RichText);
+    label->setOpenExternalLinks(true);
+    label->setTextInteractionFlags(Qt::TextBrowserInteraction);
+    label->setWordWrap(true);
+    label->setText(doc->toHtml());
+}
+
 QFrame* newSection(const QString& title, QVBoxLayout*& layout)
 {
     auto* section = new QFrame;
@@ -179,6 +203,8 @@ QString prsStyleSheet()
         QPushButton#prPrimary:disabled { border-color: #343B47; color: #7F8691; background: #343B47; }
         QPushButton#prDanger { border: 1px solid #E06C6C; border-radius: 5px; padding: 3px 10px; font-size: 12px; color: #E06C6C; background: transparent; }
         QPushButton#prLink { border: none; background: transparent; color: %1; font-size: 12px; padding: 0 4px; }
+        QPushButton#prTab { border: none; border-bottom: 2px solid transparent; background: transparent; color: #7F8691; font-size: 12px; padding: 6px 10px; }
+        QPushButton#prTab:checked { color: #DFE1E5; font-weight: 600; border-bottom: 2px solid %1; }
         QPushButton#prClosedToggle { border: none; background: transparent; color: #7F8691; font-size: 12px; padding: 9px 14px; text-align: left; }
         QFrame#prSection { border-bottom: 1px solid #393B40; }
         QLabel#prSectionTitle { color: #7F8691; font-size: 12px; font-weight: 600; }
@@ -196,6 +222,8 @@ QString prsStyleSheet()
 }
 
 }
+
+enum class DetailTab { Summary, Files, Comments, Commits };
 
 struct PrsView::Private {
     backend::AgentBackend* backend = nullptr;
@@ -222,6 +250,18 @@ struct PrsView::Private {
     QScrollArea* closedScroll = nullptr;
     QVBoxLayout* detailLayout = nullptr;
     QTimer* ageTimer = nullptr;
+    PrsFilesView* files = nullptr;
+    PrsThreadsView* threads = nullptr;
+    PrsCommitsView* commits = nullptr;
+    QPointer<QPushButton> filesTab;
+    QPointer<QPushButton> threadsTab;
+    QPointer<QPushButton> commitsTab;
+    QList<protocol::AgentWorktree> worktrees;
+    DetailTab detailTab = DetailTab::Summary;
+    QString filesPrId;
+    int filesCount = -1;
+    int threadsCount = -1;
+    int commitsCount = -1;
 };
 
 PrsView::PrsView(QWidget* parent) : QWidget(parent), d(std::make_unique<Private>())
@@ -356,6 +396,38 @@ void PrsView::buildUi()
     d->detailLayout = new QVBoxLayout(detailHost);
     d->detailLayout->setContentsMargins(0, 0, 0, 0);
     d->detailLayout->setSpacing(0);
+    d->files = new PrsFilesView(detailHost);
+    d->files->setMinimumHeight(theme::px(420));
+    d->files->hide();
+    connect(d->files, &PrsFilesView::changesLoaded, this, [this](int count) {
+        d->filesCount = count;
+        updateTabTexts();
+        refreshCommits();
+    });
+    d->threads = new PrsThreadsView(detailHost);
+    d->threads->hide();
+    connect(d->threads, &PrsThreadsView::countChanged, this, [this](int count) {
+        d->threadsCount = count;
+        updateTabTexts();
+    });
+    connect(d->threads, &PrsThreadsView::openFileRequested, this,
+            [this](const QString& path, int rightLine) { openThreadFile(path, rightLine); });
+    d->commits = new PrsCommitsView(detailHost);
+    d->commits->hide();
+    connect(d->commits, &PrsCommitsView::countChanged, this, [this](int count) {
+        d->commitsCount = count;
+        updateTabTexts();
+    });
+    connect(d->files, &PrsFilesView::commentRequested, this,
+            [this](const QString& reviewKey, const QString& file, int line, const QString& lineText, const QPoint& globalPos) {
+                emit commentRequested(reviewKey, file, line, lineText, globalPos);
+            });
+    connect(d->files, &PrsFilesView::sendReviewRequested, this,
+            [this](const protocol::PullRequest& pr) { emit sendReviewRequested(pr); });
+    connect(d->files, &PrsFilesView::sendThreadToAgentRequested, this,
+            [this](const protocol::PullRequest& pr, const protocol::PullRequestThread& thread) {
+                emit sendThreadToAgentRequested(pr, thread);
+            });
     auto* detailScroll = new QScrollArea;
     detailScroll->setObjectName(QStringLiteral("prsScroll"));
     detailScroll->setWidgetResizable(true);
@@ -382,11 +454,14 @@ void PrsView::setBackend(backend::AgentBackend* agentBackend)
     if (d->backend)
         disconnect(d->backend, nullptr, this, nullptr);
     d->backend = agentBackend;
+    d->files->setBackend(agentBackend);
+    d->threads->setBackend(agentBackend);
     if (!d->backend)
         return;
     connectBackend();
     setUnsupported(!d->backend->supportsPullRequests());
     loadPullRequests();
+    loadWorktrees();
 }
 
 void PrsView::connectBackend()
@@ -408,6 +483,10 @@ void PrsView::connectBackend()
                 d->syncMessage = message;
                 updateNotice();
             });
+    connect(d->backend, &backend::AgentBackend::agentWorktreesChanged, this, [this](const QString& spaceId) {
+        if (spaceId == d->workspaceId)
+            loadWorktrees();
+    });
 }
 
 void PrsView::setUnsupported(bool unsupported)
@@ -456,8 +535,10 @@ void PrsView::selectSpace(const QString& workspaceId)
     d->selectedId.clear();
     d->syncCode.clear();
     d->syncMessage.clear();
+    d->worktrees.clear();
     afterListChange();
     loadPullRequests();
+    loadWorktrees();
 }
 
 void PrsView::setActive(bool active)
@@ -627,8 +708,108 @@ void PrsView::rebuildClosed()
     d->closedToggle->setVisible(d->supported);
 }
 
+void PrsView::loadWorktrees()
+{
+    if (!d->backend || d->workspaceId.isEmpty() || !d->backend->supportsAgentWorktrees())
+        return;
+    const QString space = d->workspaceId;
+    QPointer<PrsView> self(this);
+    d->backend->listAgentWorktrees(space, [self, space](bool ok, const QList<protocol::AgentWorktree>& worktrees, const QString&) {
+        if (!self || self->d->workspaceId != space || !ok)
+            return;
+        self->d->worktrees = worktrees;
+        if (const PullRequest* pr = findIn(self->d->open, self->d->selectedId))
+            self->updateFiles(*pr);
+    });
+}
+
+void PrsView::updateFiles(const PullRequest& pr)
+{
+    if (d->filesPrId != pr.id) {
+        d->filesPrId = pr.id;
+        d->filesCount = -1;
+        updateTabTexts();
+    }
+    QList<PrsFilesView::Candidate> candidates;
+    for (const auto& worktree : std::as_const(d->worktrees)) {
+        if (worktree.terminalId == pr.terminalId)
+            candidates << PrsFilesView::Candidate{worktree.path, agentName(worktree.terminalId)};
+    }
+    for (const auto& worktree : std::as_const(d->worktrees)) {
+        if (worktree.terminalId != pr.terminalId)
+            candidates << PrsFilesView::Candidate{worktree.path, agentName(worktree.terminalId)};
+    }
+    d->files->setPullRequest(pr, candidates);
+}
+
+void PrsView::updateTabTexts()
+{
+    if (d->filesTab)
+        d->filesTab->setText(d->filesCount >= 0 ? tr("Files %1").arg(d->filesCount) : tr("Files"));
+    if (d->threadsTab)
+        d->threadsTab->setText(d->threadsCount >= 0 ? tr("Comments %1").arg(d->threadsCount) : tr("Comments"));
+    if (d->commitsTab)
+        d->commitsTab->setText(d->commitsCount >= 0 ? tr("Commits %1").arg(d->commitsCount) : tr("Commits"));
+}
+
+void PrsView::refreshCommits()
+{
+    const PullRequest* pr = findIn(d->open, d->selectedId);
+    if (pr)
+        d->commits->setSource(*pr, d->files->worktreePath(), d->files->messageText());
+}
+
+void PrsView::openThreadFile(const QString& path, int rightLine)
+{
+    d->detailTab = DetailTab::Files;
+    rebuildDetail();
+    d->files->openFile(path, rightLine);
+}
+
+QWidget* PrsView::makeTabs()
+{
+    auto* bar = new QWidget;
+    bar->setObjectName(QStringLiteral("prTabs"));
+    auto* layout = new QHBoxLayout(bar);
+    layout->setContentsMargins(theme::px(12), theme::px(4), theme::px(12), 0);
+    layout->setSpacing(theme::px(4));
+
+    auto* summary = new QPushButton(tr("Summary"));
+    auto* files = new QPushButton;
+    auto* comments = new QPushButton;
+    auto* commits = new QPushButton;
+    const std::pair<QPushButton*, DetailTab> tabs[] = {
+        {summary, DetailTab::Summary},
+        {files, DetailTab::Files},
+        {comments, DetailTab::Comments},
+        {commits, DetailTab::Commits},
+    };
+    for (const auto& [tab, which] : tabs) {
+        tab->setObjectName(QStringLiteral("prTab"));
+        tab->setCheckable(true);
+        tab->setCursor(Qt::PointingHandCursor);
+        tab->setChecked(d->detailTab == which);
+        connect(tab, &QPushButton::clicked, this, [this, which] {
+            d->detailTab = which;
+            rebuildDetail();
+        });
+        layout->addWidget(tab);
+    }
+    d->filesTab = files;
+    d->threadsTab = comments;
+    d->commitsTab = commits;
+    layout->addStretch(1);
+    updateTabTexts();
+    return bar;
+}
+
 void PrsView::rebuildDetail()
 {
+    QWidget* const pages[] = {d->files, d->threads, d->commits};
+    for (QWidget* page : pages) {
+        d->detailLayout->removeWidget(page);
+        page->hide();
+    }
     clearLayout(d->detailLayout);
     const PullRequest* pr = findIn(d->open, d->selectedId);
     if (!pr) {
@@ -640,6 +821,30 @@ void PrsView::rebuildDetail()
         return;
     }
     d->detailLayout->addWidget(makeDetailHead(*pr));
+    updateFiles(*pr);
+    d->threads->setPullRequest(*pr);
+    refreshCommits();
+    d->detailLayout->addWidget(makeTabs());
+
+    QWidget* page = nullptr;
+    switch (d->detailTab) {
+    case DetailTab::Files:
+        page = d->files;
+        break;
+    case DetailTab::Comments:
+        page = d->threads;
+        break;
+    case DetailTab::Commits:
+        page = d->commits;
+        break;
+    case DetailTab::Summary:
+        break;
+    }
+    if (page) {
+        d->detailLayout->addWidget(page, 1);
+        page->show();
+        return;
+    }
     if (!pr->checkList.isEmpty())
         d->detailLayout->addWidget(makeChecksSection(*pr));
     if (!pr->reviews.isEmpty())
@@ -965,10 +1170,9 @@ QWidget* PrsView::makeCommentCard(const protocol::PullRequestComment& comment)
     head->addWidget(makeAgo(comment.createdAt));
     head->addStretch(1);
     bodyColumn->addLayout(head);
-    auto* text = new QLabel(comment.body);
+    auto* text = new QLabel;
     text->setObjectName(QStringLiteral("prCommentBody"));
-    text->setTextFormat(Qt::PlainText);
-    text->setWordWrap(true);
+    setMarkdownText(text, comment.body);
     bodyColumn->addWidget(text);
     column->addWidget(body);
     return card;
@@ -986,9 +1190,16 @@ void PrsView::selectPullRequest(const QString& prId)
 {
     if (!findIn(d->open, prId))
         return;
+    if (prId != d->selectedId)
+        d->detailTab = DetailTab::Summary;
     d->selectedId = prId;
     rebuildLists();
     rebuildDetail();
+}
+
+void PrsView::setReviewSession(review::ReviewSession* session)
+{
+    d->files->setReviewSession(session);
 }
 
 void PrsView::addByUrl(const QString& url)

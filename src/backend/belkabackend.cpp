@@ -297,6 +297,22 @@ void finishPullRequestCandidates(const QJsonObject& response, const PullRequestC
     done(true, candidates, {});
 }
 
+void finishPullRequestThreads(const QJsonObject& response, const PullRequestThreadsDone& done)
+{
+    if (response.contains(QStringLiteral("error"))) {
+        done(false, {}, describe(response.value(QStringLiteral("error")).toObject()));
+        return;
+    }
+    QList<protocol::PullRequestThread> threads;
+    for (const QJsonValue& value : response.value(QStringLiteral("result")).toObject()
+                                       .value(QStringLiteral("threads")).toArray()) {
+        if (const auto thread = protocol::pullRequestThreadFromJson(value.toObject())) {
+            threads.append(*thread);
+        }
+    }
+    done(true, threads, {});
+}
+
 void finishWorktrees(const QJsonObject& response, const WorktreesDone& done)
 {
     if (response.contains(QStringLiteral("error"))) {
@@ -832,6 +848,12 @@ void BelkaBackend::discoverPullRequests(const QString& spaceId, PullRequestCandi
 {
     request(QStringLiteral("pr.discover"), {{QStringLiteral("spaceId"), spaceId}},
             [done](const QJsonObject& response) { finishPullRequestCandidates(response, done); });
+}
+
+void BelkaBackend::pullRequestThreads(const QString& prId, PullRequestThreadsDone done)
+{
+    request(QStringLiteral("pr.threads"), {{QStringLiteral("prId"), prId}},
+            [done](const QJsonObject& response) { finishPullRequestThreads(response, done); });
 }
 
 void BelkaBackend::addPullRequest(const QString& spaceId, const QString& url, PullRequestDone done,

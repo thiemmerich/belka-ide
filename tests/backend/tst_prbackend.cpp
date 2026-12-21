@@ -25,6 +25,7 @@ protocol::PullRequest samplePr(const QString& id)
     pr.url = QStringLiteral("https://github.com/acme/demo-app/pull/12");
     pr.title = QStringLiteral("Add retry to the importer");
     pr.headRef = QStringLiteral("feat/retry");
+    pr.headOid = QStringLiteral("9a8b7c6d");
     pr.baseRef = QStringLiteral("main");
     pr.state = QStringLiteral("open");
     pr.draft = true;
@@ -348,6 +349,7 @@ void TstPrBackend::jsonRoundTripKeepsEveryField()
     QCOMPARE(pr.url, original.url);
     QCOMPARE(pr.title, original.title);
     QCOMPARE(pr.headRef, original.headRef);
+    QCOMPARE(pr.headOid, original.headOid);
     QCOMPARE(pr.baseRef, original.baseRef);
     QCOMPARE(pr.state, original.state);
     QCOMPARE(pr.draft, original.draft);

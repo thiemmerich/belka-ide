@@ -160,19 +160,6 @@ const QStringList& noteColors()
     return colors;
 }
 
-QDateTime parseIso(const QString& text)
-{
-    const QDateTime parsed = QDateTime::fromString(text, Qt::ISODateWithMs);
-    return parsed.isValid() ? parsed : QDateTime::fromString(text, Qt::ISODate);
-}
-
-bool isAfterIso(const QString& when, const QString& since)
-{
-    const QDateTime a = parseIso(when);
-    const QDateTime b = parseIso(since);
-    return a.isValid() && b.isValid() && a > b;
-}
-
 QJsonObject visibleJson(const protocol::PullRequest& pr)
 {
     QJsonObject json = protocol::toJson(pr);
@@ -1701,6 +1688,32 @@ void ServerState::discoverPullRequests(const QString& spaceId, PullRequestCandid
             }
         }
         done(R::success(candidates));
+    });
+}
+
+void ServerState::pullRequestThreads(const QString& prId, PullRequestThreadsDone done)
+{
+    using R = Result<QList<protocol::PullRequestThread>>;
+    const std::optional<StoredPullRequest> stored = m_store->loadPullRequest(prId);
+    if (!stored) {
+        done(R::failure(QStringLiteral("not_found"), QStringLiteral("pull_request_not_found"), QStringLiteral("pull request not found")));
+        return;
+    }
+    if (!m_prSync) {
+        done(R::failure(QStringLiteral("internal"), QStringLiteral("sync_unavailable"), QStringLiteral("pull request sync is not running")));
+        return;
+    }
+    m_prSync->fetchThreads(stored->pullRequest.repo, stored->pullRequest.number, stored->lastSeenAt,
+                           [done](const PrSyncThreads& fetched) {
+        if (!fetched.errorCode.isEmpty()) {
+            done(R::failure(QStringLiteral("unavailable"), fetched.errorCode, fetched.errorMessage));
+            return;
+        }
+        if (!fetched.found) {
+            done(R::failure(QStringLiteral("not_found"), QStringLiteral("pull_request_not_found"), QStringLiteral("pull request not found")));
+            return;
+        }
+        done(R::success(fetched.threads));
     });
 }
 

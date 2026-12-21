@@ -3,6 +3,7 @@
 #include "backend/agentbackend.h"
 #include "noteitem.h"
 #include "app/dialogframe.h"
+#include "app/markdown.h"
 #include "theme/theme.h"
 
 #include <QAbstractButton>
@@ -26,10 +27,13 @@
 #include <QHash>
 #include <QPointer>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSet>
 #include <QSettings>
+#include <QTextBlock>
+#include <QTextCursor>
 #include <QTimer>
 #include <QToolButton>
 #include <QUrl>
@@ -614,6 +618,8 @@ void BoardView::buildPanel()
     d->bodyEdit->setObjectName(QStringLiteral("noteBody"));
     d->bodyEdit->setMinimumHeight(110);
     d->bodyEdit->installEventFilter(this);
+    d->bodyEdit->viewport()->installEventFilter(this);
+    d->bodyEdit->viewport()->setMouseTracking(true);
     layout->addWidget(d->bodyEdit, 1);
     connect(d->titleEdit, &QLineEdit::textChanged, this, [this] { onPanelEdited(); });
     connect(d->bodyEdit, &QPlainTextEdit::textChanged, this, [this] { onPanelEdited(); });
@@ -1911,10 +1917,48 @@ void BoardView::onNoteDone(const QString& noteId, const QString& boardId, const 
     }
 }
 
+namespace {
+
+QString urlAtCursor(const QPlainTextEdit* edit, const QPoint& viewportPos)
+{
+    static const QRegularExpression url(QStringLiteral(R"(https?://\S+)"));
+    const QTextCursor cursor = edit->cursorForPosition(viewportPos);
+    const QString line = cursor.block().text();
+    const int column = cursor.positionInBlock();
+    auto matches = url.globalMatch(line);
+    while (matches.hasNext()) {
+        const auto match = matches.next();
+        QString candidate = match.captured(0);
+        while (candidate.endsWith(QLatin1Char('.')) || candidate.endsWith(QLatin1Char(','))
+               || candidate.endsWith(QLatin1Char(';')) || candidate.endsWith(QLatin1Char(':'))
+               || candidate.endsWith(QLatin1Char('!')) || candidate.endsWith(QLatin1Char('?'))
+               || candidate.endsWith(QLatin1Char(')')))
+            candidate.chop(1);
+        if (column >= match.capturedStart() && column <= match.capturedStart() + candidate.size())
+            return candidate;
+    }
+    return {};
+}
+
+}
+
 bool BoardView::eventFilter(QObject* watched, QEvent* event)
 {
     if (auto* item = qobject_cast<NoteItem*>(watched))
         return handleItemEvent(item, event);
+    if (d->bodyEdit && watched == d->bodyEdit->viewport()
+        && (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseMove)) {
+        auto* mouse = static_cast<QMouseEvent*>(event);
+        const QString url = mouse->modifiers() & Qt::ControlModifier
+                                ? urlAtCursor(d->bodyEdit, mouse->position().toPoint())
+                                : QString();
+        if (event->type() == QEvent::MouseMove) {
+            d->bodyEdit->viewport()->setCursor(url.isEmpty() ? Qt::IBeamCursor : Qt::PointingHandCursor);
+            return false;
+        }
+        if (mouse->button() == Qt::LeftButton && !url.isEmpty() && markdown::openLink(QUrl(url)))
+            return true;
+    }
     if (watched == this && event->type() == QEvent::Resize) {
         if (d->panel && d->panel->isVisible())
             applyPanelWidth();

@@ -297,6 +297,7 @@ QJsonObject toJson(const PullRequest& pr)
             {QStringLiteral("url"), pr.url},
             {QStringLiteral("title"), pr.title},
             {QStringLiteral("headRef"), pr.headRef},
+            {QStringLiteral("headOid"), pr.headOid},
             {QStringLiteral("baseRef"), pr.baseRef},
             {QStringLiteral("state"), pr.state},
             {QStringLiteral("draft"), pr.draft},
@@ -330,6 +331,7 @@ std::optional<PullRequest> pullRequestFromJson(const QJsonObject& object)
     pr.url = object.value(QStringLiteral("url")).toString();
     pr.title = object.value(QStringLiteral("title")).toString();
     pr.headRef = object.value(QStringLiteral("headRef")).toString();
+    pr.headOid = object.value(QStringLiteral("headOid")).toString();
     pr.baseRef = object.value(QStringLiteral("baseRef")).toString();
     pr.state = object.value(QStringLiteral("state")).toString(QStringLiteral("open"));
     pr.draft = object.value(QStringLiteral("draft")).toBool();
@@ -364,6 +366,51 @@ std::optional<PullRequest> pullRequestFromJson(const QJsonObject& object)
     pr.syncedAt = object.value(QStringLiteral("syncedAt")).toString();
     pr.closedAt = object.value(QStringLiteral("closedAt")).toString();
     return pr;
+}
+
+QJsonObject toJson(const PullRequestThreadComment& comment)
+{
+    return {{QStringLiteral("author"), comment.author},
+            {QStringLiteral("body"), comment.body},
+            {QStringLiteral("createdAt"), comment.createdAt},
+            {QStringLiteral("new"), comment.isNew}};
+}
+
+QJsonObject toJson(const PullRequestThread& thread)
+{
+    QJsonArray comments;
+    for (const PullRequestThreadComment& comment : thread.comments)
+        comments.append(toJson(comment));
+    return {{QStringLiteral("path"), thread.path},
+            {QStringLiteral("line"), thread.line},
+            {QStringLiteral("originalLine"), thread.originalLine},
+            {QStringLiteral("side"), thread.side},
+            {QStringLiteral("resolved"), thread.resolved},
+            {QStringLiteral("outdated"), thread.outdated},
+            {QStringLiteral("url"), thread.url},
+            {QStringLiteral("comments"), comments}};
+}
+
+std::optional<PullRequestThread> pullRequestThreadFromJson(const QJsonObject& object)
+{
+    PullRequestThread thread;
+    thread.path = object.value(QStringLiteral("path")).toString();
+    thread.line = object.value(QStringLiteral("line")).toInt();
+    thread.originalLine = object.value(QStringLiteral("originalLine")).toInt();
+    thread.side = object.value(QStringLiteral("side")).toString();
+    thread.resolved = object.value(QStringLiteral("resolved")).toBool();
+    thread.outdated = object.value(QStringLiteral("outdated")).toBool();
+    thread.url = object.value(QStringLiteral("url")).toString();
+    for (const QJsonValue& value : object.value(QStringLiteral("comments")).toArray()) {
+        const QJsonObject item = value.toObject();
+        PullRequestThreadComment comment;
+        comment.author = item.value(QStringLiteral("author")).toString();
+        comment.body = item.value(QStringLiteral("body")).toString();
+        comment.createdAt = item.value(QStringLiteral("createdAt")).toString();
+        comment.isNew = item.value(QStringLiteral("new")).toBool();
+        thread.comments.append(comment);
+    }
+    return thread;
 }
 
 QJsonObject toJson(const PullRequestCandidate& candidate)

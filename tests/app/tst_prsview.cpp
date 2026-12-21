@@ -1,18 +1,31 @@
+#include "app/prsfilesview.h"
 #include "app/prsview.h"
 #include "backend/agentbackend.h"
 #include "model/modeltypes.h"
 #include "protocol/protocol.h"
+#include "review/reviewsession.h"
+#include "theme/theme.h"
 
 #include <QCheckBox>
 #include <QDateTime>
 #include <QDialog>
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QFrame>
 #include <QLabel>
 #include <QList>
+#include <QProcess>
+#include <QTextBlock>
+#include <QTextCursor>
+#include <QTextDocument>
+#include <QTextEdit>
 #include <QPushButton>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
+using belka::app::PrsFilesView;
 using belka::app::PrsView;
 using belka::protocol::PullRequest;
 namespace model = belka::model;
@@ -71,6 +84,12 @@ public:
 
     bool supportsPullRequests() const override { return true; }
 
+    void pullRequestThreads(const QString& prId, belka::backend::PullRequestThreadsDone done) override
+    {
+        threadPrIds.append(prId);
+        done(threadsError.isEmpty(), threads, threadsError);
+    }
+
     void listPullRequests(const QString&, bool, belka::backend::PullRequestsDone done) override
     {
         done(true, prs, {});
@@ -111,6 +130,9 @@ public:
 
     QList<PullRequest> prs;
     QList<belka::protocol::PullRequestCandidate> candidates;
+    QList<belka::protocol::PullRequestThread> threads;
+    QString threadsError;
+    QStringList threadPrIds;
     QString discoverError;
     int discoverCalls = 0;
     QStringList addedTerminals;
@@ -147,6 +169,89 @@ QPushButton* buttonWithText(QWidget* root, const QString& text)
             return button;
     }
     return nullptr;
+}
+
+QString runGit(const QString& dir, const QStringList& args)
+{
+    QProcess git;
+    git.setWorkingDirectory(dir);
+    git.start(QStringLiteral("git"), args);
+    git.waitForFinished();
+    return QString::fromUtf8(git.readAllStandardOutput().trimmed());
+}
+
+void writeFile(const QString& path, const QString& text)
+{
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile file(path);
+    file.open(QIODevice::WriteOnly | QIODevice::Text);
+    file.write(text.toUtf8());
+}
+
+void commitAll(const QString& dir, const QString& message)
+{
+    runGit(dir, {QStringLiteral("add"), QStringLiteral(".")});
+    runGit(dir, {QStringLiteral("-c"), QStringLiteral("user.name=Test"), QStringLiteral("-c"),
+                 QStringLiteral("user.email=test@example.invalid"), QStringLiteral("commit"), QStringLiteral("-q"),
+                 QStringLiteral("-m"), message});
+}
+
+QString makeDemoRepo(QTemporaryDir& tmp)
+{
+    const QString dir = tmp.path();
+    runGit(dir, {QStringLiteral("init"), QStringLiteral("-q"), QStringLiteral("-b"), QStringLiteral("main")});
+    writeFile(QDir(dir).filePath(QStringLiteral("a.txt")), QStringLiteral("one\n"));
+    writeFile(QDir(dir).filePath(QStringLiteral("src/app.cpp")), QStringLiteral("int a;\n"));
+    commitAll(dir, QStringLiteral("base"));
+    runGit(dir, {QStringLiteral("update-ref"), QStringLiteral("refs/remotes/origin/main"), QStringLiteral("HEAD")});
+    runGit(dir, {QStringLiteral("checkout"), QStringLiteral("-q"), QStringLiteral("-b"), QStringLiteral("feat/demo")});
+    writeFile(QDir(dir).filePath(QStringLiteral("src/app.cpp")), QStringLiteral("int a;\nint b;\n"));
+    writeFile(QDir(dir).filePath(QStringLiteral("docs/readme.md")), QStringLiteral("# Demo\n"));
+    runGit(dir, {QStringLiteral("rm"), QStringLiteral("-q"), QStringLiteral("a.txt")});
+    commitAll(dir, QStringLiteral("feature"));
+    return dir;
+}
+
+QWidget* fileRow(QWidget& root, const QString& path)
+{
+    for (QWidget* row : root.findChildren<QWidget*>(QStringLiteral("prsFileRow"))) {
+        if (row->property("path").toString() == path)
+            return row;
+    }
+    return nullptr;
+}
+
+QStringList fileRowPaths(QWidget& root)
+{
+    QStringList paths;
+    for (QWidget* row : root.findChildren<QWidget*>(QStringLiteral("prsFileRow")))
+        paths << row->property("path").toString();
+    return paths;
+}
+
+belka::protocol::PullRequestThread makeThread(const QString& path, const QString& side, int line, bool resolved,
+                                              bool outdated)
+{
+    belka::protocol::PullRequestThread thread;
+    thread.path = path;
+    thread.side = side;
+    thread.line = line;
+    thread.resolved = resolved;
+    thread.outdated = outdated;
+    thread.url = QStringLiteral("https://github.com/acme/demo-app/pull/1#discussion_r1");
+    belka::protocol::PullRequestThreadComment comment;
+    comment.author = QStringLiteral("octo");
+    comment.body = QStringLiteral("Prefer a `header` row here.");
+    comment.createdAt = QDateTime::currentDateTime().addSecs(-7200).toString(Qt::ISODate);
+    thread.comments = {comment};
+    return thread;
+}
+
+QPoint gutterPoint(QTextEdit* editor, QWidget* gutter, int line)
+{
+    const QTextBlock block = editor->document()->findBlockByNumber(line);
+    const QRect rect = editor->cursorRect(QTextCursor(block));
+    return {4, gutter->mapFromGlobal(editor->viewport()->mapToGlobal(rect.center())).y()};
 }
 
 }
@@ -459,6 +564,348 @@ private slots:
         view.show();
         QVERIFY(QTest::qWaitForWindowExposed(&view));
         QVERIFY(view.grab().save(QDir(dir).filePath(QStringLiteral("prs.png"))));
+    }
+
+    void commentBodyRendersMarkdown()
+    {
+        PullRequest pr = makePr(QStringLiteral("pr1"), QStringLiteral("open"));
+        pr.comments = {{QStringLiteral("octo"), QStringLiteral("src/app.cpp"), 3,
+                        QStringLiteral("Use **bold** and `snippet` here.\n\n```\nint fenced;\n```\n\nSee [docs](https://example.invalid/docs)."),
+                        {}, QStringLiteral("https://example.invalid/comment/1"), QStringLiteral("2026-12-20T10:00:00Z")}};
+        m_backend->prs = {pr};
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+
+        auto* body = view.findChild<QLabel*>(QStringLiteral("prCommentBody"));
+        QVERIFY(body);
+        QCOMPARE(body->textFormat(), Qt::RichText);
+        QVERIFY(body->openExternalLinks());
+        QVERIFY(body->textInteractionFlags().testFlag(Qt::TextBrowserInteraction));
+        QVERIFY(body->wordWrap());
+        QVERIFY(body->text().contains(QStringLiteral("<a href=\"https://example.invalid/docs\"")));
+
+        QTextDocument doc;
+        doc.setHtml(body->text());
+        QVERIFY(doc.find(QStringLiteral("bold")).charFormat().fontWeight() >= QFont::DemiBold);
+        const QString mono = belka::theme::monoFont().family();
+        QVERIFY(doc.find(QStringLiteral("snippet")).charFormat().fontFamilies().toStringList().join(QLatin1Char(',')).contains(mono));
+        QVERIFY(doc.find(QStringLiteral("int fenced;")).charFormat().fontFamilies().toStringList().join(QLatin1Char(',')).contains(mono));
+        QVERIFY(doc.find(QStringLiteral("docs")).charFormat().isAnchor());
+        QCOMPARE(doc.find(QStringLiteral("docs")).charFormat().anchorHref(), QStringLiteral("https://example.invalid/docs"));
+    }
+
+    void commentBodyEscapesHtml()
+    {
+        PullRequest pr = makePr(QStringLiteral("pr1"), QStringLiteral("open"));
+        pr.comments = {{QStringLiteral("octo"), QStringLiteral("src/app.cpp"), 3,
+                        QStringLiteral("<script>alert(1)</script> ok"), {}, QString(), QStringLiteral("2026-12-20T10:00:00Z")}};
+        m_backend->prs = {pr};
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+
+        auto* body = view.findChild<QLabel*>(QStringLiteral("prCommentBody"));
+        QVERIFY(body);
+        QVERIFY(!body->text().contains(QStringLiteral("<script>")));
+        QTextDocument doc;
+        doc.setHtml(body->text());
+        QVERIFY(doc.toPlainText().contains(QStringLiteral("<script>alert(1)</script> ok")));
+    }
+
+    void singleLineCommentHasNoParagraphMargin()
+    {
+        PullRequest pr = makePr(QStringLiteral("pr1"), QStringLiteral("open"));
+        pr.comments = {{QStringLiteral("octo"), QStringLiteral("src/app.cpp"), 3,
+                        QStringLiteral("Looks good to me."), {}, QString(), QStringLiteral("2026-12-20T10:00:00Z")}};
+        m_backend->prs = {pr};
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+
+        auto* body = view.findChild<QLabel*>(QStringLiteral("prCommentBody"));
+        QVERIFY(body);
+        QTextDocument doc;
+        doc.setHtml(body->text());
+        QCOMPARE(doc.blockCount(), 1);
+        QCOMPARE(doc.firstBlock().blockFormat().topMargin(), 0.0);
+        QCOMPARE(doc.firstBlock().blockFormat().bottomMargin(), 0.0);
+        QCOMPARE(doc.toPlainText(), QStringLiteral("Looks good to me."));
+    }
+
+    void filesTabListsChangedFilesByFolder()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+
+        PrsFilesView view;
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_COMPARE(view.fileCount(), 3);
+        QCOMPARE(fileRowPaths(view), (QStringList{QStringLiteral("a.txt"), QStringLiteral("docs/readme.md"),
+                                                  QStringLiteral("src/app.cpp")}));
+        QVERIFY(view.bandText().contains(QStringLiteral("worker1")));
+        QVERIFY(view.bandText().contains(QStringLiteral("origin/main...feat/demo")));
+        QVERIFY(!view.bandText().contains(QStringLiteral("ahead")));
+    }
+
+    void clickingFileOpensItsDiff()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+
+        PrsFilesView view;
+        view.resize(900, 600);
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_COMPARE(view.fileCount(), 3);
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+
+        QWidget* row = fileRow(view, QStringLiteral("src/app.cpp"));
+        QVERIFY(row);
+        QTest::mouseClick(row, Qt::LeftButton, {}, row->rect().center());
+        QTRY_VERIFY(view.showingDiff());
+        QCOMPARE(view.currentPath(), QStringLiteral("src/app.cpp"));
+    }
+
+    void branchOutsideAnyWorktreeShowsWarning()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+        runGit(repo, {QStringLiteral("checkout"), QStringLiteral("-q"), QStringLiteral("main")});
+
+        PrsFilesView view;
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_VERIFY(view.messageText().contains(QStringLiteral("This branch is not in any worktree of the space.")));
+        QVERIFY(view.messageText().contains(QStringLiteral("https://github.com/acme/demo-app/pull/1")));
+        QCOMPARE(view.fileCount(), 0);
+    }
+
+    void aheadCommitsShowWarning()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+
+        PullRequest pr = makePr(QStringLiteral("pr1"), QStringLiteral("open"));
+        pr.headOid = runGit(repo, {QStringLiteral("rev-parse"), QStringLiteral("HEAD~1")});
+        PrsFilesView view;
+        view.setPullRequest(pr, QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_COMPARE(view.fileCount(), 3);
+        QVERIFY(view.bandText().contains(QStringLiteral("Local branch is 1 commit(s) ahead of the PR")));
+    }
+
+    void unfetchedPrHeadShowsWarning()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+
+        PullRequest pr = makePr(QStringLiteral("pr1"), QStringLiteral("open"));
+        pr.headOid = QStringLiteral("1111111111111111111111111111111111111111");
+        PrsFilesView view;
+        view.setPullRequest(pr, QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_COMPARE(view.fileCount(), 3);
+        QVERIFY(view.bandText().contains(QStringLiteral("The PR has commits this worktree does not have")));
+    }
+
+    void missingOriginBaseAsksForFetch()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+        runGit(repo, {QStringLiteral("update-ref"), QStringLiteral("-d"), QStringLiteral("refs/remotes/origin/main")});
+
+        PrsFilesView view;
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_VERIFY(view.messageText().contains(
+            QStringLiteral("origin/main does not exist in this worktree. Run git fetch in it.")));
+        QCOMPARE(view.fileCount(), 0);
+    }
+
+    void fileWithUnresolvedThreadShowsDot()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+        m_backend->threads = {makeThread(QStringLiteral("src/app.cpp"), QStringLiteral("RIGHT"), 2, false, false),
+                              makeThread(QStringLiteral("docs/readme.md"), QStringLiteral("RIGHT"), 1, true, false)};
+
+        PrsFilesView view;
+        view.setBackend(m_backend.get());
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_COMPARE(view.fileCount(), 3);
+        QTRY_VERIFY(fileRow(view, QStringLiteral("src/app.cpp"))->findChild<QLabel*>(QStringLiteral("prsFileThread")));
+        QVERIFY(!fileRow(view, QStringLiteral("docs/readme.md"))->findChild<QLabel*>(QStringLiteral("prsFileThread")));
+        QVERIFY(!fileRow(view, QStringLiteral("a.txt"))->findChild<QLabel*>(QStringLiteral("prsFileThread")));
+        QCOMPARE(m_backend->threadPrIds, QStringList{QStringLiteral("pr1")});
+    }
+
+    void threadMarkerOpensCardWithAuthorAndText()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+        m_backend->threads = {makeThread(QStringLiteral("src/app.cpp"), QStringLiteral("RIGHT"), 2, false, false),
+                              makeThread(QStringLiteral("src/app.cpp"), QStringLiteral("LEFT"), 1, false, false)};
+
+        PrsFilesView view;
+        view.resize(900, 600);
+        view.setBackend(m_backend.get());
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_COMPARE(view.fileCount(), 3);
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        QWidget* row = fileRow(view, QStringLiteral("src/app.cpp"));
+        QTest::mouseClick(row, Qt::LeftButton, {}, row->rect().center());
+        QTRY_VERIFY(view.showingDiff());
+
+        auto* leftEditor = view.findChild<QTextEdit*>(QStringLiteral("leftEditor"));
+        auto* leftGutter = view.findChild<QWidget*>(QStringLiteral("leftGutter"));
+        auto* rightEditor = view.findChild<QTextEdit*>(QStringLiteral("rightEditor"));
+        auto* rightGutter = view.findChild<QWidget*>(QStringLiteral("rightGutter"));
+        QVERIFY(leftEditor && leftGutter && rightEditor && rightGutter);
+
+        QTest::mouseClick(rightGutter, Qt::LeftButton, {}, gutterPoint(rightEditor, rightGutter, 0));
+        QVERIFY(!view.findChild<QFrame*>(QStringLiteral("prsThreadCard")));
+
+        QTest::mouseClick(rightGutter, Qt::LeftButton, {}, gutterPoint(rightEditor, rightGutter, 1));
+        QFrame* card = view.findChild<QFrame*>(QStringLiteral("prsThreadCard"));
+        QVERIFY(card);
+        QVERIFY(card->findChild<QLabel*>(QStringLiteral("prsThreadBody"))->text().contains(QStringLiteral("header")));
+        bool authorShown = false;
+        for (QLabel* label : card->findChildren<QLabel*>()) {
+            if (label->text() == QStringLiteral("octo"))
+                authorShown = true;
+        }
+        QVERIFY(authorShown);
+        QTest::keyClick(&view, Qt::Key_Escape);
+        QTRY_VERIFY(!view.findChild<QFrame*>(QStringLiteral("prsThreadCard")));
+
+        QTest::mouseClick(leftGutter, Qt::LeftButton, {}, gutterPoint(leftEditor, leftGutter, 0));
+        QVERIFY(view.findChild<QFrame*>(QStringLiteral("prsThreadCard")));
+    }
+
+    void outdatedThreadsShowLineAndOpenFirstCard()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+        m_backend->threads = {makeThread(QStringLiteral("src/app.cpp"), QStringLiteral("RIGHT"), 0, false, true)};
+
+        PrsFilesView view;
+        view.setBackend(m_backend.get());
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_COMPARE(view.fileCount(), 3);
+        auto* outdated = view.findChild<QLabel*>(QStringLiteral("prsFilesOutdated"));
+        QVERIFY(outdated);
+        QVERIFY(!outdated->isHidden());
+        QVERIFY(outdated->text().contains(QStringLiteral("1 outdated conversation(s)")));
+
+        emit outdated->linkActivated(QStringLiteral("outdated"));
+        QVERIFY(view.findChild<QFrame*>(QStringLiteral("prsThreadCard")));
+    }
+
+    void threadErrorShowsLineAndKeepsDiff()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+        m_backend->threadsError = QStringLiteral("gh is not logged in: run gh auth login");
+
+        PrsFilesView view;
+        view.setBackend(m_backend.get());
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_COMPARE(view.fileCount(), 3);
+        auto* error = view.findChild<QLabel*>(QStringLiteral("prsFilesThreadError"));
+        QVERIFY(error);
+        QVERIFY(!error->isHidden());
+        QVERIFY(error->text().contains(QStringLiteral("gh auth login")));
+        QVERIFY(error->text().startsWith(QStringLiteral("Could not read the GitHub conversations")));
+    }
+
+    void plusOnPrDiffEmitsCommentRequest()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+
+        PrsFilesView view;
+        view.resize(900, 600);
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        QSignalSpy requests(&view, &PrsFilesView::commentRequested);
+        QVERIFY(requests.isValid());
+
+        QTRY_COMPARE(view.fileCount(), 3);
+        QWidget* row = fileRow(view, QStringLiteral("src/app.cpp"));
+        QVERIFY(row);
+        QTest::mouseClick(row, Qt::LeftButton, {}, row->rect().center());
+        QTRY_VERIFY(view.showingDiff());
+
+        auto* rightEditor = view.findChild<QTextEdit*>(QStringLiteral("rightEditor"));
+        auto* rightGutter = view.findChild<QWidget*>(QStringLiteral("rightGutter"));
+        QVERIFY(rightEditor && rightGutter);
+        const QPoint plus = gutterPoint(rightEditor, rightGutter, 0);
+        QTest::mouseClick(rightGutter, Qt::LeftButton, {}, QPoint(rightGutter->width() - 4, plus.y()));
+
+        QCOMPARE(requests.count(), 1);
+        const QList<QVariant> args = requests.takeFirst();
+        QCOMPARE(args.at(0).toString(), QStringLiteral("pr:pr1"));
+        QCOMPARE(args.at(1).toString(), QStringLiteral("src/app.cpp"));
+        QCOMPARE(args.at(2).toInt(), 0);
+    }
+
+    void pendingCommentShowsMarkerFooterAndRemoveClearsIt()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+        belka::review::ReviewSession session;
+        session.add(QStringLiteral("pr:pr1"), QStringLiteral("src/app.cpp"), 0, QStringLiteral("line"), QStringLiteral("rename this"));
+
+        PrsFilesView view;
+        view.resize(900, 600);
+        view.setReviewSession(&session);
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        QTRY_COMPARE(view.fileCount(), 3);
+        QWidget* row = fileRow(view, QStringLiteral("src/app.cpp"));
+        QVERIFY(row);
+        QTest::mouseClick(row, Qt::LeftButton, {}, row->rect().center());
+        QTRY_VERIFY(view.showingDiff());
+
+        auto* count = view.findChild<QLabel*>(QStringLiteral("prsReviewCount"));
+        QVERIFY(count);
+        QTRY_COMPARE(count->text(), QStringLiteral("Pending review \u00B7 1"));
+        QVERIFY(view.findChild<QFrame*>(QStringLiteral("prsReviewFooter"))->isVisible());
+
+        auto* rightEditor = view.findChild<QTextEdit*>(QStringLiteral("rightEditor"));
+        auto* rightGutter = view.findChild<QWidget*>(QStringLiteral("rightGutter"));
+        QVERIFY(rightEditor && rightGutter);
+        QTest::mouseClick(rightGutter, Qt::LeftButton, {}, gutterPoint(rightEditor, rightGutter, 0));
+        QFrame* card = view.findChild<QFrame*>(QStringLiteral("prsThreadCard"));
+        QVERIFY(card);
+        QCOMPARE(card->findChild<QLabel*>(QStringLiteral("prsPendingBody"))->text(), QStringLiteral("rename this"));
+
+        QTest::mouseClick(card->findChild<QPushButton*>(QStringLiteral("prsPendingRemove")), Qt::LeftButton);
+        QTRY_COMPARE(session.count(QStringLiteral("pr:pr1")), 0);
+        QTRY_VERIFY(!view.findChild<QFrame*>(QStringLiteral("prsReviewFooter"))->isVisible());
+        QTRY_VERIFY(!view.findChild<QFrame*>(QStringLiteral("prsThreadCard")));
     }
 
 private:

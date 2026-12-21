@@ -1,4 +1,5 @@
 #include "app/boardview.h"
+#include "app/markdown.h"
 #include "app/noteitem.h"
 #include "backend/agentbackend.h"
 #include "model/modeltypes.h"
@@ -8,6 +9,7 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDialog>
+#include <QFontMetrics>
 #include <QFrame>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -22,8 +24,10 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTextCursor>
 #include <QTimer>
 #include <QToolButton>
+#include <QUrl>
 
 #include <algorithm>
 #include <cstdlib>
@@ -394,6 +398,29 @@ QPoint findCheckboxHitPoint(NoteItem* item)
     return {};
 }
 
+QPoint findLinkHitPoint(NoteItem* item)
+{
+    for (int y = 38; y < item->height(); ++y) {
+        for (int x = 16; x < item->width(); ++x) {
+            const QPoint local(x, y);
+            sendMouse(item, QEvent::MouseMove, local, item->mapToGlobal(local), Qt::NoButton, Qt::NoButton);
+            if (item->cursor().shape() == Qt::PointingHandCursor)
+                return local;
+        }
+    }
+    return {};
+}
+
+struct LinkOpenerGuard {
+    QList<QUrl> urls;
+
+    LinkOpenerGuard()
+    {
+        belka::app::markdown::setLinkOpener([this](const QUrl& url) { urls.append(url); });
+    }
+    ~LinkOpenerGuard() { belka::app::markdown::setLinkOpener({}); }
+};
+
 }
 
 class tst_BoardView : public QObject {
@@ -453,6 +480,10 @@ void saveBrief167Shots();
     void saveBrief117Shots();
     void saveBrief123Shots();
     void saveBrief145Shot();
+    void longMarkdownBodyStaysAboveFooter();
+    void linkClickOpensUrlWithoutSelectingNote();
+    void clickOutsideLinkStillSelectsNote();
+    void ctrlClickOnUrlInEditorOpensIt();
 
 private:
     QTemporaryDir m_settingsDir;
@@ -1835,6 +1866,124 @@ void tst_BoardView::saveBrief95Shots()
         QTest::qWait(50);
         QVERIFY(view.grab().save(dir + QStringLiteral("/95-board-painel-largo.png")));
     }
+}
+
+void tst_BoardView::longMarkdownBodyStaysAboveFooter()
+{
+    constexpr int kInset = 6;
+    constexpr int kPadding = 10;
+    constexpr int kFooterGap = 4;
+
+    // Tilt is zero only when the hash lands on 15, so the card is straight and rows are exact.
+    QString id;
+    for (int i = 0; id.isEmpty(); ++i) {
+        const QString candidate = QStringLiteral("md%1").arg(i);
+        if (qHash(candidate) % 31 == 15)
+            id = candidate;
+    }
+
+    Note note = makeNote(id, QStringLiteral("general"), QStringLiteral("Rodape"));
+    note.tags = {QStringLiteral("tag")};
+    note.body = QStringLiteral("**negrito** texto que segue numa linha longa o bastante para quebrar\n\n").repeated(12);
+    NoteItem item(note);
+    item.resize(NoteItem::kWidth, NoteItem::kHeight);
+    const QImage image = item.grab().toImage();
+
+    const int tagHeight = QFontMetrics(theme::uiFont(8)).height();
+    const int footerTop = NoteItem::kHeight - kInset - kPadding - tagHeight;
+
+    bool bodyInk = false;
+    for (int y = 40; y < footerTop - kFooterGap && !bodyInk; ++y)
+        for (int x = 20; x < NoteItem::kWidth - 20 && !bodyInk; ++x)
+            bodyInk = qGray(image.pixel(x, y)) < 120;
+    QVERIFY(bodyInk);
+
+    for (int y = footerTop - kFooterGap; y < footerTop; ++y) {
+        for (int x = 20; x < NoteItem::kWidth - 20; ++x) {
+            QVERIFY2(qGray(image.pixel(x, y)) >= 120,
+                     qPrintable(QStringLiteral("tinta do corpo invadiu o rodapé na linha %1").arg(y)));
+        }
+    }
+}
+
+void tst_BoardView::linkClickOpensUrlWithoutSelectingNote()
+{
+    FakeNotesBackend backend;
+    Note note = makeNote(QStringLiteral("lk"), QStringLiteral("general"), QStringLiteral("Link"));
+    note.body = QStringLiteral("[site](https://example.com)");
+    backend.notes = {note};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+
+    auto* item = view.findChild<NoteItem*>(QStringLiteral("note-lk"));
+    QVERIFY(item);
+    const QPoint hit = findLinkHitPoint(item);
+    QVERIFY(!hit.isNull());
+
+    LinkOpenerGuard opener;
+    QSignalSpy selected(item, &NoteItem::selected);
+    QSignalSpy opened(item, &NoteItem::opened);
+    QSignalSpy done(item, &NoteItem::doneRequested);
+    sendMouse(item, QEvent::MouseButtonPress, hit, item->mapToGlobal(hit), Qt::LeftButton, Qt::LeftButton);
+    sendMouse(item, QEvent::MouseButtonRelease, hit, item->mapToGlobal(hit), Qt::LeftButton, Qt::NoButton);
+
+    QCOMPARE(opener.urls.size(), 1);
+    QCOMPARE(opener.urls.first().toString(), QStringLiteral("https://example.com"));
+    QCOMPARE(done.count(), 0);
+    QCOMPARE(selected.count(), 0);
+    QCOMPARE(opened.count(), 0);
+}
+
+void tst_BoardView::clickOutsideLinkStillSelectsNote()
+{
+    FakeNotesBackend backend;
+    Note note = makeNote(QStringLiteral("lk"), QStringLiteral("general"), QStringLiteral("Link"));
+    note.body = QStringLiteral("[site](https://example.com)");
+    backend.notes = {note};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+
+    auto* item = view.findChild<NoteItem*>(QStringLiteral("note-lk"));
+    QVERIFY(item);
+    LinkOpenerGuard opener;
+    QSignalSpy selected(item, &NoteItem::selected);
+
+    const QPoint title(150, 20);
+    sendMouse(item, QEvent::MouseButtonPress, title, item->mapToGlobal(title), Qt::LeftButton, Qt::LeftButton);
+    sendMouse(item, QEvent::MouseButtonRelease, title, item->mapToGlobal(title), Qt::LeftButton, Qt::NoButton);
+
+    QCOMPARE(selected.count(), 1);
+    QVERIFY(opener.urls.isEmpty());
+}
+
+void tst_BoardView::ctrlClickOnUrlInEditorOpensIt()
+{
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("ed"), QStringLiteral("general"), QStringLiteral("Editor"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+    emit view.findChild<NoteItem*>(QStringLiteral("note-ed"))->selected(QStringLiteral("ed"));
+
+    auto* body = view.findChild<QPlainTextEdit*>(QStringLiteral("noteBody"));
+    QVERIFY(body);
+    body->setPlainText(QStringLiteral("veja https://example.com agora"));
+    QTextCursor inside(body->document());
+    inside.setPosition(12);
+    const QPoint spot = body->cursorRect(inside).center();
+
+    LinkOpenerGuard opener;
+    QTest::mouseClick(body->viewport(), Qt::LeftButton, Qt::ControlModifier, spot);
+    QCOMPARE(opener.urls.size(), 1);
+    QCOMPARE(opener.urls.first().toString(), QStringLiteral("https://example.com"));
+
+    QTest::mouseClick(body->viewport(), Qt::LeftButton, Qt::NoModifier, spot);
+    QCOMPARE(opener.urls.size(), 1);
 }
 
 QTEST_MAIN(tst_BoardView)

@@ -3,11 +3,19 @@
 #include "protocol/protocol.h"
 
 #include <QColor>
+#include <QFont>
 #include <QPoint>
 #include <QRect>
+#include <QRectF>
 #include <QString>
 #include <QStringList>
+#include <QTransform>
 #include <QWidget>
+
+#include <memory>
+
+class QPainter;
+class QTextDocument;
 
 namespace belka::app {
 
@@ -22,6 +30,7 @@ public:
     static constexpr int kHeight = protocol::kNoteHeight;
 
     explicit NoteItem(const protocol::Note& note, QWidget* parent = nullptr);
+    ~NoteItem() override;
 
     const protocol::Note& note() const { return m_note; }
     void setNote(const protocol::Note& note);
@@ -48,6 +57,11 @@ private:
     QRect checkRect() const;
     QRect checkHitRect() const;
     QPoint clampedTarget(const QPoint& target) const;
+    QTransform cardTransform() const;
+    QRectF bodyArea() const;
+    QTextDocument* bodyDocument();
+    QString linkAt(const QPoint& pos);
+    void drawBody(QPainter& painter);
 
     protocol::Note m_note;
     QString m_ownerText;
@@ -57,6 +71,11 @@ private:
     bool m_pressedOnBox = false;
     QPoint m_pressGlobal;
     QPoint m_startPos;
+
+    std::unique_ptr<QTextDocument> m_bodyDocument;
+    QString m_bodyDocumentText;
+    QFont m_bodyDocumentFont;
+    qreal m_bodyDocumentWidth = -1;
 };
 
 }

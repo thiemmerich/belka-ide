@@ -95,4 +95,32 @@ QString pullRequestPrompt(const protocol::PullRequest& pr)
     return sections.join(QStringLiteral("\n\n"));
 }
 
+QString pullRequestReviewKey(const QString& pullRequestId)
+{
+    return QStringLiteral("pr:") + pullRequestId;
+}
+
+QString pullRequestReviewPrompt(const protocol::PullRequest& pr, const QString& worktree, const QString& agentPrompt)
+{
+    return QStringLiteral("Review of PR #%1 (branch %2, worktree %3).\n\n%4")
+        .arg(QString::number(pr.number), pr.headRef, worktree, agentPrompt);
+}
+
+QString pullRequestThreadPrompt(const protocol::PullRequest& pr, const protocol::PullRequestThread& thread)
+{
+    QString location = thread.path;
+    if (thread.line > 0)
+        location += QLatin1Char(':') + QString::number(thread.line);
+
+    QStringList comments;
+    for (const protocol::PullRequestThreadComment& comment : thread.comments)
+        comments.append(comment.author + QStringLiteral(": ") + comment.body.trimmed());
+
+    if (!thread.url.isEmpty())
+        location += QStringLiteral(", ") + thread.url;
+
+    return QStringLiteral("Conversation on GitHub in PR #%1 (%2).\n\n%3\n\nFix what the conversation asks for and tell me when you are done.")
+        .arg(QString::number(pr.number), location, comments.join(QStringLiteral("\n\n")));
+}
+
 }

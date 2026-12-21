@@ -14,6 +14,7 @@
 #include <QPainter>
 #include <QPlainTextEdit>
 #include <QScrollBar>
+#include <QSet>
 #include <QTextBlock>
 #include <QTextBlockFormat>
 #include <QTextCursor>
@@ -60,6 +61,9 @@ QColor emphasized(const QColor& color, bool current)
 constexpr int kNumberPadding = 16;
 constexpr int kPrefixWidth = 14;
 constexpr int kCommentBandWidth = 18;
+constexpr int kMarkerDotX = 4;
+constexpr int kMarkerDotRadius = 3;
+constexpr int kMarkerHitWidth = 10;
 constexpr int kLineHeightPercent = 115;
 
 const char kScrollBarStyle[] =
@@ -243,6 +247,14 @@ public:
     }
 
     std::function<void(int)> onAddComment;
+    std::function<void(bool, int, QPoint)> onMarkerClick;
+
+    void setMarkedLines(QSet<int> left, QSet<int> right)
+    {
+        leftMarked = std::move(left);
+        rightMarked = std::move(right);
+        update();
+    }
 
     void updateLayout(int maxLineNumber)
     {
@@ -295,6 +307,12 @@ protected:
                 painter.setPen(kAddedMark);
                 painter.drawText(prefixRect, Qt::AlignCenter, QStringLiteral("+"));
             }
+            if (row.leftLine >= 0 && leftMarked.contains(row.leftLine)) {
+                drawMarker(painter, kMarkerDotX, top, lh);
+            }
+            if (row.rightLine >= 0 && rightMarked.contains(row.rightLine)) {
+                drawMarker(painter, numberWidth + kMarkerDotX, top, lh);
+            }
         }
         painter.setPen(theme::separator);
         painter.drawLine(width() - 1, 0, width() - 1, height());
@@ -327,13 +345,50 @@ protected:
 
     void mousePressEvent(QMouseEvent* event) override
     {
-        const int line = commentableLineUnder(event->position().toPoint());
+        const QPoint point = event->position().toPoint();
+        if (markerClickAt(point, event->globalPosition().toPoint())) {
+            return;
+        }
+        const int line = commentableLineUnder(point);
         if (line >= 0 && onAddComment) {
             onAddComment(rows->at(line).rightLine);
         }
     }
 
 private:
+    void drawMarker(QPainter& painter, int x, int top, int lh) const
+    {
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(theme::accent());
+        painter.drawEllipse(QPointF(x, top + lh / 2.0), kMarkerDotRadius, kMarkerDotRadius);
+        painter.restore();
+    }
+
+    bool markerClickAt(const QPoint& point, const QPoint& globalPos) const
+    {
+        const int count = static_cast<int>(rows->size());
+        if (!onMarkerClick || count == 0 || point.y() >= editor->lineTop(count)) {
+            return false;
+        }
+        const int line = editor->lineAtY(point.y());
+        if (line < 0 || line >= count) {
+            return false;
+        }
+        const Row& row = rows->at(line);
+        if (point.x() < kMarkerHitWidth && row.leftLine >= 0 && leftMarked.contains(row.leftLine)) {
+            onMarkerClick(false, row.leftLine, globalPos);
+            return true;
+        }
+        if (point.x() >= numberWidth && point.x() < numberWidth + kMarkerHitWidth && row.rightLine >= 0
+            && rightMarked.contains(row.rightLine)) {
+            onMarkerClick(true, row.rightLine, globalPos);
+            return true;
+        }
+        return false;
+    }
+
     int commentableLineUnder(const QPoint& point) const
     {
         const int count = static_cast<int>(rows->size());
@@ -352,6 +407,8 @@ private:
     int numberWidth = 0;
     int maxLine = 1;
     int hoveredLine = -1;
+    QSet<int> leftMarked;
+    QSet<int> rightMarked;
 };
 
 }
@@ -513,6 +570,9 @@ UnifiedDiffView::UnifiedDiffView(QWidget* parent) : QWidget(parent), d(std::make
     };
 
     d->gutter->onAddComment = [this](int rightLine) { emit addCommentRequested(rightLine); };
+    d->gutter->onMarkerClick = [this](bool rightSide, int line, QPoint globalPos) {
+        emit lineMarkerClicked(rightSide, line, globalPos);
+    };
 
     connect(d->editor->verticalScrollBar(), &QScrollBar::valueChanged, this, [this] {
         d->gutter->update();
@@ -546,8 +606,15 @@ void UnifiedDiffView::setDocument(const DiffDocument& document)
     d->document = document;
     d->buildRows();
     d->currentChunk = document.chunks.isEmpty() ? -1 : 0;
+    d->gutter->setMarkedLines({}, {});
     d->refresh();
     emit currentChunkChanged(d->currentChunk, chunkCount());
+}
+
+void UnifiedDiffView::setLineMarkers(const QList<int>& leftLines, const QList<int>& rightLines)
+{
+    d->gutter->setMarkedLines(QSet<int>(leftLines.begin(), leftLines.end()),
+                              QSet<int>(rightLines.begin(), rightLines.end()));
 }
 
 const DiffDocument& UnifiedDiffView::document() const { return d->document; }

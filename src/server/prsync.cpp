@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include <QDateTime>
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -250,6 +251,53 @@ QList<protocol::PullRequestComment> commentsOf(const QJsonObject& node)
     return comments;
 }
 
+QString threadsQuery(int number)
+{
+    return QStringLiteral(
+               "query($owner: String!, $name: String!) {\n"
+               "  repository(owner: $owner, name: $name) {\n"
+               "    pullRequest(number: %1) {\n"
+               "      reviewThreads(first: 100) { nodes {\n"
+               "        path line originalLine diffSide isResolved isOutdated\n"
+               "        comments(first: 50) { nodes { author { login } body createdAt url } }\n"
+               "      } }\n"
+               "    }\n"
+               "  }\n"
+               "}")
+        .arg(number);
+}
+
+QList<protocol::PullRequestThread> threadsOf(const QJsonObject& pullRequest)
+{
+    QList<protocol::PullRequestThread> threads;
+    for (const QJsonValue& value : pullRequest.value(QStringLiteral("reviewThreads")).toObject()
+                                       .value(QStringLiteral("nodes")).toArray()) {
+        const QJsonObject item = value.toObject();
+        const QJsonArray comments = item.value(QStringLiteral("comments")).toObject()
+                                        .value(QStringLiteral("nodes")).toArray();
+        protocol::PullRequestThread thread;
+        thread.path = item.value(QStringLiteral("path")).toString();
+        thread.line = item.value(QStringLiteral("line")).toInt();
+        thread.originalLine = item.value(QStringLiteral("originalLine")).toInt();
+        thread.side = item.value(QStringLiteral("diffSide")).toString();
+        thread.resolved = item.value(QStringLiteral("isResolved")).toBool();
+        thread.outdated = item.value(QStringLiteral("isOutdated")).toBool();
+        if (!comments.isEmpty()) {
+            thread.url = comments.first().toObject().value(QStringLiteral("url")).toString();
+        }
+        for (const QJsonValue& commentValue : comments) {
+            const QJsonObject comment = commentValue.toObject();
+            protocol::PullRequestThreadComment threadComment;
+            threadComment.author = comment.value(QStringLiteral("author")).toObject().value(QStringLiteral("login")).toString();
+            threadComment.body = comment.value(QStringLiteral("body")).toString();
+            threadComment.createdAt = comment.value(QStringLiteral("createdAt")).toString();
+            thread.comments.append(threadComment);
+        }
+        threads.append(thread);
+    }
+    return threads;
+}
+
 QString graphqlQuery(const QList<int>& numbers)
 {
     QString query = QStringLiteral("query($owner: String!, $name: String!) {\n  repository(owner: $owner, name: $name) {\n");
@@ -257,7 +305,7 @@ QString graphqlQuery(const QList<int>& numbers)
         const QString alias = QStringLiteral("pr%1").arg(number);
         query += QStringLiteral(
             "    %1: pullRequest(number: %2) {\n"
-            "      title url state isDraft mergeable headRefName baseRefName updatedAt closedAt reviewDecision\n"
+            "      title url state isDraft mergeable headRefName headRefOid baseRefName updatedAt closedAt reviewDecision\n"
             "      commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 50) { nodes {\n"
             "        ... on CheckRun { name conclusion status detailsUrl }\n"
             "        ... on StatusContext { context state targetUrl }\n"
@@ -274,6 +322,19 @@ QString graphqlQuery(const QList<int>& numbers)
     return query;
 }
 
+}
+
+QDateTime parseIso(const QString& text)
+{
+    const QDateTime parsed = QDateTime::fromString(text, Qt::ISODateWithMs);
+    return parsed.isValid() ? parsed : QDateTime::fromString(text, Qt::ISODate);
+}
+
+bool isAfterIso(const QString& when, const QString& since)
+{
+    const QDateTime a = parseIso(when);
+    const QDateTime b = parseIso(since);
+    return a.isValid() && b.isValid() && a > b;
 }
 
 std::optional<PullRequestRef> parsePullRequestRef(const QString& text)
@@ -305,6 +366,7 @@ protocol::PullRequest pullRequestFromGraphql(const QString& repo, int number, co
     pr.url = node.value(QStringLiteral("url")).toString();
     pr.title = node.value(QStringLiteral("title")).toString();
     pr.headRef = node.value(QStringLiteral("headRefName")).toString();
+    pr.headOid = node.value(QStringLiteral("headRefOid")).toString();
     pr.baseRef = node.value(QStringLiteral("baseRefName")).toString();
     pr.state = stateFrom(node.value(QStringLiteral("state")).toString());
     pr.draft = node.value(QStringLiteral("isDraft")).toBool();
@@ -608,6 +670,45 @@ void PrSync::fetchRepo(const std::shared_ptr<PrSyncRun>& run, int index)
                        }
                    }
                    self->fetchRepo(run, index + 1);
+               });
+}
+
+void PrSync::fetchThreads(const QString& repo, int number, const QString& lastSeenAt, ThreadsHandler done)
+{
+    const QStringList slug = repo.split(QLatin1Char('/'));
+    if (slug.size() != 2) {
+        done(PrSyncThreads {});
+        return;
+    }
+    QPointer<PrSync> self(this);
+    runProcess(this, ghProgram(),
+               {QStringLiteral("api"), QStringLiteral("graphql"),
+                QStringLiteral("-f"), QStringLiteral("owner=") + slug.at(0),
+                QStringLiteral("-f"), QStringLiteral("name=") + slug.at(1),
+                QStringLiteral("-f"), QStringLiteral("query=") + threadsQuery(number)},
+               QString(), [self, done, lastSeenAt](const ProcessResult& result) {
+                   if (!self) {
+                       return;
+                   }
+                   PrSyncThreads outcome;
+                   if (!result.ok) {
+                       outcome.errorCode = ghErrorCode(result);
+                       outcome.errorMessage = ghMessage(result);
+                       done(outcome);
+                       return;
+                   }
+                   const QJsonObject node = QJsonDocument::fromJson(result.out.toUtf8()).object()
+                                                .value(QStringLiteral("data")).toObject()
+                                                .value(QStringLiteral("repository")).toObject()
+                                                .value(QStringLiteral("pullRequest")).toObject();
+                   outcome.found = !node.isEmpty();
+                   outcome.threads = threadsOf(node);
+                   for (protocol::PullRequestThread& thread : outcome.threads) {
+                       for (protocol::PullRequestThreadComment& comment : thread.comments) {
+                           comment.isNew = isAfterIso(comment.createdAt, lastSeenAt);
+                       }
+                   }
+                   done(outcome);
                });
 }
 

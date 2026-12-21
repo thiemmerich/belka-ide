@@ -27,6 +27,8 @@ private slots:
     void keepsPullRequestsSplitByStateAndReopened();
     void keepsOneRowPerReferenceInSpace();
     void deletesPullRequestsOfSpaceAndClearsTerminal();
+    void keepsPullRequestHeadOid();
+    void migratesPullRequestsWithoutHeadOid();
 };
 
 void TstStore::savesAndLoadsSpacesAndTerminals()
@@ -469,6 +471,68 @@ void TstStore::deletesPullRequestsOfSpaceAndClearsTerminal()
     QVERIFY(store.deletePullRequestsOfSpace(QStringLiteral("s1")));
     QVERIFY(!store.loadPullRequest(QStringLiteral("p1")).has_value());
     QVERIFY(store.loadPullRequest(QStringLiteral("p2")).has_value());
+}
+
+void TstStore::keepsPullRequestHeadOid()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Store store(dir.path());
+    QVERIFY(store.isOpen());
+
+    belka::server::StoredPullRequest stored;
+    stored.pullRequest.id = QStringLiteral("p1");
+    stored.pullRequest.spaceId = QStringLiteral("s1");
+    stored.pullRequest.repo = QStringLiteral("acme/demo-app");
+    stored.pullRequest.number = 12;
+    stored.pullRequest.headRef = QStringLiteral("feat/export");
+    stored.pullRequest.headOid = QStringLiteral("0f1e2d3c");
+    QVERIFY(store.savePullRequest(stored));
+
+    const std::optional<belka::server::StoredPullRequest> loaded = store.loadPullRequest(QStringLiteral("p1"));
+    QVERIFY(loaded.has_value());
+    QCOMPARE(loaded->pullRequest.headOid, QStringLiteral("0f1e2d3c"));
+}
+
+void TstStore::migratesPullRequestsWithoutHeadOid()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString connection = QStringLiteral("schema-v3-without-head-oid");
+    {
+        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connection);
+        db.setDatabaseName(dir.path() + QStringLiteral("/belka.db"));
+        QVERIFY(db.open());
+        QSqlQuery query(db);
+        QVERIFY(query.exec(QStringLiteral("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")));
+        QVERIFY(query.exec(QStringLiteral("INSERT INTO meta (key, value) VALUES ('schema_version', '3')")));
+        QVERIFY(query.exec(QStringLiteral("CREATE TABLE pull_requests (id TEXT PRIMARY KEY, space_id TEXT NOT NULL, "
+                                          "terminal_id TEXT NOT NULL, repo TEXT NOT NULL, number INTEGER NOT NULL, url TEXT NOT NULL, "
+                                          "title TEXT NOT NULL, head_ref TEXT NOT NULL, base_ref TEXT NOT NULL, state TEXT NOT NULL, "
+                                          "draft INTEGER NOT NULL DEFAULT 0, mergeable TEXT NOT NULL, checks TEXT NOT NULL, "
+                                          "review TEXT NOT NULL, new_comments INTEGER NOT NULL DEFAULT 0, last_seen_at TEXT NOT NULL, "
+                                          "updated_at TEXT NOT NULL, synced_at TEXT NOT NULL, closed_at TEXT NOT NULL, "
+                                          "reopened INTEGER NOT NULL DEFAULT 0, payload TEXT NOT NULL)")));
+        QVERIFY(query.exec(QStringLiteral("INSERT INTO pull_requests (id, space_id, terminal_id, repo, number, url, title, "
+                                          "head_ref, base_ref, state, mergeable, checks, review, last_seen_at, updated_at, "
+                                          "synced_at, closed_at, payload) VALUES ('p1', 's1', 't1', 'acme/demo-app', 12, "
+                                          "'https://github.com/acme/demo-app/pull/12', 'Add export', 'feat/export', 'dev', "
+                                          "'open', 'yes', 'none', 'none', '2026-12-19T00:00:00.000Z', "
+                                          "'2026-12-19T00:00:00.000Z', '2026-12-19T00:00:00.000Z', '', '{}')")));
+    }
+    QSqlDatabase::removeDatabase(connection);
+
+    Store store(dir.path());
+    QVERIFY(store.isOpen());
+    const std::optional<belka::server::StoredPullRequest> legacy = store.loadPullRequest(QStringLiteral("p1"));
+    QVERIFY(legacy.has_value());
+    QCOMPARE(legacy->pullRequest.headRef, QStringLiteral("feat/export"));
+    QVERIFY(legacy->pullRequest.headOid.isEmpty());
+
+    belka::server::StoredPullRequest updated = *legacy;
+    updated.pullRequest.headOid = QStringLiteral("0f1e2d3c");
+    QVERIFY(store.savePullRequest(updated));
+    QCOMPARE(store.loadPullRequest(QStringLiteral("p1"))->pullRequest.headOid, QStringLiteral("0f1e2d3c"));
 }
 
 #include "tst_store.moc"

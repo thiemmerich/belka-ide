@@ -2,6 +2,7 @@
 
 #include "protocol/protocol.h"
 
+#include <QDateTime>
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
@@ -22,6 +23,9 @@ struct PullRequestRef {
 };
 
 std::optional<PullRequestRef> parsePullRequestRef(const QString& text);
+
+QDateTime parseIso(const QString& text);
+bool isAfterIso(const QString& when, const QString& since);
 
 protocol::PullRequest pullRequestFromGraphql(const QString& repo, int number, const QJsonObject& node);
 
@@ -54,6 +58,13 @@ struct PrSyncCandidates {
     QString errorMessage;
 };
 
+struct PrSyncThreads {
+    bool found = false;
+    QList<protocol::PullRequestThread> threads;
+    QString errorCode;
+    QString errorMessage;
+};
+
 struct PrSyncRun;
 struct PrSyncSearch;
 
@@ -65,6 +76,7 @@ public:
     using SpacesProvider = std::function<QStringList()>;
     using ResultHandler = std::function<void(const PrSyncOutcome& outcome)>;
     using CandidatesHandler = std::function<void(const PrSyncCandidates& candidates)>;
+    using ThreadsHandler = std::function<void(const PrSyncThreads& threads)>;
 
     explicit PrSync(QObject* parent = nullptr);
     ~PrSync() override;
@@ -78,6 +90,7 @@ public:
     void request(const QString& spaceId);
     void requestAll();
     void findCandidates(const QList<PrSyncWorktree>& worktrees, CandidatesHandler done);
+    void fetchThreads(const QString& repo, int number, const QString& lastSeenAt, ThreadsHandler done);
 
 private:
     void startNext();

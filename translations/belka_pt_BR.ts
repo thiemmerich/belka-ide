@@ -1643,6 +1643,263 @@ Licença MIT.</translation>
     </message>
 </context>
 <context>
+    <name>belka::app::PrsCommitsView</name>
+    <message>
+        <source>Loading the commits...</source>
+        <translation>Carregando os commits...</translation>
+    </message>
+    <message>
+        <source>Could not read the commits.</source>
+        <translation>Não foi possível ler os commits.</translation>
+    </message>
+    <message>
+        <source>Could not read the commits: %1</source>
+        <translation>Não foi possível ler os commits: %1</translation>
+    </message>
+    <message>
+        <source>No commits in this branch that are not in the base.</source>
+        <translation>Nenhum commit nesta branch fora da base.</translation>
+    </message>
+    <message>
+        <source>%1 s ago</source>
+        <translation>há %1 s</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>há %1 min</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>há %1 h</translation>
+    </message>
+    <message>
+        <source>%1 d ago</source>
+        <translation>há %1 d</translation>
+    </message>
+</context>
+<context>
+    <name>belka::app::PrsFilesView</name>
+    <message>
+        <source>Previous difference</source>
+        <translation>Diferença anterior</translation>
+    </message>
+    <message>
+        <source>Next difference</source>
+        <translation>Próxima diferença</translation>
+    </message>
+    <message>
+        <source>Previous file</source>
+        <translation>Arquivo anterior</translation>
+    </message>
+    <message>
+        <source>Next file</source>
+        <translation>Próximo arquivo</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Lado a lado</translation>
+    </message>
+    <message>
+        <source>Unified</source>
+        <translation>Unificado</translation>
+    </message>
+    <message>
+        <source>Loading the branch...</source>
+        <translation>Carregando a branch...</translation>
+    </message>
+    <message>
+        <source>This branch is not in any worktree of the space.</source>
+        <translation>Esta branch não está em nenhuma worktree do space.</translation>
+    </message>
+    <message>
+        <source>Open the PR on GitHub</source>
+        <translation>Abrir o PR no GitHub</translation>
+    </message>
+    <message>
+        <source>Local branch in the worktree of %1</source>
+        <translation>Branch local na worktree de %1</translation>
+    </message>
+    <message>
+        <source>Local branch is %1 commit(s) ahead of the PR</source>
+        <translation>Branch local com %1 commit(s) à frente do PR</translation>
+    </message>
+    <message>
+        <source>The PR has commits this worktree does not have</source>
+        <translation>O PR tem commits que esta worktree não tem</translation>
+    </message>
+    <message>
+        <source>origin/%1 does not exist in this worktree. Run git fetch in it.</source>
+        <translation>origin/%1 não existe nesta worktree. Rode git fetch nela.</translation>
+    </message>
+    <message>
+        <source>Select a file to see its diff.</source>
+        <translation>Selecione um arquivo para ver o diff.</translation>
+    </message>
+    <message>
+        <source>Root</source>
+        <translation>Raiz</translation>
+    </message>
+    <message>
+        <source>binary</source>
+        <translation>binário</translation>
+    </message>
+    <message>
+        <source>Loading the diff...</source>
+        <translation>Carregando o diff...</translation>
+    </message>
+    <message>
+        <source>Could not read the diff of this file.</source>
+        <translation>Não foi possível ler o diff deste arquivo.</translation>
+    </message>
+    <message>
+        <source>Binary file</source>
+        <translation>Arquivo binário</translation>
+    </message>
+    <message>
+        <source>File too large for the side-by-side diff (%1 lines)</source>
+        <translation>Arquivo grande demais para o diff lado a lado (%1 linhas)</translation>
+    </message>
+    <message>
+        <source>Difference %1 of %2</source>
+        <translation>Diferença %1 de %2</translation>
+    </message>
+    <message>
+        <source>%1/%2 files</source>
+        <translation>%1/%2 arquivos</translation>
+    </message>
+    <message>
+        <source>Could not read the GitHub conversations: %1</source>
+        <translation>Não foi possível ler as conversas do GitHub: %1</translation>
+    </message>
+    <message>
+        <source>%1 outdated conversation(s)</source>
+        <translation>%1 conversa(s) desatualizada(s)</translation>
+    </message>
+    <message>
+        <source>Conversation on GitHub</source>
+        <translation>Conversa no GitHub</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Fechar</translation>
+    </message>
+    <message>
+        <source>resolved</source>
+        <translation>resolvida</translation>
+    </message>
+    <message>
+        <source>new</source>
+        <translation>novo</translation>
+    </message>
+    <message>
+        <source>Open on GitHub</source>
+        <translation>Abrir no GitHub</translation>
+    </message>
+    <message>
+        <source>Send to agent</source>
+        <translation>Enviar ao agente</translation>
+    </message>
+    <message>
+        <source>%1 s ago</source>
+        <translation>há %1 s</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>há %1 min</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>há %1 h</translation>
+    </message>
+    <message>
+        <source>%1 d ago</source>
+        <translation>há %1 d</translation>
+    </message>
+    <message>
+        <source>Unresolved conversation on GitHub</source>
+        <translation>Conversa não resolvida no GitHub</translation>
+    </message>
+    <message>
+        <source>Pending comment</source>
+        <translation>Comentário pendente</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Remover</translation>
+    </message>
+    <message>
+        <source>Pending review · %1</source>
+        <translation>Revisão pendente · %1</translation>
+    </message>
+    <message>
+        <source>Send to agent (%1)</source>
+        <translation>Enviar ao agente (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>belka::app::PrsThreadsView</name>
+    <message>
+        <source>Could not read the GitHub conversations: %1</source>
+        <translation>Não foi possível ler as conversas do GitHub: %1</translation>
+    </message>
+    <message>
+        <source>Loading the conversations...</source>
+        <translation>Carregando as conversas...</translation>
+    </message>
+    <message>
+        <source>No conversations on this PR.</source>
+        <translation>Nenhuma conversa neste PR.</translation>
+    </message>
+    <message>
+        <source>No open conversations.</source>
+        <translation>Nenhuma conversa aberta.</translation>
+    </message>
+    <message>
+        <source>Hide resolved/outdated</source>
+        <translation>Ocultar resolvidas/desatualizadas</translation>
+    </message>
+    <message>
+        <source>Show %1 resolved/outdated</source>
+        <translation>Mostrar %1 resolvidas/desatualizadas</translation>
+    </message>
+    <message>
+        <source>outdated</source>
+        <translation>desatualizado</translation>
+    </message>
+    <message>
+        <source>Line %1</source>
+        <translation>Linha %1</translation>
+    </message>
+    <message>
+        <source>resolved</source>
+        <translation>resolvida</translation>
+    </message>
+    <message>
+        <source>new</source>
+        <translation>novo</translation>
+    </message>
+    <message>
+        <source>Open on GitHub</source>
+        <translation>Abrir no GitHub</translation>
+    </message>
+    <message>
+        <source>%1 s ago</source>
+        <translation>há %1 s</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>há %1 min</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>há %1 h</translation>
+    </message>
+    <message>
+        <source>%1 d ago</source>
+        <translation>há %1 d</translation>
+    </message>
+</context>
+<context>
     <name>belka::app::PrsView</name>
     <message>
         <source>PRs need an updated belka-server.</source>
@@ -1862,6 +2119,34 @@ Licença MIT.</translation>
     <message>
         <source>Find PRs</source>
         <translation>Buscar PRs</translation>
+    </message>
+    <message>
+        <source>Files %1</source>
+        <translation>Arquivos %1</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>Arquivos</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>Resumo</translation>
+    </message>
+    <message>
+        <source>Comments %1</source>
+        <translation>Comentários %1</translation>
+    </message>
+    <message>
+        <source>Comments</source>
+        <translation>Comentários</translation>
+    </message>
+    <message>
+        <source>Commits %1</source>
+        <translation>Commits %1</translation>
+    </message>
+    <message>
+        <source>Commits</source>
+        <translation>Commits</translation>
     </message>
 </context>
 <context>
@@ -2262,6 +2547,13 @@ Licença MIT.</translation>
             <numerusform>%n concluído</numerusform>
             <numerusform>%n concluídos</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>belka::app::markdown</name>
+    <message>
+        <source>[image: %1]</source>
+        <translation>[imagem: %1]</translation>
     </message>
 </context>
 <context>

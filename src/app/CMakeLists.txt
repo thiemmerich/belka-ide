@@ -21,12 +21,16 @@ add_library(belka_app STATIC
     boardview.h boardview.cpp
     activityview.h activityview.cpp
     prsview.h prsview.cpp
+    prsfilesview.h prsfilesview.cpp
+    prsthreadsview.h prsthreadsview.cpp
+    prscommitsview.h prscommitsview.cpp
     agentinstructions.h agentinstructions.cpp
     messagedialog.h messagedialog.cpp
     serverrestart.h serverrestart.cpp
     newspacedialog.h newspacedialog.cpp
     menustyle.h menustyle.cpp
     language.h language.cpp
+    markdown.h markdown.cpp
 )
 qt_add_translations(belka_app
     TS_FILES ${CMAKE_SOURCE_DIR}/translations/belka_en.ts ${CMAKE_SOURCE_DIR}/translations/belka_pt_BR.ts
