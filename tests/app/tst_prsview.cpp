@@ -179,6 +179,58 @@ private slots:
         QCOMPARE(visibleRows(view), 2);
     }
 
+    void headerSplitsCountAndUpdatedTime()
+    {
+        m_backend->prs = {makePr(QStringLiteral("pr1"), QStringLiteral("open"))};
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+
+        auto* count = view.findChild<QLabel*>(QStringLiteral("prsMuted"));
+        auto* updated = view.findChild<QLabel*>(QStringLiteral("prsUpdated"));
+        QVERIFY(count);
+        QVERIFY(updated);
+        QCOMPARE(count->text(), QStringLiteral("1 open"));
+        QVERIFY(!updated->isHidden());
+        QVERIFY(updated->text().startsWith(QStringLiteral("updated ")));
+    }
+
+    void headerHidesUpdatedTimeWithoutSyncedAt()
+    {
+        PullRequest pr = makePr(QStringLiteral("pr1"), QStringLiteral("open"));
+        pr.syncedAt.clear();
+        m_backend->prs = {pr};
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+
+        auto* updated = view.findChild<QLabel*>(QStringLiteral("prsUpdated"));
+        QVERIFY(updated);
+        QVERIFY(updated->isHidden());
+    }
+
+    void headerFitsAtListMinimumWidth()
+    {
+        m_backend->prs = {makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                          makePr(QStringLiteral("pr2"), QStringLiteral("open"))};
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+        view.resize(view.minimumSizeHint().width(), 600);
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+
+        auto* count = view.findChild<QLabel*>(QStringLiteral("prsMuted"));
+        auto* updated = view.findChild<QLabel*>(QStringLiteral("prsUpdated"));
+        QPushButton* find = buttonWithText(&view, QStringLiteral("Find PRs"));
+        QVERIFY(count);
+        QVERIFY(updated);
+        QVERIFY(find);
+        QVERIFY(count->width() >= count->sizeHint().width());
+        QVERIFY(updated->width() >= updated->sizeHint().width());
+        QVERIFY(find->width() >= find->sizeHint().width());
+    }
+
     void mergedPullRequestLeavesTheOpenListAndCountDrops()
     {
         m_backend->prs = {makePr(QStringLiteral("pr1"), QStringLiteral("open")),
