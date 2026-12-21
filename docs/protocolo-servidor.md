@@ -285,6 +285,7 @@ PullRequest { "id": "p1", "spaceId": "s1", "terminalId": "t1", "repo": "acme/dem
 - Escopo, para conexão identificada: `pr.list`, `pr.add`, `pr.refresh` só do próprio space; `pr.remove`, `pr.seen`, `pr.reopen` só de PR do próprio space; caso contrário `forbidden` com `outside_space`. Eventos `pr.*` chegam só às conexões identificadas do mesmo space. A janela tem acesso total.
 - `terminal.close` só limpa o `terminalId` do PR (o PR continua). `space.close` apaga os PRs do space.
 - `BELKA_GH_PROGRAM` troca o programa `gh` (testes).
+- `list_prs` do `belka-mcp`: a primeira linha da resposta diz a idade do estado (`Updated N s ago.`, em minutos acima de 120 s; `Not checked yet;` quando nenhum PR tem `syncedAt` válido). Com `refresh: true`, o MCP guarda o maior `syncedAt`, manda `pr.refresh` e relê `pr.list` a cada 1 s por até 20 s, até o maior `syncedAt` avançar. Se não avançar no prazo, a linha vira `Refresh requested; GitHub has not answered yet. Call list_prs again in a moment.`. Sem PR no space, `refresh` não espera. Para testes, `BELKA_MCP_REFRESH_POLL_MS` e `BELKA_MCP_REFRESH_TIMEOUT_MS` trocam o intervalo e o limite.
 
 ## Worktrees dos agentes
 

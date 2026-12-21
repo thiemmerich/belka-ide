@@ -57,6 +57,42 @@ QJsonObject boolProp(const QString& description)
     return {{QStringLiteral("type"), QStringLiteral("boolean")}, {QStringLiteral("description"), description}};
 }
 
+QList<protocol::PullRequest> pullRequestsOf(const QJsonObject& result)
+{
+    QList<protocol::PullRequest> prs;
+    for (const QJsonValue& value : result.value(QStringLiteral("prs")).toArray()) {
+        if (const std::optional<protocol::PullRequest> pr = protocol::pullRequestFromJson(value.toObject())) {
+            prs.append(*pr);
+        }
+    }
+    return prs;
+}
+
+QDateTime newestSync(const QList<protocol::PullRequest>& prs)
+{
+    QDateTime newest;
+    for (const protocol::PullRequest& pr : prs) {
+        const QDateTime synced = QDateTime::fromString(pr.syncedAt, Qt::ISODate);
+        if (synced.isValid() && (!newest.isValid() || synced > newest)) {
+            newest = synced;
+        }
+    }
+    return newest;
+}
+
+QString freshnessLine(const QDateTime& newest)
+{
+    constexpr qint64 kSecondsShownAsSeconds = 120;
+    if (!newest.isValid()) {
+        return QStringLiteral("Not checked yet; pass refresh: true to check now.");
+    }
+    const qint64 seconds = std::max<qint64>(0, newest.secsTo(QDateTime::currentDateTimeUtc()));
+    const QString age = seconds > kSecondsShownAsSeconds
+        ? QStringLiteral("%1 min").arg(seconds / 60)
+        : QStringLiteral("%1 s").arg(seconds);
+    return QStringLiteral("Updated %1 ago. Belka checks every 1 to 5 minutes; pass refresh: true to check now.").arg(age);
+}
+
 QJsonObject stringArrayProp(const QString& description)
 {
     return {{QStringLiteral("type"), QStringLiteral("array")},
@@ -315,6 +351,7 @@ QJsonObject McpServer::toolsList(const QJsonValue& id) const
     QJsonObject worktreePathProps {{QStringLiteral("path"), stringProp(QStringLiteral("Worktree folder to remove from the review."))}};
     QJsonObject prAddProps {{QStringLiteral("url"), stringProp(QStringLiteral("GitHub pull request URL, or owner/repo#number."))}};
     QJsonObject prIdProps {{QStringLiteral("id"), stringProp(QStringLiteral("Pull request id, as list_prs shows it."))}};
+    QJsonObject listPrsProps {{QStringLiteral("refresh"), boolProp(QStringLiteral("Ask Belka to check GitHub now and wait up to 20 s for the result."))}};
     QJsonObject agentNameProps {{QStringLiteral("name"), stringProp(QStringLiteral("Terminal name, such as agent-belka-worker1, or the id that list_agents shows."))}};
     QJsonObject startAgentProps {{QStringLiteral("name"), stringProp(QStringLiteral("Terminal name, such as agent-belka-worker1, or the id that list_agents shows."))},
                                  {QStringLiteral("command"), stringProp(QStringLiteral("Agent command for a shell terminal, such as `claude --model haiku`. It is saved in the terminal; afterwards `start_agent` with the name is enough."))}};
@@ -385,8 +422,8 @@ QJsonObject McpServer::toolsList(const QJsonValue& id) const
         QStringLiteral("Sends /clear to the idle agent of a terminal, so it starts the next task without context. Only the space's manager can use it, after checking the delivery."),
         agentNameProps, QJsonArray {QStringLiteral("name")}));
     tools.append(tool(QStringLiteral("list_prs"),
-        QStringLiteral("Lists the open pull requests of your space with the state Belka already fetched (CI, review, conflicts, new comments). Use it instead of running gh just to check a PR's state."),
-        {}, {}));
+        QStringLiteral("Lists the open pull requests of your space with the state Belka already fetched (CI, review, conflicts, new comments). The first line says how old that state is. Use it instead of running gh just to check a PR's state; refresh: true asks Belka to check GitHub now."),
+        listPrsProps, {}));
     tools.append(tool(QStringLiteral("add_pr"),
         QStringLiteral("Registers a pull request in your space so the Belka PRs tool tracks its CI, reviews and comments. Call it right after you open a PR. Accepts a GitHub URL or owner/repo#number."),
         prAddProps, QJsonArray {QStringLiteral("url")}));
@@ -456,7 +493,7 @@ void McpServer::dispatchTool(const QString& name, const QJsonObject& args, const
     } else if (name == QLatin1String("clear_agent")) {
         clearAgent(args, text, isError);
     } else if (name == QLatin1String("list_prs")) {
-        listPrs(text, isError);
+        listPrs(args, text, isError);
     } else if (name == QLatin1String("add_pr")) {
         addPr(args, text, isError);
     } else if (name == QLatin1String("remove_pr")) {
@@ -981,29 +1018,63 @@ QString McpServer::worktreeFailure(const QString& code, const QString& message, 
     return message;
 }
 
-void McpServer::listPrs(QString* text, bool* isError) const
+void McpServer::setRefreshTiming(int pollMs, int timeoutMs)
 {
-    const BoardClient::Reply reply = m_board->request(QStringLiteral("pr.list"), {{QStringLiteral("spaceId"), m_board->spaceId()}});
+    m_refreshPollMs = pollMs;
+    m_refreshTimeoutMs = timeoutMs;
+}
+
+void McpServer::listPrs(const QJsonObject& args, QString* text, bool* isError) const
+{
+    const auto fetch = [this]() {
+        return m_board->request(QStringLiteral("pr.list"), {{QStringLiteral("spaceId"), m_board->spaceId()}});
+    };
+    BoardClient::Reply reply = fetch();
     if (!reply.ok) {
         fail(text, isError, prFailure(reply.errorCode, reply.errorMessage));
         return;
     }
-    QStringList lines;
-    for (const QJsonValue& value : reply.result.value(QStringLiteral("prs")).toArray()) {
-        const std::optional<protocol::PullRequest> pr = protocol::pullRequestFromJson(value.toObject());
-        if (!pr) {
-            continue;
+    QList<protocol::PullRequest> prs = pullRequestsOf(reply.result);
+    QString freshness;
+    if (!prs.isEmpty() && args.value(QStringLiteral("refresh")).toBool()) {
+        const QDateTime before = newestSync(prs);
+        reply = m_board->request(QStringLiteral("pr.refresh"), {{QStringLiteral("spaceId"), m_board->spaceId()}});
+        if (!reply.ok) {
+            fail(text, isError, prFailure(reply.errorCode, reply.errorMessage));
+            return;
         }
-        lines.append(prLine(*pr));
-        if (pr->newComments > 0) {
-            for (const protocol::PullRequestComment& comment : pr->comments) {
+        QElapsedTimer waited;
+        waited.start();
+        bool advanced = false;
+        do {
+            QThread::msleep(static_cast<unsigned long>(m_refreshPollMs));
+            reply = fetch();
+            if (!reply.ok) {
+                fail(text, isError, prFailure(reply.errorCode, reply.errorMessage));
+                return;
+            }
+            prs = pullRequestsOf(reply.result);
+            const QDateTime after = newestSync(prs);
+            advanced = after.isValid() && (!before.isValid() || after > before);
+        } while (!advanced && waited.elapsed() < m_refreshTimeoutMs);
+        if (!advanced) {
+            freshness = QStringLiteral("Refresh requested; GitHub has not answered yet. Call list_prs again in a moment.");
+        }
+    }
+    if (prs.isEmpty()) {
+        *text = QStringLiteral("No open pull requests in this space. Register one with add_pr after you open it.");
+        return;
+    }
+    QStringList lines {freshness.isEmpty() ? freshnessLine(newestSync(prs)) : freshness};
+    for (const protocol::PullRequest& pr : prs) {
+        lines.append(prLine(pr));
+        if (pr.newComments > 0) {
+            for (const protocol::PullRequestComment& comment : pr.comments) {
                 lines.append(prCommentLine(comment));
             }
         }
     }
-    *text = lines.isEmpty()
-        ? QStringLiteral("No open pull requests in this space. Register one with add_pr after you open it.")
-        : lines.join(QLatin1Char('\n'));
+    *text = lines.join(QLatin1Char('\n'));
 }
 
 void McpServer::addPr(const QJsonObject& args, QString* text, bool* isError) const
