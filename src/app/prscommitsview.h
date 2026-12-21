@@ -18,7 +18,8 @@ public:
     explicit PrsCommitsView(QWidget* parent = nullptr);
     ~PrsCommitsView() override;
 
-    void setSource(const protocol::PullRequest& pr, const QString& worktree, const QString& emptyMessage);
+    void setSource(const protocol::PullRequest& pr, const QString& worktree, const QString& emptyMessage,
+                   const QString& headRef = {});
     int commitCount() const;
 
 signals:

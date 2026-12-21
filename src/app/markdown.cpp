@@ -227,16 +227,17 @@ std::unique_ptr<QTextDocument> build(const QString& text, const QFont& font, con
 
 }
 
-QString toHtml(const QString& text, const QFont& font)
+QString toHtml(const QString& text, const QFont& font, const Style& style)
 {
     static QCache<QString, QString> cache(kCacheLimit);
 
     const QString key = text + QChar(0x1F) + font.family() + QChar(0x1F)
-                        + QString::number(pointSize(font)) + QChar(0x1F) + theme::accent().name();
+                        + QString::number(pointSize(font)) + QChar(0x1F) + theme::accent().name() + QChar(0x1F)
+                        + style.link.name(QColor::HexArgb) + QChar(0x1F) + style.codeBackground.name(QColor::HexArgb);
     if (const QString* hit = cache.object(key))
         return *hit;
 
-    const QString html = build(text, font, {})->toHtml();
+    const QString html = build(text, font, style)->toHtml();
     cache.insert(key, new QString(html));
     return html;
 }

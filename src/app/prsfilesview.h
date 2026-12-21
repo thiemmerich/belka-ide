@@ -41,6 +41,7 @@ public:
 
     int fileCount() const;
     QString worktreePath() const;
+    QString headRef() const;
     QString bandText() const;
     QString messageText() const;
     QString currentPath() const;

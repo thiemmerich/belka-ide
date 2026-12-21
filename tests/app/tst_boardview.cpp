@@ -1,5 +1,6 @@
 #include "app/boardview.h"
 #include "app/markdown.h"
+#include "app/noteread.h"
 #include "app/noteitem.h"
 #include "backend/agentbackend.h"
 #include "model/modeltypes.h"
@@ -385,6 +386,18 @@ void dragNote(NoteItem* item, const QPoint& grab, const QPoint& target)
     sendMouse(item, QEvent::MouseButtonRelease, item->mapFromGlobal(target), target, Qt::LeftButton, Qt::NoButton);
 }
 
+QPoint findPencilHitPoint(NoteItem* item)
+{
+    for (int y = 0; y < 40; ++y) {
+        for (int x = item->width() - 40; x < item->width(); ++x) {
+            const QPoint local(x, y);
+            if (item->pencilHit(local))
+                return local;
+        }
+    }
+    return {};
+}
+
 QPoint findCheckboxHitPoint(NoteItem* item)
 {
     for (int y = 0; y < 60; ++y) {
@@ -447,7 +460,14 @@ void longDoneListStaysScrollable();
 void saveBrief167Shots();
     void panelConcluirButtonConcludesSelectedNote();
     void cardCheckboxHitAreaConcludesNote();
-    void cardClickOutsideCheckboxOpensPanel();
+    void cardClickOutsideCheckboxOpensReadView();
+    void cardClickOpensReadViewNotPanel();
+    void pencilOpensPanelNotReadView();
+    void readViewEditButtonOpensPanel();
+    void readViewCloses();
+    void readViewCompleteConcludesNote();
+    void readViewFollowsServerChanges();
+    void doubleClickOnCheckboxConcludesOnce();
     void cardCheckboxShowsHandCursor();
     void queuedCardCheckboxConcludesNote();
     void agentDoneShowsToastAndAttention();
@@ -568,7 +588,7 @@ void tst_BoardView::freshNoteHasNoDoneButtonUntilPanelReopens()
     view.setFocus();
     QTest::keyClick(&view, Qt::Key_Escape);
     QVERIFY(view.findChild<QFrame*>(QStringLiteral("notePanel"))->isHidden());
-    emit view.findChild<NoteItem*>(QStringLiteral("note-n1"))->selected(QStringLiteral("n1"));
+    emit view.findChild<NoteItem*>(QStringLiteral("note-n1"))->editRequested(QStringLiteral("n1"));
     QVERIFY(!done->isHidden());
 }
 
@@ -580,7 +600,7 @@ void tst_BoardView::editedTextIsSavedAfterPause()
     view.resize(1000, 700);
     view.show();
     view.setBackend(&backend);
-    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->selected(QStringLiteral("g1"));
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
     auto* title = view.findChild<QLineEdit*>(QStringLiteral("noteTitle"));
     auto* status = view.findChild<QLabel*>(QStringLiteral("saveStatus"));
     QVERIFY(status);
@@ -606,7 +626,7 @@ void tst_BoardView::failedSaveShowsErrorAndKeepsText()
     view.resize(1000, 700);
     view.show();
     view.setBackend(&backend);
-    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->selected(QStringLiteral("g1"));
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
     auto* title = view.findChild<QLineEdit*>(QStringLiteral("noteTitle"));
     auto* status = view.findChild<QLabel*>(QStringLiteral("saveStatus"));
 
@@ -666,7 +686,7 @@ void tst_BoardView::failedSaveRetriesOnNextCommit()
     view.resize(1000, 700);
     view.show();
     view.setBackend(&backend);
-    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->selected(QStringLiteral("g1"));
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
     auto* title = view.findChild<QLineEdit*>(QStringLiteral("noteTitle"));
     auto* status = view.findChild<QLabel*>(QStringLiteral("saveStatus"));
 
@@ -714,7 +734,7 @@ void tst_BoardView::switchingBoardSavesPendingEdit()
     view.show();
     view.setBackend(&backend);
     view.setSnapshot(backend.snapshot());
-    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->selected(QStringLiteral("g1"));
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
 
     view.findChild<QLineEdit*>(QStringLiteral("noteTitle"))->setText(QStringLiteral("digitado antes de trocar"));
     view.selectSpace(QStringLiteral("w1"));
@@ -892,7 +912,7 @@ void tst_BoardView::panelConcluirButtonConcludesSelectedNote()
     view.show();
     view.setBackend(&backend);
 
-    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->opened(QStringLiteral("g1"));
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
     auto* concluir = view.findChild<QPushButton*>(QStringLiteral("noteDoneButton"));
     QVERIFY(concluir);
     QCOMPARE(concluir->text(), QStringLiteral("Complete"));
@@ -916,7 +936,7 @@ void tst_BoardView::cardCheckboxHitAreaConcludesNote()
     auto* item = view.findChild<NoteItem*>(QStringLiteral("note-g1"));
     QVERIFY(item);
     QSignalSpy done(item, &NoteItem::doneRequested);
-    QSignalSpy opened(item, &NoteItem::opened);
+    QSignalSpy opened(item, &NoteItem::readRequested);
 
     const QPoint hit = findCheckboxHitPoint(item);
     QVERIFY(!hit.isNull());
@@ -927,7 +947,7 @@ void tst_BoardView::cardCheckboxHitAreaConcludesNote()
     QCOMPARE(opened.count(), 0);
 }
 
-void tst_BoardView::cardClickOutsideCheckboxOpensPanel()
+void tst_BoardView::cardClickOutsideCheckboxOpensReadView()
 {
     FakeNotesBackend backend;
     backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Fora"))};
@@ -939,7 +959,7 @@ void tst_BoardView::cardClickOutsideCheckboxOpensPanel()
     auto* item = view.findChild<NoteItem*>(QStringLiteral("note-g1"));
     QVERIFY(item);
     QSignalSpy done(item, &NoteItem::doneRequested);
-    QSignalSpy selected(item, &NoteItem::selected);
+    QSignalSpy selected(item, &NoteItem::readRequested);
 
     const QPoint outside(item->width() - 10, item->height() - 10);
     sendMouse(item, QEvent::MouseButtonPress, outside, item->mapToGlobal(outside), Qt::LeftButton, Qt::LeftButton);
@@ -1159,7 +1179,7 @@ void tst_BoardView::saveScreenshotsWhenRequested()
     view.setBackend(&backend);
     view.setSnapshot(backend.snapshot());
     view.setActive(true);
-    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->selected(QStringLiteral("g1"));
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
     QTest::qWait(50);
     QVERIFY(view.grab().save(dir + QStringLiteral("/77-board-painel.png")));
 
@@ -1215,7 +1235,7 @@ void tst_BoardView::panelWidthIsClampedAndRemembered()
         view.resize(1400, 700);
         view.show();
         view.setBackend(&backend);
-        emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->selected(QStringLiteral("g1"));
+        emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
         QWidget* handle = view.findChild<QWidget*>(QStringLiteral("notePanelHandle"));
         QFrame* panel = view.findChild<QFrame*>(QStringLiteral("notePanel"));
         QVERIFY(handle->isVisible());
@@ -1235,7 +1255,7 @@ void tst_BoardView::panelWidthIsClampedAndRemembered()
     reopened.resize(1400, 700);
     reopened.show();
     reopened.setBackend(&backend);
-    emit reopened.findChild<NoteItem*>(QStringLiteral("note-g1"))->selected(QStringLiteral("g1"));
+    emit reopened.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
     const int reopenedPanel = reopened.findChild<QFrame*>(QStringLiteral("notePanel"))->width();
     QVERIFY2(qAbs(reopenedPanel - maxWidth) <= 2,
              qPrintable(QStringLiteral("painel %1, máximo %2, janela %3").arg(reopenedPanel).arg(maxWidth).arg(reopened.width())));
@@ -1252,7 +1272,7 @@ void tst_BoardView::panelBodyGrowsWithWindow()
     view.resize(1000, 1000);
     view.show();
     view.setBackend(&backend);
-    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->selected(QStringLiteral("g1"));
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
 
     auto* body = view.findChild<QPlainTextEdit*>(QStringLiteral("noteBody"));
     auto* done = view.findChild<QPushButton*>(QStringLiteral("noteDoneButton"));
@@ -1292,10 +1312,10 @@ void tst_BoardView::authorLineShowsRealAuthor()
     auto* author = view.findChild<QLabel*>(QStringLiteral("noteAuthor"));
     QVERIFY(author);
 
-    emit view.findChild<NoteItem*>(QStringLiteral("note-mine"))->selected(QStringLiteral("mine"));
+    emit view.findChild<NoteItem*>(QStringLiteral("note-mine"))->editRequested(QStringLiteral("mine"));
     QCOMPARE(author->text(), QStringLiteral("author: you"));
 
-    emit view.findChild<NoteItem*>(QStringLiteral("note-agent"))->selected(QStringLiteral("agent"));
+    emit view.findChild<NoteItem*>(QStringLiteral("note-agent"))->editRequested(QStringLiteral("agent"));
     QCOMPARE(author->text(), QStringLiteral("author: worker1"));
 }
 
@@ -1513,7 +1533,7 @@ void tst_BoardView::tirarDaFilaButtonDequeuesToFreeSpot()
     view.show();
     view.setBackend(&backend);
 
-    emit view.findChild<NoteItem*>(QStringLiteral("note-q1"))->selected(QStringLiteral("q1"));
+    emit view.findChild<NoteItem*>(QStringLiteral("note-q1"))->editRequested(QStringLiteral("q1"));
     QLabel* label = view.findChild<QLabel*>(QStringLiteral("queueLabel"));
     QVERIFY(label->isVisibleTo(&view));
     QCOMPARE(label->text(), QStringLiteral("Prioritized: 1"));
@@ -1698,7 +1718,7 @@ void tst_BoardView::saveBrief167Shots()
     view.resize(1000, 700);
     view.show();
     view.setBackend(&backend);
-    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->opened(QStringLiteral("g1"));
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
     view.findChild<QLineEdit*>(QStringLiteral("noteTitle"))->setText(QStringLiteral("Post-it de exemplo, revisado"));
     QTest::qWait(1700);
     QCoreApplication::processEvents();
@@ -1728,7 +1748,7 @@ void tst_BoardView::saveBrief145Shot()
     view.resize(1000, 700);
     view.show();
     view.setBackend(&backend);
-    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->opened(QStringLiteral("g1"));
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
     QCoreApplication::processEvents();
 
     QVERIFY(view.grab().save(dir + QStringLiteral("/145-painel-concluir.png")));
@@ -1854,7 +1874,7 @@ void tst_BoardView::saveBrief95Shots()
     QTest::qWait(50);
     QVERIFY(view.grab().save(dir + QStringLiteral("/95-board.png")));
 
-    emit view.findChild<NoteItem*>(QStringLiteral("note-long"))->selected(QStringLiteral("long"));
+    emit view.findChild<NoteItem*>(QStringLiteral("note-long"))->editRequested(QStringLiteral("long"));
     QTest::qWait(50);
     QVERIFY(view.grab().save(dir + QStringLiteral("/95-board-painel.png")));
 
@@ -1923,8 +1943,8 @@ void tst_BoardView::linkClickOpensUrlWithoutSelectingNote()
     QVERIFY(!hit.isNull());
 
     LinkOpenerGuard opener;
-    QSignalSpy selected(item, &NoteItem::selected);
-    QSignalSpy opened(item, &NoteItem::opened);
+    QSignalSpy selected(item, &NoteItem::readRequested);
+    QSignalSpy opened(item, &NoteItem::editRequested);
     QSignalSpy done(item, &NoteItem::doneRequested);
     sendMouse(item, QEvent::MouseButtonPress, hit, item->mapToGlobal(hit), Qt::LeftButton, Qt::LeftButton);
     sendMouse(item, QEvent::MouseButtonRelease, hit, item->mapToGlobal(hit), Qt::LeftButton, Qt::NoButton);
@@ -1950,7 +1970,7 @@ void tst_BoardView::clickOutsideLinkStillSelectsNote()
     auto* item = view.findChild<NoteItem*>(QStringLiteral("note-lk"));
     QVERIFY(item);
     LinkOpenerGuard opener;
-    QSignalSpy selected(item, &NoteItem::selected);
+    QSignalSpy selected(item, &NoteItem::readRequested);
 
     const QPoint title(150, 20);
     sendMouse(item, QEvent::MouseButtonPress, title, item->mapToGlobal(title), Qt::LeftButton, Qt::LeftButton);
@@ -1968,7 +1988,7 @@ void tst_BoardView::ctrlClickOnUrlInEditorOpensIt()
     view.resize(1000, 700);
     view.show();
     view.setBackend(&backend);
-    emit view.findChild<NoteItem*>(QStringLiteral("note-ed"))->selected(QStringLiteral("ed"));
+    emit view.findChild<NoteItem*>(QStringLiteral("note-ed"))->editRequested(QStringLiteral("ed"));
 
     auto* body = view.findChild<QPlainTextEdit*>(QStringLiteral("noteBody"));
     QVERIFY(body);
@@ -1984,6 +2004,154 @@ void tst_BoardView::ctrlClickOnUrlInEditorOpensIt()
 
     QTest::mouseClick(body->viewport(), Qt::LeftButton, Qt::NoModifier, spot);
     QCOMPARE(opener.urls.size(), 1);
+}
+
+void tst_BoardView::cardClickOpensReadViewNotPanel()
+{
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Leitura"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+
+    auto* item = view.findChild<NoteItem*>(QStringLiteral("note-g1"));
+    QVERIFY(item);
+    const QPoint body(item->width() - 10, item->height() - 10);
+    sendMouse(item, QEvent::MouseButtonPress, body, item->mapToGlobal(body), Qt::LeftButton, Qt::LeftButton);
+    sendMouse(item, QEvent::MouseButtonRelease, body, item->mapToGlobal(body), Qt::LeftButton, Qt::NoButton);
+
+    QVERIFY(view.findChild<belka::app::NoteReadView*>()->isVisible());
+    QVERIFY(!view.findChild<QFrame*>(QStringLiteral("notePanel"))->isVisible());
+}
+
+void tst_BoardView::pencilOpensPanelNotReadView()
+{
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Lápis"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+
+    auto* item = view.findChild<NoteItem*>(QStringLiteral("note-g1"));
+    QVERIFY(item);
+    const QPoint pencil = findPencilHitPoint(item);
+    QVERIFY(!pencil.isNull());
+    QSignalSpy read(item, &NoteItem::readRequested);
+    QSignalSpy edit(item, &NoteItem::editRequested);
+    sendMouse(item, QEvent::MouseButtonPress, pencil, item->mapToGlobal(pencil), Qt::LeftButton, Qt::LeftButton);
+    sendMouse(item, QEvent::MouseButtonRelease, pencil, item->mapToGlobal(pencil), Qt::LeftButton, Qt::NoButton);
+
+    QCOMPARE(edit.count(), 1);
+    QCOMPARE(read.count(), 0);
+    QVERIFY(!view.findChild<belka::app::NoteReadView*>()->isVisible());
+    QVERIFY(view.findChild<QFrame*>(QStringLiteral("notePanel"))->isVisible());
+}
+
+void tst_BoardView::readViewEditButtonOpensPanel()
+{
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Leitura"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->readRequested(QStringLiteral("g1"));
+
+    auto* readView = view.findChild<belka::app::NoteReadView*>();
+    QVERIFY(readView->isVisible());
+    view.findChild<QPushButton*>(QStringLiteral("noteReadEdit"))->click();
+
+    QVERIFY(!readView->isVisible());
+    QVERIFY(view.findChild<QFrame*>(QStringLiteral("notePanel"))->isVisible());
+    QCOMPARE(view.findChild<QLineEdit*>(QStringLiteral("noteTitle"))->text(), QStringLiteral("Leitura"));
+}
+
+void tst_BoardView::readViewCloses()
+{
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Fechar"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->readRequested(QStringLiteral("g1"));
+    auto* readView = view.findChild<belka::app::NoteReadView*>();
+
+    QTest::keyClick(readView, Qt::Key_Escape);
+    QVERIFY(!readView->isVisible());
+
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->readRequested(QStringLiteral("g1"));
+    QTest::mouseClick(readView, Qt::LeftButton, Qt::NoModifier, QPoint(2, 2));
+    QVERIFY(!readView->isVisible());
+
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->readRequested(QStringLiteral("g1"));
+    view.findChild<QPushButton*>(QStringLiteral("noteReadClose"))->click();
+    QVERIFY(!readView->isVisible());
+    QVERIFY(!view.findChild<QFrame*>(QStringLiteral("notePanel"))->isVisible());
+}
+
+void tst_BoardView::readViewCompleteConcludesNote()
+{
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Concluir"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->readRequested(QStringLiteral("g1"));
+
+    view.findChild<QPushButton*>(QStringLiteral("noteReadDone"))->click();
+
+    QCOMPARE(backend.doneIds, QStringList {QStringLiteral("g1")});
+    QVERIFY(!view.findChild<belka::app::NoteReadView*>()->isVisible());
+}
+
+void tst_BoardView::readViewFollowsServerChanges()
+{
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Antes"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->readRequested(QStringLiteral("g1"));
+    auto* readView = view.findChild<belka::app::NoteReadView*>();
+    QVERIFY(readView->isVisible());
+
+    emit backend.noteChanged(makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Depois")));
+    QVERIFY(readView->isVisible());
+    QCOMPARE(view.findChild<QLabel*>(QStringLiteral("noteReadTitle"))->text(), QStringLiteral("Depois"));
+
+    emit backend.noteDone(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Depois"), QStringLiteral("t1"));
+    QVERIFY(!readView->isVisible());
+}
+
+void tst_BoardView::doubleClickOnCheckboxConcludesOnce()
+{
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Caixa"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+
+    auto* item = view.findChild<NoteItem*>(QStringLiteral("note-g1"));
+    QVERIFY(item);
+    QSignalSpy done(item, &NoteItem::doneRequested);
+    QSignalSpy opened(item, &NoteItem::readRequested);
+
+    const QPoint hit = findCheckboxHitPoint(item);
+    QVERIFY(!hit.isNull());
+    const QPoint global = item->mapToGlobal(hit);
+    sendMouse(item, QEvent::MouseButtonPress, hit, global, Qt::LeftButton, Qt::LeftButton);
+    sendMouse(item, QEvent::MouseButtonRelease, hit, global, Qt::LeftButton, Qt::NoButton);
+    sendMouse(item, QEvent::MouseButtonDblClick, hit, global, Qt::LeftButton, Qt::LeftButton);
+    sendMouse(item, QEvent::MouseButtonRelease, hit, global, Qt::LeftButton, Qt::NoButton);
+
+    QCOMPARE(done.count(), 1);
+    QCOMPARE(opened.count(), 0);
 }
 
 QTEST_MAIN(tst_BoardView)

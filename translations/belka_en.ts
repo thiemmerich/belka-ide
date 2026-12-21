@@ -1643,6 +1643,25 @@ MIT license.</translation>
     </message>
 </context>
 <context>
+    <name>belka::app::NoteReadView</name>
+    <message>
+        <source>Close</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>Complete</source>
+        <translation>Complete</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <source>(no title)</source>
+        <translation>(no title)</translation>
+    </message>
+</context>
+<context>
     <name>belka::app::PrsCommitsView</name>
     <message>
         <source>Loading the commits...</source>
@@ -1706,10 +1725,6 @@ MIT license.</translation>
     <message>
         <source>Loading the branch...</source>
         <translation>Loading the branch...</translation>
-    </message>
-    <message>
-        <source>This branch is not in any worktree of the space.</source>
-        <translation>This branch is not in any worktree of the space.</translation>
     </message>
     <message>
         <source>Open the PR on GitHub</source>
@@ -1834,6 +1849,14 @@ MIT license.</translation>
     <message>
         <source>Send to agent (%1)</source>
         <translation>Send to agent (%1)</translation>
+    </message>
+    <message>
+        <source>This branch was not found in the folders of the space.</source>
+        <translation>This branch was not found in the folders of the space.</translation>
+    </message>
+    <message>
+        <source>Branch not checked out here; diff from local refs</source>
+        <translation>Branch not checked out here; diff from local refs</translation>
     </message>
 </context>
 <context>

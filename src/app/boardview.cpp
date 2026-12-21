@@ -2,6 +2,7 @@
 
 #include "backend/agentbackend.h"
 #include "noteitem.h"
+#include "noteread.h"
 #include "app/dialogframe.h"
 #include "app/markdown.h"
 #include "theme/theme.h"
@@ -284,6 +285,7 @@ struct BoardView::Private {
 
     QFrame* panel = nullptr;
     QWidget* panelHandle = nullptr;
+    NoteReadView* readView = nullptr;
     int panelWidth = kDefaultPanelWidth;
     QLineEdit* titleEdit = nullptr;
     QPlainTextEdit* bodyEdit = nullptr;
@@ -352,6 +354,10 @@ BoardView::BoardView(QWidget* parent) : QWidget(parent), d(std::make_unique<Priv
 
     setUnsupported(false);
     closePanel();
+
+    d->readView = new NoteReadView(this);
+    connect(d->readView, &NoteReadView::editRequested, this, [this](const QString& id) { openPanel(id, false); });
+    connect(d->readView, &NoteReadView::doneRequested, this, [this](const QString& id) { doneNote(id); });
 }
 
 BoardView::~BoardView() = default;
@@ -881,6 +887,7 @@ void BoardView::applyNotes(const QList<protocol::Note>& notes)
         closePanel();
     rebuildItems();
     updateStatus();
+    refreshReadView();
 }
 
 void BoardView::setUnsupported(bool unsupported)
@@ -902,6 +909,7 @@ void BoardView::setUnsupported(bool unsupported)
         closePanel();
         d->notes.clear();
         rebuildItems();
+        refreshReadView();
         emit statusMessage(needsServerText());
     }
 }
@@ -933,6 +941,7 @@ void BoardView::upsertNote(const protocol::Note& note)
     updateStatus();
     if (d->selectedId == note.id)
         refreshPanel();
+    refreshReadView();
 }
 
 void BoardView::removeNote(const QString& noteId)
@@ -943,6 +952,7 @@ void BoardView::removeNote(const QString& noteId)
                    d->notes.end());
     if (d->selectedId == noteId)
         closePanel();
+    refreshReadView();
     if (d->notes.size() == before)
         return;
     rebuildItems();
@@ -958,8 +968,8 @@ void BoardView::rebuildItems()
         if (!item) {
             item = new NoteItem(note, d->mural);
             item->installEventFilter(this);
-            connect(item, &NoteItem::selected, this, [this](const QString& id) { openPanel(id, false); });
-            connect(item, &NoteItem::opened, this, [this](const QString& id) { openPanel(id, false); });
+            connect(item, &NoteItem::readRequested, this, [this](const QString& id) { openReadView(id); });
+            connect(item, &NoteItem::editRequested, this, [this](const QString& id) { openPanel(id, false); });
             connect(item, &NoteItem::doneRequested, this, [this](const QString& id) { doneNote(id); });
             connect(item, &NoteItem::dragStarted, this, [this](const QString& id) { beginItemDrag(id); });
             connect(item, &NoteItem::dragFinished, this,
@@ -1174,6 +1184,26 @@ void BoardView::openPanel(const QString& noteId, bool focusTitle)
         d->titleEdit->setFocus();
         d->titleEdit->selectAll();
     }
+}
+
+void BoardView::openReadView(const QString& noteId)
+{
+    const protocol::Note* note = findNote(noteId);
+    if (!note)
+        return;
+    d->readView->setGeometry(rect());
+    d->readView->showNote(*note);
+}
+
+void BoardView::refreshReadView()
+{
+    if (!d->readView || !d->readView->isVisible())
+        return;
+    const protocol::Note* note = findNote(d->readView->noteId());
+    if (note)
+        d->readView->updateNote(*note);
+    else
+        d->readView->hide();
 }
 
 void BoardView::closePanel()
@@ -2023,10 +2053,17 @@ void BoardView::resizeEvent(QResizeEvent* event)
     if (d->panel) {
         applyPanelWidth();
     }
+    if (d->readView)
+        d->readView->setGeometry(rect());
 }
 
 void BoardView::keyPressEvent(QKeyEvent* event)
 {
+    if (event->key() == Qt::Key_Escape && d->readView->isVisible()) {
+        d->readView->hide();
+        event->accept();
+        return;
+    }
     if (event->key() == Qt::Key_Escape && d->panel->isVisible()) {
         closePanel();
         event->accept();

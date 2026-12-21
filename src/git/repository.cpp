@@ -456,6 +456,15 @@ QString Repository::gitDirectory() const
     return result;
 }
 
+bool Repository::hasRef(const QString& ref) const
+{
+    git_reference* rawRef = nullptr;
+    if (git_reference_dwim(&rawRef, d->repo, ref.toUtf8().constData()) != 0)
+        return false;
+    git_reference_free(rawRef);
+    return true;
+}
+
 QString Repository::currentBranch() const
 {
     git_reference* rawHead = nullptr;
