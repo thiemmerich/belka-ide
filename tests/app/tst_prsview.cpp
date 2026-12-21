@@ -3,6 +3,7 @@
 #include "backend/agentbackend.h"
 #include "model/modeltypes.h"
 #include "protocol/protocol.h"
+#include "theme/theme.h"
 
 #include <QCheckBox>
 #include <QDateTime>
@@ -16,6 +17,7 @@
 #include <QProcess>
 #include <QTextBlock>
 #include <QTextCursor>
+#include <QTextDocument>
 #include <QTextEdit>
 #include <QPushButton>
 #include <QSignalSpy>
@@ -561,6 +563,73 @@ private slots:
         view.show();
         QVERIFY(QTest::qWaitForWindowExposed(&view));
         QVERIFY(view.grab().save(QDir(dir).filePath(QStringLiteral("prs.png"))));
+    }
+
+    void commentBodyRendersMarkdown()
+    {
+        PullRequest pr = makePr(QStringLiteral("pr1"), QStringLiteral("open"));
+        pr.comments = {{QStringLiteral("octo"), QStringLiteral("src/app.cpp"), 3,
+                        QStringLiteral("Use **bold** and `snippet` here.\n\n```\nint fenced;\n```\n\nSee [docs](https://example.invalid/docs)."),
+                        {}, QStringLiteral("https://example.invalid/comment/1"), QStringLiteral("2026-12-20T10:00:00Z")}};
+        m_backend->prs = {pr};
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+
+        auto* body = view.findChild<QLabel*>(QStringLiteral("prCommentBody"));
+        QVERIFY(body);
+        QCOMPARE(body->textFormat(), Qt::RichText);
+        QVERIFY(body->openExternalLinks());
+        QVERIFY(body->textInteractionFlags().testFlag(Qt::TextBrowserInteraction));
+        QVERIFY(body->wordWrap());
+        QVERIFY(body->text().contains(QStringLiteral("<a href=\"https://example.invalid/docs\"")));
+
+        QTextDocument doc;
+        doc.setHtml(body->text());
+        QVERIFY(doc.find(QStringLiteral("bold")).charFormat().fontWeight() >= QFont::DemiBold);
+        const QString mono = belka::theme::monoFont().family();
+        QVERIFY(doc.find(QStringLiteral("snippet")).charFormat().fontFamilies().toStringList().join(QLatin1Char(',')).contains(mono));
+        QVERIFY(doc.find(QStringLiteral("int fenced;")).charFormat().fontFamilies().toStringList().join(QLatin1Char(',')).contains(mono));
+        QVERIFY(doc.find(QStringLiteral("docs")).charFormat().isAnchor());
+        QCOMPARE(doc.find(QStringLiteral("docs")).charFormat().anchorHref(), QStringLiteral("https://example.invalid/docs"));
+    }
+
+    void commentBodyEscapesHtml()
+    {
+        PullRequest pr = makePr(QStringLiteral("pr1"), QStringLiteral("open"));
+        pr.comments = {{QStringLiteral("octo"), QStringLiteral("src/app.cpp"), 3,
+                        QStringLiteral("<script>alert(1)</script> ok"), {}, QString(), QStringLiteral("2026-12-20T10:00:00Z")}};
+        m_backend->prs = {pr};
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+
+        auto* body = view.findChild<QLabel*>(QStringLiteral("prCommentBody"));
+        QVERIFY(body);
+        QVERIFY(!body->text().contains(QStringLiteral("<script>")));
+        QTextDocument doc;
+        doc.setHtml(body->text());
+        QVERIFY(doc.toPlainText().contains(QStringLiteral("<script>alert(1)</script> ok")));
+    }
+
+    void singleLineCommentHasNoParagraphMargin()
+    {
+        PullRequest pr = makePr(QStringLiteral("pr1"), QStringLiteral("open"));
+        pr.comments = {{QStringLiteral("octo"), QStringLiteral("src/app.cpp"), 3,
+                        QStringLiteral("Looks good to me."), {}, QString(), QStringLiteral("2026-12-20T10:00:00Z")}};
+        m_backend->prs = {pr};
+        PrsView view;
+        view.setBackend(m_backend.get());
+        view.selectSpace(QStringLiteral("ws1"));
+
+        auto* body = view.findChild<QLabel*>(QStringLiteral("prCommentBody"));
+        QVERIFY(body);
+        QTextDocument doc;
+        doc.setHtml(body->text());
+        QCOMPARE(doc.blockCount(), 1);
+        QCOMPARE(doc.firstBlock().blockFormat().topMargin(), 0.0);
+        QCOMPARE(doc.firstBlock().blockFormat().bottomMargin(), 0.0);
+        QCOMPARE(doc.toPlainText(), QStringLiteral("Looks good to me."));
     }
 
     void filesTabListsChangedFilesByFolder()
