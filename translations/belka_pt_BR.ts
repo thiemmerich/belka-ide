@@ -1732,6 +1732,58 @@ Licença MIT.</translation>
         <source>%1/%2 files</source>
         <translation>%1/%2 arquivos</translation>
     </message>
+    <message>
+        <source>Could not read the GitHub conversations: %1</source>
+        <translation>Não foi possível ler as conversas do GitHub: %1</translation>
+    </message>
+    <message>
+        <source>%1 outdated conversation(s)</source>
+        <translation>%1 conversa(s) desatualizada(s)</translation>
+    </message>
+    <message>
+        <source>Conversation on GitHub</source>
+        <translation>Conversa no GitHub</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Fechar</translation>
+    </message>
+    <message>
+        <source>resolved</source>
+        <translation>resolvida</translation>
+    </message>
+    <message>
+        <source>new</source>
+        <translation>novo</translation>
+    </message>
+    <message>
+        <source>Open on GitHub</source>
+        <translation>Abrir no GitHub</translation>
+    </message>
+    <message>
+        <source>Send to agent</source>
+        <translation>Enviar ao agente</translation>
+    </message>
+    <message>
+        <source>%1 s ago</source>
+        <translation>há %1 s</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>há %1 min</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>há %1 h</translation>
+    </message>
+    <message>
+        <source>%1 d ago</source>
+        <translation>há %1 d</translation>
+    </message>
+    <message>
+        <source>Unresolved conversation on GitHub</source>
+        <translation>Conversa não resolvida no GitHub</translation>
+    </message>
 </context>
 <context>
     <name>belka::app::PrsView</name>
