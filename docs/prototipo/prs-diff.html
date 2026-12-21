@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Belka IDE: diff do PR (protótipo)</title>
+<style>
+  :root {
+    --chrome: #26282C; --island: #1E1F22; --toolbar: #2B2D30; --sel: #343B47; --line: #393B40;
+    --text: #C8CCD4; --dim: #7F8691; --strong: #DFE1E5;
+    --accent: #F2C14E; --accent-soft: rgba(242,193,78,.18); --on-accent: #1E1F22;
+    --working: #3574F0; --blocked: #E5A23B; --done: #73BD79; --idle: #8A919C; --fail: #E06C6C;
+    --d-chg: #233A52; --d-word: #2F5585; --d-add: #294436; --d-del: #3C3E42;
+    --lh: 19px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 1440px; height: 900px; background: var(--chrome); color: var(--text);
+         font: 13px Inter, "Noto Sans", sans-serif; display: grid;
+         grid-template-rows: 40px 1fr 24px; grid-template-columns: 48px 1fr; overflow: hidden; }
+  .top { grid-column: 1 / 3; display: flex; align-items: center; gap: 14px; padding: 0 14px; }
+  .logo { width: 22px; height: 22px; border-radius: 6px; background: #2A2F3A; display: grid; place-items: center;
+          font-size: 11px; color: #F4EDE1; }
+  .brand b { color: #fff; }
+  .space { font-weight: 600; }
+  .pills { margin-left: auto; display: flex; gap: 6px; }
+  .pill { border: 1px solid var(--line); border-radius: 12px; padding: 2px 10px; color: var(--dim); font-size: 12px; }
+  .pill i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+  .rail { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 6px; }
+  .rail div { width: 40px; height: 40px; border-radius: 6px; display: grid; place-items: center; color: var(--dim);
+              font-size: 13px; position: relative; }
+  .rail .on { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .rail .badge::after { content: attr(data-n); position: absolute; top: -3px; right: -4px; background: var(--accent);
+                        color: var(--on-accent); font-size: 9px; border-radius: 7px; padding: 0 4px; font-weight: 700; }
+  .rail .gear { margin-top: auto; margin-bottom: 8px; }
+  main { display: grid; grid-template-columns: 320px 1fr; gap: 6px; padding: 6px; min-height: 0; }
+  .island { background: var(--island); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+  .ihead { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line);
+           font-weight: 700; color: var(--strong); }
+  .ihead .sub { font-weight: 400; color: var(--dim); font-size: 12px; }
+  .ihead .right { margin-left: auto; display: flex; gap: 6px; }
+  .btn { border: 1px solid var(--line); border-radius: 5px; padding: 3px 10px; font-size: 12px; color: var(--text);
+         background: var(--toolbar); font-weight: 400; white-space: nowrap; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .btn.icon { padding: 3px 8px; }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--dim); }
+  .list { padding: 6px; overflow: auto; }
+  .pr { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 10px; border-radius: 6px;
+        border-left: 3px solid transparent; }
+  .pr.sel { background: var(--sel); border-left-color: var(--accent); }
+  .pr + .pr { margin-top: 2px; }
+  .pr .t { color: var(--strong); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pr .when { color: var(--dim); font-size: 11.5px; text-align: right; }
+  .pr .meta { grid-column: 1 / 3; color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pr .tags { grid-column: 1 / 3; display: flex; gap: 5px; flex-wrap: wrap; margin-top: 3px; }
+  .tag { font-size: 11px; border-radius: 9px; padding: 1px 8px; display: inline-flex; align-items: center; gap: 5px; }
+  .tag i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .ok { background: rgba(115,189,121,.16); color: #8FCB94; } .ok i { background: var(--done); }
+  .bad { background: rgba(224,108,108,.16); color: #EE9A9A; } .bad i { background: var(--fail); }
+  .run { background: rgba(53,116,240,.16); color: #8DB7F0; } .run i { background: var(--working); }
+  .warn { background: rgba(229,162,59,.16); color: var(--blocked); } .warn i { background: var(--blocked); }
+  .neu { background: rgba(138,145,156,.14); color: var(--idle); } .neu i { background: var(--idle); }
+  .new { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .closed { margin-top: auto; border-top: 1px solid var(--line); padding: 9px 14px; color: var(--dim); font-size: 12px;
+            display: flex; justify-content: space-between; }
+
+  .dhead { padding: 12px 16px 0; border-bottom: 1px solid var(--line); }
+  .dhead .row1 { display: flex; align-items: baseline; gap: 10px; }
+  .dhead h2 { margin: 0; font-size: 16px; color: var(--strong); font-weight: 600; }
+  .dhead h2 span { color: var(--dim); font-weight: 400; }
+  .dhead .row1 .actions { margin-left: auto; display: flex; gap: 6px; }
+  .dhead .meta { color: var(--dim); font-size: 12px; margin-top: 3px; }
+  .tabs { display: flex; gap: 2px; margin-top: 10px; }
+  .tabs div { padding: 7px 12px; color: var(--dim); border-bottom: 2px solid transparent; }
+  .tabs .on { color: var(--strong); border-bottom-color: var(--accent); font-weight: 600; }
+  .tabs .n { display: inline-block; margin-left: 5px; font-size: 11px; background: var(--toolbar); border-radius: 8px; padding: 0 6px; color: var(--text); font-weight: 400; }
+  .tabs .n.hot { background: var(--accent-soft); color: var(--accent); }
+
+  .files-view { flex: 1; display: grid; grid-template-columns: 224px 1fr; min-height: 0; }
+  .files { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .files .src { padding: 9px 12px; font-size: 11.5px; color: var(--dim); border-bottom: 1px solid var(--line); line-height: 1.5; }
+  .files .src b { color: var(--text); font-weight: 500; }
+  .files .src .ok-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--done); margin-right: 5px; }
+  .flist { padding: 4px; overflow: auto; }
+  .dir { color: var(--dim); font-size: 12px; padding: 6px 8px 2px; }
+  .f { display: grid; grid-template-columns: 14px 1fr auto; gap: 6px; align-items: center; padding: 4px 8px; border-radius: 5px; font-size: 12.5px; }
+  .f.sel { background: var(--accent-soft); }
+  .f .st { font: 600 11px "JetBrains Mono", monospace; }
+  .st.M { color: #6E9FE8; } .st.A { color: var(--done); } .st.D { color: var(--dim); }
+  .f .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--strong); }
+  .f .nm.seen { color: var(--dim); }
+  .f .cnt { font: 11px "JetBrains Mono", monospace; color: var(--dim); }
+  .f .cnt .p { color: #8FCB94; } .f .cnt .m { color: #EE9A9A; }
+  .f .cm { color: var(--accent); font-size: 10px; margin-left: 4px; }
+  .pending { margin-top: auto; border-top: 1px solid var(--line); padding: 10px 12px; }
+  .pending h4 { margin: 0 0 6px; font-size: 11.5px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .pending .p { font-size: 12px; padding: 4px 0; }
+  .pending .p code { color: var(--dim); font: 11.5px "JetBrains Mono", monospace; display: block; }
+  .pending .send { display: flex; gap: 6px; margin-top: 8px; }
+
+  .diff-wrap { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .dbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--toolbar); border-bottom: 1px solid var(--line); font-size: 12px; }
+  .dbar .sep { width: 1px; height: 16px; background: var(--line); margin: 0 4px; }
+  .dbar .dim { color: var(--dim); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+  .seg span { padding: 2px 9px; color: var(--dim); }
+  .seg .on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .dpath { padding: 5px 12px; font: 12px "JetBrains Mono", monospace; color: var(--dim); border-bottom: 1px solid var(--line); display: flex; gap: 14px; }
+  .dpath b { color: var(--text); font-weight: 400; }
+  .diff { flex: 1; display: grid; grid-template-columns: 1fr 44px 1fr; overflow: auto; font: 12px/var(--lh) "JetBrains Mono", monospace; position: relative; }
+  .pane { min-width: 0; padding-top: 4px; }
+  .ln { display: grid; height: var(--lh); white-space: pre; color: #BCBEC4; }
+  .pane.l .ln { grid-template-columns: 1fr 34px; }
+  .pane.r .ln { grid-template-columns: 18px 34px 1fr; }
+  .ln .no { color: #4B5059; text-align: right; padding-right: 8px; }
+  .pane.l .ln .no { padding-right: 6px; }
+  .ln .code { overflow: hidden; padding-left: 8px; }
+  .ln .plus { color: transparent; text-align: center; }
+  .ln:hover .plus, .ln.hov .plus { color: var(--on-accent); background: var(--accent); border-radius: 3px; font-weight: 700; }
+  .ln .dot { color: var(--accent); text-align: center; }
+  .ln.chg { background: var(--d-chg); } .ln.add { background: var(--d-add); } .ln.del { background: var(--d-del); }
+  .w { background: var(--d-word); border-radius: 2px; }
+  .gap { height: 2px; background: #5C7A9C; margin: -1px 0; position: relative; z-index: 1; }
+  .gap.add { background: #4E8A62; }
+  .gutter { position: relative; background: var(--island); }
+  .gutter svg { position: absolute; inset: 0; width: 100%; overflow: visible; }
+  .kw { color: #CF8E6D; } .str { color: #6AAB73; } .num { color: #2AACB8; } .fn { color: #56A8F5; } .ty { color: #BCBEC4; }
+
+  .thread { margin: 4px 8px 6px 52px; border: 1px solid var(--line); border-radius: 6px; background: var(--toolbar);
+            font: 13px Inter, "Noto Sans", sans-serif; white-space: normal; }
+  .thread.fresh { border-color: rgba(242,193,78,.5); }
+  .thread .c { padding: 8px 10px; }
+  .thread .c + .c { border-top: 1px solid var(--line); }
+  .thread b { color: var(--strong); } .thread .ago { color: var(--dim); font-size: 12px; margin-left: 6px; }
+  .thread .src { float: right; font-size: 11px; color: var(--dim); }
+  .thread p { margin: 4px 0 0; }
+  .thread .acts { display: flex; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--line); }
+  .thread.draft { border-color: var(--accent); background: #26272B; }
+  .thread textarea { width: 100%; height: 52px; background: var(--island); color: var(--text); border: 1px solid var(--accent);
+                     border-radius: 4px; font: 13px Inter, sans-serif; padding: 6px; resize: none; }
+  .spacer { }
+
+  .status { grid-column: 1 / 3; display: flex; align-items: center; gap: 16px; padding: 0 12px; color: var(--dim);
+            font-size: 12px; border-top: 1px solid var(--line); }
+  .status .r { margin-left: auto; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="logo">B</div>
+    <div class="brand"><b>Belka IDE</b></div>
+    <div class="space">demo-app ▾</div>
+    <div class="pills">
+      <span class="pill"><i style="background:var(--working)"></i>2 trabalhando</span>
+      <span class="pill"><i style="background:var(--blocked)"></i>0 bloqueados</span>
+      <span class="pill"><i style="background:var(--done)"></i>1 concluído</span>
+    </div>
+  </div>
+
+  <nav class="rail">
+    <div title="Console">▤</div>
+    <div title="Git">⑂</div>
+    <div class="on badge" data-n="4" title="PRs">PR</div>
+    <div title="Quadro">▦</div>
+    <div title="Atividade">☰</div>
+    <div class="gear" title="Configurações">⚙</div>
+  </nav>
+
+  <main>
+    <div class="island">
+      <div class="ihead">4 PRs abertos <span class="sub">há 20 s</span>
+        <div class="right"><span class="btn icon" title="Atualizar">⟳</span><span class="btn icon" title="Buscar PRs dos agentes">⌕</span><span class="btn icon" title="Adicionar PR pela URL">+</span></div>
+      </div>
+      <div class="list">
+        <div class="pr sel">
+          <div class="t">Exportar relatório em CSV</div><div class="when">3 min</div>
+          <div class="meta">#142 · agent-csv · feat/export-csv → dev</div>
+          <div class="tags"><span class="tag bad"><i></i>CI falhou</span><span class="tag warn"><i></i>mudanças pedidas</span><span class="tag new">2 novos</span></div>
+        </div>
+        <div class="pr">
+          <div class="t">Paginação na lista de pedidos</div><div class="when">12 min</div>
+          <div class="meta">#139 · agent-pagina · feat/paginacao → dev</div>
+          <div class="tags"><span class="tag run"><i></i>CI 3/5</span><span class="tag neu"><i></i>revisão pendente</span></div>
+        </div>
+        <div class="pr">
+          <div class="t">Corrige fuso no resumo diário</div><div class="when">1 h</div>
+          <div class="meta">#137 · agent-fuso · fix/fuso-resumo → dev</div>
+          <div class="tags"><span class="tag ok"><i></i>CI verde</span><span class="tag ok"><i></i>aprovado</span></div>
+        </div>
+        <div class="pr">
+          <div class="t">Atualiza dependências de build</div><div class="when">2 h</div>
+          <div class="meta">acme/infra#58 · você · deps/build → main</div>
+          <div class="tags"><span class="tag ok"><i></i>CI verde</span><span class="tag bad"><i></i>conflito</span></div>
+        </div>
+      </div>
+      <div class="closed"><span>Fechados (3)</span><span>▸</span></div>
+    </div>
+
+    <div class="island">
+      <div class="dhead">
+        <div class="row1">
+          <h2>Exportar relatório em CSV <span>#142</span></h2>
+          <div class="actions">
+            <span class="btn primary">Enviar ao agente…</span>
+            <span class="btn">Abrir no GitHub</span>
+            <span class="btn ghost" title="Mais ações">⋯</span>
+          </div>
+        </div>
+        <div class="meta">acme/demo-app · feat/export-csv → dev · agent-csv · 3 commits · sem conflito</div>
+        <div class="tabs">
+          <div>Resumo</div>
+          <div class="on">Arquivos<span class="n">5</span></div>
+          <div>Comentários<span class="n hot">2 novos</span></div>
+          <div>Commits<span class="n">3</span></div>
+        </div>
+      </div>
+
+      <div class="files-view">
+        <div class="files">
+          <div class="src"><span class="ok-dot"></span>Lido da worktree de <b>agent-csv</b>, igual ao PR<br>base <b>dev</b> 3f9c2e1 · head <b>a1b2c3d</b></div>
+          <div class="flist">
+            <div class="dir">src/export</div>
+            <div class="f sel"><span class="st M">M</span><span class="nm">csv_writer.ts<span class="cm">●</span></span><span class="cnt"><span class="p">+6</span> <span class="m">−4</span></span></div>
+            <div class="f"><span class="st A">A</span><span class="nm">csv_bom.ts</span><span class="cnt"><span class="p">+14</span></span></div>
+            <div class="dir">src/util</div>
+            <div class="f"><span class="st A">A</span><span class="nm">locale.ts</span><span class="cnt"><span class="p">+31</span></span></div>
+            <div class="dir">tests/export</div>
+            <div class="f"><span class="st M">M</span><span class="nm">csv_writer.test.ts<span class="cm">●</span></span><span class="cnt"><span class="p">+42</span> <span class="m">−3</span></span></div>
+            <div class="dir">docs</div>
+            <div class="f"><span class="st D">D</span><span class="nm">export-notas.md</span><span class="cnt"><span class="m">−18</span></span></div>
+          </div>
+          <div class="pending">
+            <h4>Revisão pendente · 1</h4>
+            <div class="p"><code>csv_writer.ts:16</code>Passar o locale inteiro ou só o separador?</div>
+            <div class="send"><span class="btn primary">Enviar ao agente (1)</span></div>
+          </div>
+        </div>
+
+        <div class="diff-wrap">
+          <div class="dbar">
+            <span class="btn icon" title="Diferença anterior">↑</span><span class="btn icon" title="Próxima diferença">↓</span>
+            <span class="dim">Diferença 2 de 4</span>
+            <span class="sep"></span>
+            <span class="btn icon" title="Arquivo anterior">‹</span><span class="btn icon" title="Próximo arquivo">›</span>
+            <span class="dim">1/5 arquivos</span>
+            <span class="sep"></span>
+            <span class="seg"><span class="on">Lado a lado</span><span>Unificado</span></span>
+            <span style="margin-left:auto" class="btn" title="Abre este PR na tela Git, com a revisão completa">Abrir na tela Git</span>
+          </div>
+          <div class="dpath"><span><b>src/export/csv_writer.ts</b></span><span>dev 3f9c2e1 → a1b2c3d</span></div>
+          <div class="diff" id="diff">
+            <div class="pane l" id="L"></div>
+            <div class="gutter"><svg id="G"></svg></div>
+            <div class="pane r" id="R"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="status">
+    <span>belka-server 0.5.2 · conectado</span>
+    <span>gh autenticado</span>
+    <span class="r">PRs: 1 com CI vermelho · 2 comentários novos</span>
+  </div>
+
+<script>
+const K = src => src.replace(/("[^"]*")|\b(import|from|export|interface|function|const|for|of|if|return)\b|\b(\d+)\b/g,
+  (m, str, kw, num) => str ? `<span class="str">${str}</span>` : kw ? `<span class="kw">${kw}</span>` : `<span class="num">${num}</span>`);
+
+const left = [
+  'import { Row } from "../model/row";',
+  'import { formatDate } from "../util/date";',
+  '',
+  'export interface CsvOptions {',
+  '  header: boolean;',
+  '}',
+  '',
+  'export function writeCsv(rows: Row[], opts: CsvOptions): string {',
+  '  const lines: string[] = [];',
+  '  if (opts.header) {',
+  '    lines.push("valor,status,data");',
+  '  }',
+  '  for (const row of rows) {',
+  '    lines.push(formatRow(row));',
+  '  }',
+  '  return lines.join("\\n");',
+  '}',
+  '',
+  'function formatRow(row: Row): string {',
+  '  const value = row.amount.toString();',
+  '  return [value, row.status].join(",");',
+  '}',
+];
+const right = [
+  'import { Row } from "../model/row";',
+  'import { formatDate } from "../util/date";',
+  'import { Locale } from "../util/locale";',
+  '',
+  'export interface CsvOptions {',
+  '  header: boolean;',
+  '  locale: Locale;',
+  '}',
+  '',
+  'export function writeCsv(rows: Row[], opts: CsvOptions): string {',
+  '  const lines: string[] = [];',
+  '  if (opts.header) {',
+  '    lines.push("valor,status,data");',
+  '  }',
+  '  for (const row of rows) {',
+  '    lines.push(formatRow(row@@, opts.locale@@));',
+  '  }',
+  '  return lines.join("\\n");',
+  '}',
+  '',
+  'function formatRow(row: Row@@, locale: Locale@@): string {',
+  '  const value = row.amount.@@toFixed(2)@@;',
+  '  return [value, row.status].join(",");',
+  '}',
+];
+const leftWord = { 13: 'formatRow(row)', 18: 'row: Row)', 19: 'toString()' };
+// hunks: [leftStart, leftEnd) ↔ [rightStart, rightEnd), 0-based
+const hunks = [[2, 2, 2, 3], [5, 5, 6, 7], [13, 14, 15, 16], [18, 20, 20, 22]];
+
+function cls(i, side) {
+  for (const [ls, le, rs, re] of hunks) {
+    const [s, e] = side === 'l' ? [ls, le] : [rs, re];
+    if (i >= s && i < e) return (le === ls || re === rs) ? (side === 'r' ? 'add' : 'del') : 'chg';
+  }
+  return '';
+}
+function words(src) {
+  return K(src.replace(/@@(.*?)@@/g, '\u0001$1\u0002'))
+    .replace(/\u0001/g, '<span class="w">').replace(/\u0002/g, '</span>');
+}
+
+const L = document.getElementById('L'), R = document.getElementById('R');
+left.forEach((src, i) => {
+  hunks.forEach(([ls, le, rs, re]) => { if (ls === le && ls === i) L.insertAdjacentHTML('beforeend', '<div class="gap add"></div>'); });
+  let code = K(src);
+  if (leftWord[i]) code = code.replace('toString()', '<span class="w">toString()</span>');
+  L.insertAdjacentHTML('beforeend', `<div class="ln ${cls(i, 'l')}" data-i="${i}"><span class="code">${code}</span><span class="no">${i + 1}</span></div>`);
+  if (i === 20) L.insertAdjacentHTML('beforeend', '<div class="spacer" id="spL"></div>');
+});
+right.forEach((src, i) => {
+  const mark = i === 15 ? '<span class="dot" title="Comentário pendente">●</span>' : (i === 22 ? '<span class="dot" title="Comentário no PR">●</span>' : '<span class="plus">+</span>');
+  R.insertAdjacentHTML('beforeend', `<div class="ln ${cls(i, 'r')} ${i === 9 ? 'hov' : ''}" data-i="${i}">${mark}<span class="no">${i + 1}</span><span class="code">${words(src)}</span></div>`);
+  if (i === 22) R.insertAdjacentHTML('beforeend', `
+    <div class="thread fresh" id="thr">
+      <div class="c"><span class="src">GitHub · novo</span><b>revisora-a</b><span class="ago">há 25 min</span>
+        <p>O separador precisa seguir a configuração de região do usuário; aqui está fixo em vírgula.</p></div>
+      <div class="c"><span class="src">GitHub</span><b>agent-csv</b><span class="ago">há 3 min</span>
+        <p>Vou trocar pelo separador do locale no próximo commit.</p></div>
+      <div class="acts"><span class="btn">Enviar ao agente</span><span class="btn ghost">Abrir no GitHub</span></div>
+    </div>`);
+});
+document.getElementById('spL').style.height = document.getElementById('thr').offsetHeight + 10 + 'px';
+
+const lh = 19, top0 = 4;
+const G = document.getElementById('G');
+G.style.height = Math.max(L.offsetHeight, R.offsetHeight) + 'px';
+const y = (pane, i) => {
+  const el = pane.querySelector(`.ln[data-i="${i}"]`);
+  return el ? el.offsetTop - pane.offsetTop : top0 + i * lh;
+};
+const color = { chg: ['rgba(35,58,82,.9)', '#5C7A9C'], add: ['rgba(41,68,54,.9)', '#4E8A62'] };
+hunks.forEach(([ls, le, rs, re]) => {
+  const k = (ls === le) ? 'add' : 'chg';
+  const l1 = y(L, ls), l2 = ls === le ? l1 : y(L, le - 1) + lh;
+  const r1 = y(R, rs), r2 = y(R, re - 1) + lh;
+  const w = 44;
+  const d = `M0,${l1} C${w / 2},${l1} ${w / 2},${r1} ${w},${r1} L${w},${r2} C${w / 2},${r2} ${w / 2},${l2} 0,${l2} Z`;
+  G.insertAdjacentHTML('beforeend', `<path d="${d}" fill="${color[k][0]}" stroke="${color[k][1]}" stroke-width="1"/>`);
+});
+</script>
+</body>
+</html>
