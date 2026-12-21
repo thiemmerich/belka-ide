@@ -398,6 +398,7 @@ void PrsView::setBackend(backend::AgentBackend* agentBackend)
     if (d->backend)
         disconnect(d->backend, nullptr, this, nullptr);
     d->backend = agentBackend;
+    d->files->setBackend(agentBackend);
     if (!d->backend)
         return;
     connectBackend();

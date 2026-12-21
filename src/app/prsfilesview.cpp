@@ -1,29 +1,38 @@
 #include "prsfilesview.h"
 
+#include "backend/agentbackend.h"
 #include "diff/sidebysidediffview.h"
 #include "diff/unifieddiffview.h"
 #include "git/documentbuilder.h"
 #include "git/repository.h"
 #include "icons.h"
+#include "markdown.h"
 #include "theme/theme.h"
 
 #include <QButtonGroup>
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDesktopServices>
 #include <QFrame>
 #include <QFutureWatcher>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMouseEvent>
+#include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSizePolicy>
 #include <QStackedWidget>
 #include <QStringList>
 #include <QToolButton>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <QtConcurrent>
 
 #include <algorithm>
 #include <functional>
+#include <utility>
 
 namespace belka::app {
 
@@ -192,6 +201,13 @@ struct PrsFilesView::Private {
     diff::SideBySideDiffView* side = nullptr;
     diff::UnifiedDiffView* unifiedView = nullptr;
     QLabel* diffMessage = nullptr;
+
+    backend::AgentBackend* backend = nullptr;
+    QList<protocol::PullRequestThread> threads;
+    QString threadsError;
+    QLabel* threadError = nullptr;
+    QLabel* threadOutdated = nullptr;
+    QFrame* threadCard = nullptr;
 };
 
 PrsFilesView::PrsFilesView(QWidget* parent)
@@ -279,6 +295,19 @@ PrsFilesView::PrsFilesView(QWidget* parent)
     toolbar->addWidget(d->unifiedButton);
     workLayout->addLayout(toolbar);
 
+    d->threadError = new QLabel;
+    d->threadError->setObjectName(QStringLiteral("prsFilesThreadError"));
+    d->threadError->setTextFormat(Qt::PlainText);
+    d->threadError->setWordWrap(true);
+    d->threadError->setContentsMargins(theme::px(12), theme::px(6), theme::px(12), theme::px(6));
+    d->threadError->hide();
+    d->threadOutdated = new QLabel;
+    d->threadOutdated->setObjectName(QStringLiteral("prsFilesOutdated"));
+    d->threadOutdated->setContentsMargins(theme::px(12), theme::px(6), theme::px(12), theme::px(6));
+    d->threadOutdated->hide();
+    workLayout->addWidget(d->threadError);
+    workLayout->addWidget(d->threadOutdated);
+
     d->side = new diff::SideBySideDiffView;
     d->unifiedView = new diff::UnifiedDiffView;
     d->diffMessage = new QLabel;
@@ -303,9 +332,28 @@ PrsFilesView::PrsFilesView(QWidget* parent)
     connect(d->unifiedButton, &QPushButton::clicked, this, [this] { setUnified(true); });
     connect(d->side, &diff::SideBySideDiffView::currentChunkChanged, this, [this] { updateToolbar(); });
     connect(d->unifiedView, &diff::UnifiedDiffView::currentChunkChanged, this, [this] { updateToolbar(); });
+    connect(d->side, &diff::SideBySideDiffView::lineMarkerClicked, this, &PrsFilesView::onMarkerClicked);
+    connect(d->unifiedView, &diff::UnifiedDiffView::lineMarkerClicked, this, &PrsFilesView::onMarkerClicked);
+    connect(d->threadOutdated, &QLabel::linkActivated, this, [this] {
+        for (const auto& thread : std::as_const(d->threads)) {
+            if (!thread.outdated)
+                continue;
+            openThread({thread}, d->threadOutdated->mapToGlobal(d->threadOutdated->rect().bottomLeft()));
+            return;
+        }
+    });
 }
 
-PrsFilesView::~PrsFilesView() = default;
+PrsFilesView::~PrsFilesView()
+{
+    closeThread();
+}
+
+void PrsFilesView::setBackend(backend::AgentBackend* agentBackend)
+{
+    d->backend = agentBackend;
+    loadThreads();
+}
 
 void PrsFilesView::setPullRequest(const protocol::PullRequest& pr, const QList<Candidate>& candidates)
 {
@@ -322,9 +370,13 @@ void PrsFilesView::setPullRequest(const protocol::PullRequest& pr, const QList<C
     d->file = {};
     d->fileLoaded = false;
     d->selected = -1;
+    d->threads.clear();
+    d->threadsError.clear();
     const int generation = ++d->generation;
+    closeThread();
 
     rebuildList();
+    updateThreadNotes();
     d->band->hide();
     d->body->hide();
     d->message->setText(tr("Loading the branch..."));
@@ -339,6 +391,212 @@ void PrsFilesView::setPullRequest(const protocol::PullRequest& pr, const QList<C
         showScan();
     });
     watcher->setFuture(QtConcurrent::run(scanWorktrees, pr.headRef, pr.baseRef, pr.headOid, candidates));
+    loadThreads();
+}
+
+void PrsFilesView::loadThreads()
+{
+    if (!d->backend || d->pr.id.isEmpty() || !d->backend->supportsPullRequests())
+        return;
+    QPointer<PrsFilesView> self(this);
+    const QString key = d->key;
+    d->backend->pullRequestThreads(d->pr.id, [self, key](bool ok, const QList<protocol::PullRequestThread>& threads,
+                                                         const QString& error) {
+        if (!self || self->d->key != key)
+            return;
+        self->d->threads = ok ? threads : QList<protocol::PullRequestThread>{};
+        self->d->threadsError = ok ? QString() : error;
+        self->applyThreads();
+    });
+}
+
+void PrsFilesView::applyThreads()
+{
+    rebuildList();
+    updateThreadNotes();
+    if (showingDiff())
+        markThreadLines();
+}
+
+void PrsFilesView::updateThreadNotes()
+{
+    d->threadError->setText(tr("Could not read the GitHub conversations: %1").arg(d->threadsError));
+    d->threadError->setVisible(!d->threadsError.isEmpty());
+
+    const int outdated = std::count_if(d->threads.cbegin(), d->threads.cend(),
+                                       [](const protocol::PullRequestThread& thread) { return thread.outdated; });
+    d->threadOutdated->setText(QStringLiteral("<a href=\"outdated\">%1</a>")
+                                   .arg(tr("%1 outdated conversation(s)").arg(outdated)));
+    d->threadOutdated->setVisible(outdated > 0);
+}
+
+void PrsFilesView::markThreadLines()
+{
+    QList<int> left;
+    QList<int> right;
+    const QString path = currentPath();
+    for (const auto& thread : std::as_const(d->threads)) {
+        if (thread.path != path || thread.outdated || thread.line <= 0)
+            continue;
+        if (thread.side == QLatin1String("LEFT"))
+            left << thread.line - 1;
+        else if (thread.side == QLatin1String("RIGHT"))
+            right << thread.line - 1;
+    }
+    d->side->setLineMarkers(left, right);
+    d->unifiedView->setLineMarkers(left, right);
+}
+
+void PrsFilesView::onMarkerClicked(bool rightSide, int line, QPoint globalPos)
+{
+    const QString side = rightSide ? QStringLiteral("RIGHT") : QStringLiteral("LEFT");
+    const QString path = currentPath();
+    QList<protocol::PullRequestThread> matches;
+    for (const auto& thread : std::as_const(d->threads)) {
+        if (thread.path == path && !thread.outdated && thread.line > 0 && thread.side == side && thread.line - 1 == line)
+            matches << thread;
+    }
+    if (!matches.isEmpty())
+        openThread(matches, globalPos);
+}
+
+void PrsFilesView::openThread(const QList<protocol::PullRequestThread>& threads, QPoint anchorGlobal)
+{
+    closeThread();
+    if (threads.isEmpty())
+        return;
+
+    auto* card = new QFrame(this);
+    card->setObjectName(QStringLiteral("prsThreadCard"));
+    card->setFrameShape(QFrame::StyledPanel);
+    d->threadCard = card;
+    auto* column = new QVBoxLayout(card);
+    column->setContentsMargins(theme::px(12), theme::px(8), theme::px(12), theme::px(8));
+    column->setSpacing(theme::px(8));
+
+    auto* head = new QHBoxLayout;
+    auto* title = new QLabel(tr("Conversation on GitHub"));
+    QFont titleFont = title->font();
+    titleFont.setBold(true);
+    title->setFont(titleFont);
+    head->addWidget(title);
+    head->addStretch(1);
+    auto* close = new QToolButton;
+    close->setText(QStringLiteral("\u00D7"));
+    close->setToolTip(tr("Close"));
+    close->setAutoRaise(true);
+    connect(close, &QToolButton::clicked, this, [this] { closeThread(); });
+    head->addWidget(close);
+    column->addLayout(head);
+
+    for (const auto& thread : threads) {
+        if (thread.resolved) {
+            auto* resolved = new QLabel(tr("resolved"));
+            resolved->setObjectName(QStringLiteral("prsThreadResolved"));
+            column->addWidget(resolved);
+        }
+        for (const auto& comment : thread.comments) {
+            auto* author = new QLabel(comment.author);
+            QFont authorFont = author->font();
+            authorFont.setBold(true);
+            author->setFont(authorFont);
+            auto* meta = new QHBoxLayout;
+            meta->addWidget(author);
+            auto* age = new QLabel(ageText(comment.createdAt));
+            age->setObjectName(QStringLiteral("prsThreadAge"));
+            meta->addWidget(age);
+            if (comment.isNew) {
+                auto* fresh = new QLabel(tr("new"));
+                fresh->setObjectName(QStringLiteral("prsThreadNew"));
+                meta->addWidget(fresh);
+            }
+            meta->addStretch(1);
+            column->addLayout(meta);
+
+            auto* body = new QLabel;
+            body->setObjectName(QStringLiteral("prsThreadBody"));
+            body->setTextFormat(Qt::RichText);
+            body->setText(markdown::toHtml(comment.body, font()));
+            body->setWordWrap(true);
+            body->setOpenExternalLinks(true);
+            column->addWidget(body);
+        }
+
+        auto* actions = new QHBoxLayout;
+        auto* open = new QPushButton(tr("Open on GitHub"));
+        open->setEnabled(!thread.url.isEmpty());
+        connect(open, &QPushButton::clicked, this, [url = thread.url] { QDesktopServices::openUrl(QUrl(url)); });
+        auto* send = new QPushButton(tr("Send to agent"));
+        connect(send, &QPushButton::clicked, this, [this, thread] { emit sendThreadToAgentRequested(d->pr, thread); });
+        actions->addWidget(open);
+        actions->addWidget(send);
+        actions->addStretch(1);
+        column->addLayout(actions);
+    }
+
+    card->setFixedWidth(width() * 6 / 10);
+    card->adjustSize();
+    placeThreadCard(anchorGlobal);
+    card->show();
+    card->raise();
+    QCoreApplication::instance()->installEventFilter(this);
+}
+
+void PrsFilesView::closeThread()
+{
+    if (!d->threadCard)
+        return;
+    QCoreApplication::instance()->removeEventFilter(this);
+    d->threadCard->hide();
+    d->threadCard->deleteLater();
+    d->threadCard = nullptr;
+}
+
+void PrsFilesView::placeThreadCard(QPoint anchorGlobal)
+{
+    QFrame* card = d->threadCard;
+    const QPoint anchor = mapFromGlobal(anchorGlobal);
+    const int x = std::clamp(anchor.x() - card->width() / 2, 0, std::max(0, width() - card->width()));
+    const int y = std::clamp(anchor.y() + theme::px(12), 0, std::max(0, height() - card->height()));
+    card->move(x, y);
+}
+
+bool PrsFilesView::eventFilter(QObject* watched, QEvent* event)
+{
+    if (d->threadCard && event->type() == QEvent::KeyPress
+        && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
+        closeThread();
+        return true;
+    }
+    if (d->threadCard && event->type() == QEvent::MouseButtonPress) {
+        const auto* mouse = static_cast<QMouseEvent*>(event);
+        const QPoint inCard = d->threadCard->mapFromGlobal(mouse->globalPosition().toPoint());
+        if (!d->threadCard->rect().contains(inCard))
+            closeThread();
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+bool PrsFilesView::hasUnresolvedThread(const QString& path) const
+{
+    return std::any_of(d->threads.cbegin(), d->threads.cend(), [&path](const protocol::PullRequestThread& thread) {
+        return thread.path == path && !thread.resolved;
+    });
+}
+
+QString PrsFilesView::ageText(const QString& isoTime) const
+{
+    const QDateTime when = QDateTime::fromString(isoTime, Qt::ISODate);
+    if (!when.isValid())
+        return {};
+    const qint64 seconds = std::max<qint64>(0, when.secsTo(QDateTime::currentDateTime()));
+    if (seconds < 60)
+        return tr("%1 s ago").arg(seconds);
+    if (seconds < 3600)
+        return tr("%1 min ago").arg(seconds / 60);
+    if (seconds < 86400)
+        return tr("%1 h ago").arg(seconds / 3600);
+    return tr("%1 d ago").arg(seconds / 86400);
 }
 
 int PrsFilesView::fileCount() const
@@ -464,6 +722,13 @@ void PrsFilesView::rebuildList()
         counts->setObjectName(QStringLiteral("prsFileCounts"));
         layout->addWidget(kind);
         layout->addWidget(name, 1);
+        if (hasUnresolvedThread(file.path)) {
+            auto* dot = new QLabel(QStringLiteral("\u25CF"));
+            dot->setObjectName(QStringLiteral("prsFileThread"));
+            dot->setToolTip(tr("Unresolved conversation on GitHub"));
+            dot->setStyleSheet(QStringLiteral("color: %1;").arg(theme::accent().name()));
+            layout->addWidget(dot);
+        }
         layout->addWidget(counts);
         d->listLayout->addWidget(row);
     }
@@ -483,6 +748,7 @@ void PrsFilesView::showFile(int index)
         return;
     d->selected = index;
     d->fileLoaded = false;
+    closeThread();
     updateRowSelection();
     showDiffMessage(tr("Loading the diff..."));
     updateToolbar();
@@ -521,6 +787,7 @@ void PrsFilesView::showFileResult()
             d->unifiedView->setDocument(file.document);
         else
             d->side->setDocument(file.document);
+        markThreadLines();
         d->views->setCurrentWidget(page);
         if (activeChunkCount() > 0)
             goToChunk(0);

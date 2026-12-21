@@ -8,6 +8,10 @@
 
 #include <memory>
 
+namespace belka::backend {
+class AgentBackend;
+}
+
 namespace belka::app {
 
 class PrsFilesView : public QWidget {
@@ -22,6 +26,7 @@ public:
     explicit PrsFilesView(QWidget* parent = nullptr);
     ~PrsFilesView() override;
 
+    void setBackend(backend::AgentBackend* agentBackend);
     void setPullRequest(const protocol::PullRequest& pr, const QList<Candidate>& candidates);
 
     int fileCount() const;
@@ -32,6 +37,10 @@ public:
 
 signals:
     void changesLoaded(int count);
+    void sendThreadToAgentRequested(const protocol::PullRequest& pr, const protocol::PullRequestThread& thread);
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     struct Private;
@@ -49,6 +58,16 @@ private:
     void goToChunk(int index);
     int activeChunkCount() const;
     int activeChunk() const;
+    void loadThreads();
+    void applyThreads();
+    void updateThreadNotes();
+    void markThreadLines();
+    void onMarkerClicked(bool rightSide, int line, QPoint globalPos);
+    void openThread(const QList<protocol::PullRequestThread>& threads, QPoint anchorGlobal);
+    void closeThread();
+    void placeThreadCard(QPoint anchorGlobal);
+    bool hasUnresolvedThread(const QString& path) const;
+    QString ageText(const QString& isoTime) const;
 
     std::unique_ptr<Private> d;
 };

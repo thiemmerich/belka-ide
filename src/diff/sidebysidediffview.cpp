@@ -19,6 +19,7 @@
 #include <QPointF>
 #include <QPlainTextEdit>
 #include <QScrollBar>
+#include <QSet>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextEdit>
@@ -48,6 +49,9 @@ const QColor kRemovedInsertion("#7A7D82");
 constexpr int kConnectorWidth = 48;
 constexpr int kNumberPadding = 16;
 constexpr int kCommentBandWidth = 18;
+constexpr int kMarkerDotX = 4;
+constexpr int kMarkerDotRadius = 3;
+constexpr int kMarkerHitWidth = 10;
 constexpr int kLeftTextMargin = 8;
 constexpr int kTextLeftMargin = 8;
 constexpr int kHeaderHeight = 26;
@@ -370,6 +374,7 @@ public:
     }
 
     std::function<void(int)> onAddComment;
+    std::function<void(int, QPoint)> onMarkerClick;
 
     void setLineCount(int count)
     {
@@ -381,6 +386,12 @@ public:
     void setChangedLines(QList<bool> changed)
     {
         changedLines = std::move(changed);
+        update();
+    }
+
+    void setMarkedLines(QSet<int> lines)
+    {
+        markedLines = std::move(lines);
         update();
     }
 
@@ -411,6 +422,14 @@ protected:
             painter.setPen(line < changedLines.size() && changedLines.at(line) ? kGutterChangedNumber : kGutterNumber);
             painter.drawText(QRect(0, top, textRight, lh), Qt::AlignRight | Qt::AlignVCenter,
                              QString::number(line + 1));
+            if (markedLines.contains(line)) {
+                painter.save();
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(theme::accent());
+                painter.drawEllipse(QPointF(kMarkerDotX, top + lh / 2.0), kMarkerDotRadius, kMarkerDotRadius);
+                painter.restore();
+            }
         }
         const int separatorX = codeOnRight ? width() - 1 : 0;
         painter.setPen(theme::separator);
@@ -444,13 +463,31 @@ protected:
 
     void mousePressEvent(QMouseEvent* event) override
     {
-        const int line = lineUnder(event->position().toPoint());
+        const QPoint point = event->position().toPoint();
+        const int marked = markedLineUnder(point);
+        if (marked >= 0 && onMarkerClick) {
+            onMarkerClick(marked, event->globalPosition().toPoint());
+            return;
+        }
+        const int line = lineUnder(point);
         if (line >= 0 && onAddComment) {
             onAddComment(line);
         }
     }
 
 private:
+    int markedLineUnder(const QPoint& point) const
+    {
+        if (point.x() >= kMarkerHitWidth || lineCount == 0) {
+            return -1;
+        }
+        const int line = editor->lineAtY(point.y());
+        if (line < 0 || line >= lineCount || point.y() >= editor->lineTop(lineCount) || !markedLines.contains(line)) {
+            return -1;
+        }
+        return line;
+    }
+
     void applyWidth()
     {
         const int digits = QString::number(qMax(1, lineCount)).size();
@@ -476,6 +513,7 @@ private:
     int lineCount = 0;
     int hoveredLine = -1;
     QList<bool> changedLines;
+    QSet<int> markedLines;
 };
 
 class ConnectorStrip : public QWidget {
@@ -796,6 +834,8 @@ SideBySideDiffView::SideBySideDiffView(QWidget* parent) : QWidget(parent), d(std
     };
 
     d->rightGutter->onAddComment = [this](int line) { emit addCommentRequested(line); };
+    d->leftGutter->onMarkerClick = [this](int line, QPoint globalPos) { emit lineMarkerClicked(false, line, globalPos); };
+    d->rightGutter->onMarkerClick = [this](int line, QPoint globalPos) { emit lineMarkerClicked(true, line, globalPos); };
 
     connect(d->leftEditor->verticalScrollBar(), &QScrollBar::valueChanged, this, [this] {
         d->leftGutter->update();
@@ -862,8 +902,16 @@ void SideBySideDiffView::setDocument(const DiffDocument& document)
     perf::Span span(QStringLiteral("diff.setDocument.sideBySide"), QStringLiteral("chunks=%1").arg(document.chunks.size()));
     d->document = document;
     d->currentChunk = document.chunks.isEmpty() ? -1 : 0;
+    d->leftGutter->setMarkedLines({});
+    d->rightGutter->setMarkedLines({});
     d->refresh();
     emit currentChunkChanged(d->currentChunk, static_cast<int>(d->document.chunks.size()));
+}
+
+void SideBySideDiffView::setLineMarkers(const QList<int>& leftLines, const QList<int>& rightLines)
+{
+    d->leftGutter->setMarkedLines(QSet<int>(leftLines.begin(), leftLines.end()));
+    d->rightGutter->setMarkedLines(QSet<int>(rightLines.begin(), rightLines.end()));
 }
 
 const DiffDocument& SideBySideDiffView::document() const { return d->document; }
