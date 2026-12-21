@@ -20,7 +20,12 @@
 #include <QSignalSpy>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QFont>
 #include <QTest>
+#include <QTextBlock>
+#include <QTextDocument>
+#include <QTextDocumentFragment>
+#include <QTextFragment>
 #include <QToolButton>
 
 using belka::app::ActivityView;
@@ -169,6 +174,8 @@ class TstActivityView : public QObject {
 private slots:
     void rendersCardsInAgeOrder();
     void itemsOldestFirst();
+    void activityTextRendersMarkdown();
+    void plainActivityKeepsPlainLook();
     void addCreatesActivity();
     void deleteCallsBackend();
     void hoverKeepsRowSize();
@@ -231,7 +238,7 @@ QStringList TstActivityView::itemTexts(QFrame* card)
         return texts;
     for (QWidget* row : card->findChildren<QWidget*>(QStringLiteral("activityItem"))) {
         if (auto* label = row->findChild<QLabel*>(QStringLiteral("activityItemText")))
-            texts.append(label->text());
+            texts.append(QTextDocumentFragment::fromHtml(label->text()).toPlainText());
     }
     return texts;
 }
@@ -283,6 +290,54 @@ void TstActivityView::itemsOldestFirst()
 
     QCOMPARE(itemTexts(cardFor(view, QStringLiteral("worker1"))),
              (QStringList{QStringLiteral("Validar login"), QStringLiteral("Testes do fluxo")}));
+}
+
+void TstActivityView::activityTextRendersMarkdown()
+{
+    FakeActivityBackend backend;
+    backend.m_snapshot = makeSnapshot();
+    backend.activities = {
+        makeActivity(QStringLiteral("a1"), QStringLiteral("p1"),
+                     QStringLiteral("**negrito** e [site](https://example.com)"), 10),
+    };
+    ActivityView view;
+    setUpSpace(backend, view);
+
+    auto* label = cardFor(view, QStringLiteral("worker1"))->findChild<QLabel*>(QStringLiteral("activityItemText"));
+    QVERIFY(label);
+    QCOMPARE(label->textFormat(), Qt::RichText);
+    QVERIFY(label->textInteractionFlags().testFlag(Qt::TextBrowserInteraction));
+    QVERIFY(label->text().contains(QStringLiteral("<a href=\"https://example.com\"")));
+
+    QTextDocument rendered;
+    rendered.setHtml(label->text());
+    bool boldWord = false;
+    for (QTextBlock block = rendered.begin(); block.isValid(); block = block.next()) {
+        for (auto it = block.begin(); !it.atEnd(); ++it) {
+            const QTextFragment fragment = it.fragment();
+            if (fragment.text() == QStringLiteral("negrito"))
+                boldWord = fragment.charFormat().fontWeight() > QFont::Normal;
+        }
+    }
+    QVERIFY(boldWord);
+}
+
+void TstActivityView::plainActivityKeepsPlainLook()
+{
+    FakeActivityBackend backend;
+    seed(backend);
+    ActivityView view;
+    setUpSpace(backend, view);
+
+    auto* label = cardFor(view, QStringLiteral("worker1"))->findChild<QLabel*>(QStringLiteral("activityItemText"));
+    QVERIFY(label);
+    QCOMPARE(label->textInteractionFlags(), Qt::NoTextInteraction);
+    QVERIFY(!label->text().contains(QStringLiteral("color:")));
+
+    QLabel plain(QStringLiteral("Validar login"));
+    plain.setFont(label->font());
+    plain.setWordWrap(true);
+    QCOMPARE(label->sizeHint().height(), plain.sizeHint().height());
 }
 
 void TstActivityView::addCreatesActivity()

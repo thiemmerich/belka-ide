@@ -1,6 +1,7 @@
 #include "activityview.h"
 
 #include "agentinstructions.h"
+#include "app/markdown.h"
 #include "backend/agentbackend.h"
 #include "island.h"
 #include "theme/theme.h"
@@ -20,6 +21,9 @@
 #include <QScrollArea>
 #include <QSet>
 #include <QStyle>
+#include <QTextBlock>
+#include <QTextCursor>
+#include <QTextDocument>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -218,6 +222,25 @@ void repolish(QWidget* widget)
 {
     widget->style()->unpolish(widget);
     widget->style()->polish(widget);
+}
+
+void setActivityText(QLabel* label, const QString& text)
+{
+    const auto doc = markdown::toDocument(text, label->font(), -1);
+    QTextBlockFormat noTopMargin;
+    noTopMargin.setTopMargin(0);
+    QTextCursor(doc->firstBlock()).mergeBlockFormat(noTopMargin);
+    QTextBlockFormat noBottomMargin;
+    noBottomMargin.setBottomMargin(0);
+    QTextCursor(doc->lastBlock()).mergeBlockFormat(noBottomMargin);
+
+    const QString html = doc->toHtml();
+    label->setTextFormat(Qt::RichText);
+    label->setOpenExternalLinks(true);
+    label->setTextInteractionFlags(html.contains(QLatin1String("<a "))
+                                       ? Qt::TextBrowserInteraction
+                                       : Qt::NoTextInteraction);
+    label->setText(html);
 }
 
 void setTone(QLabel* label, const QString& tone)
@@ -945,11 +968,12 @@ QWidget* ActivityView::makeRow(const protocol::Activity& activity, QWidget* pare
     circle->setProperty("current", activity.current);
     repolish(circle);
 
-    auto* text = new QLabel(activity.text, row);
+    auto* text = new QLabel(row);
     text->setObjectName(QStringLiteral("activityItemText"));
     text->setWordWrap(true);
     text->setProperty("current", activity.current);
     repolish(text);
+    setActivityText(text, activity.text);
 
     const bool byPerson = activity.author.isEmpty() || activity.author == QLatin1String(kUserAuthor);
     auto* by = new QLabel(byPerson ? tr("person") : tr("agent"), row);
