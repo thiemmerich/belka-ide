@@ -1643,6 +1643,97 @@ MIT license.</translation>
     </message>
 </context>
 <context>
+    <name>belka::app::PrsFilesView</name>
+    <message>
+        <source>Previous difference</source>
+        <translation>Previous difference</translation>
+    </message>
+    <message>
+        <source>Next difference</source>
+        <translation>Next difference</translation>
+    </message>
+    <message>
+        <source>Previous file</source>
+        <translation>Previous file</translation>
+    </message>
+    <message>
+        <source>Next file</source>
+        <translation>Next file</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Side by side</translation>
+    </message>
+    <message>
+        <source>Unified</source>
+        <translation>Unified</translation>
+    </message>
+    <message>
+        <source>Loading the branch...</source>
+        <translation>Loading the branch...</translation>
+    </message>
+    <message>
+        <source>This branch is not in any worktree of the space.</source>
+        <translation>This branch is not in any worktree of the space.</translation>
+    </message>
+    <message>
+        <source>Open the PR on GitHub</source>
+        <translation>Open the PR on GitHub</translation>
+    </message>
+    <message>
+        <source>Local branch in the worktree of %1</source>
+        <translation>Local branch in the worktree of %1</translation>
+    </message>
+    <message>
+        <source>Local branch is %1 commit(s) ahead of the PR</source>
+        <translation>Local branch is %1 commit(s) ahead of the PR</translation>
+    </message>
+    <message>
+        <source>The PR has commits this worktree does not have</source>
+        <translation>The PR has commits this worktree does not have</translation>
+    </message>
+    <message>
+        <source>origin/%1 does not exist in this worktree. Run git fetch in it.</source>
+        <translation>origin/%1 does not exist in this worktree. Run git fetch in it.</translation>
+    </message>
+    <message>
+        <source>Select a file to see its diff.</source>
+        <translation>Select a file to see its diff.</translation>
+    </message>
+    <message>
+        <source>Root</source>
+        <translation>Root</translation>
+    </message>
+    <message>
+        <source>binary</source>
+        <translation>binary</translation>
+    </message>
+    <message>
+        <source>Loading the diff...</source>
+        <translation>Loading the diff...</translation>
+    </message>
+    <message>
+        <source>Could not read the diff of this file.</source>
+        <translation>Could not read the diff of this file.</translation>
+    </message>
+    <message>
+        <source>Binary file</source>
+        <translation>Binary file</translation>
+    </message>
+    <message>
+        <source>File too large for the side-by-side diff (%1 lines)</source>
+        <translation>File too large for the side-by-side diff (%1 lines)</translation>
+    </message>
+    <message>
+        <source>Difference %1 of %2</source>
+        <translation>Difference %1 of %2</translation>
+    </message>
+    <message>
+        <source>%1/%2 files</source>
+        <translation>%1/%2 files</translation>
+    </message>
+</context>
+<context>
     <name>belka::app::PrsView</name>
     <message>
         <source>PRs need an updated belka-server.</source>
@@ -1862,6 +1953,18 @@ MIT license.</translation>
     <message>
         <source>Find PRs</source>
         <translation>Find PRs</translation>
+    </message>
+    <message>
+        <source>Files %1</source>
+        <translation>Files %1</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>Files</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>Summary</translation>
     </message>
 </context>
 <context>
