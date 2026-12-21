@@ -76,9 +76,11 @@ PrsCommitsView::PrsCommitsView(QWidget* parent) : QWidget(parent), d(std::make_u
 
 PrsCommitsView::~PrsCommitsView() = default;
 
-void PrsCommitsView::setSource(const protocol::PullRequest& pr, const QString& worktree, const QString& emptyMessage)
+void PrsCommitsView::setSource(const protocol::PullRequest& pr, const QString& worktree, const QString& emptyMessage,
+                               const QString& headRef)
 {
-    const QString key = QStringList{pr.id, pr.headRef, pr.headOid, pr.baseRef, worktree, emptyMessage}.join(QLatin1Char('\n'));
+    const QString ref = headRef.isEmpty() ? pr.headRef : headRef;
+    const QString key = QStringList{pr.id, ref, pr.headOid, pr.baseRef, worktree, emptyMessage}.join(QLatin1Char('\n'));
     if (key == d->key)
         return;
 
@@ -108,7 +110,7 @@ void PrsCommitsView::setSource(const protocol::PullRequest& pr, const QString& w
         showCommits(result.commits);
         emit countChanged(static_cast<int>(result.commits.size()));
     });
-    watcher->setFuture(QtConcurrent::run(loadCommits, worktree, pr.baseRef, pr.headRef));
+    watcher->setFuture(QtConcurrent::run(loadCommits, worktree, pr.baseRef, ref));
 }
 
 int PrsCommitsView::commitCount() const

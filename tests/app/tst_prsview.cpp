@@ -722,6 +722,26 @@ private slots:
                             QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
         QTRY_COMPARE(view.fileCount(), 3);
         QVERIFY(view.bandText().contains(QStringLiteral("Branch not checked out here; diff from local refs")));
+        QCOMPARE(view.headRef(), QStringLiteral("origin/feat/demo"));
+    }
+
+    void staleLocalBranchLosesToUpToDateOrigin()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+        runGit(repo, {QStringLiteral("checkout"), QStringLiteral("-q"), QStringLiteral("main")});
+        runGit(repo, {QStringLiteral("update-ref"), QStringLiteral("refs/remotes/origin/feat/demo"),
+                      QStringLiteral("feat/demo")});
+        runGit(repo, {QStringLiteral("branch"), QStringLiteral("-q"), QStringLiteral("-f"), QStringLiteral("feat/demo"),
+                      QStringLiteral("main")});
+
+        PullRequest pr = makePr(QStringLiteral("pr1"), QStringLiteral("open"));
+        pr.headOid = runGit(repo, {QStringLiteral("rev-parse"), QStringLiteral("origin/feat/demo")});
+        PrsFilesView view;
+        view.setPullRequest(pr, QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_COMPARE(view.fileCount(), 3);
+        QCOMPARE(view.headRef(), QStringLiteral("origin/feat/demo"));
     }
 
     void checkedOutBranchKeepsWorktreeTitle()

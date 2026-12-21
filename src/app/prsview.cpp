@@ -760,7 +760,7 @@ void PrsView::refreshCommits()
 {
     const PullRequest* pr = findIn(d->open, d->selectedId);
     if (pr)
-        d->commits->setSource(*pr, d->files->worktreePath(), d->files->messageText());
+        d->commits->setSource(*pr, d->files->worktreePath(), d->files->messageText(), d->files->headRef());
 }
 
 void PrsView::openThreadFile(const QString& path, int rightLine)

@@ -35,6 +35,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <optional>
 #include <utility>
 
 namespace belka::app {
@@ -90,17 +91,30 @@ ScanResult scanWorktrees(const QString& headRef, const QString& baseRef, const Q
         if (repository && repository->currentBranch() == headRef)
             return scanRef(*repository, candidate, headRef, baseRef, headOid, true);
     }
-    const QString remoteRef = QStringLiteral("origin/") + headRef;
+    const QStringList refs{headRef, QStringLiteral("origin/") + headRef};
+    std::optional<std::pair<PrsFilesView::Candidate, QString>> fallback;
     for (const auto& candidate : candidates) {
         auto repository = git::Repository::open(candidate.path);
         if (!repository)
             continue;
-        if (repository->hasRef(headRef))
-            return scanRef(*repository, candidate, headRef, baseRef, headOid, false);
-        if (repository->hasRef(remoteRef))
-            return scanRef(*repository, candidate, remoteRef, baseRef, headOid, false);
+        for (const QString& ref : refs) {
+            if (!repository->hasRef(ref))
+                continue;
+            if (headOid.isEmpty())
+                return scanRef(*repository, candidate, ref, baseRef, headOid, false);
+            const git::AheadBehind state = repository->aheadBehind(ref, headOid);
+            if (state.known && state.behind == 0)
+                return scanRef(*repository, candidate, ref, baseRef, headOid, false);
+            if (!fallback)
+                fallback = std::make_pair(candidate, ref);
+        }
     }
-    return {};
+    if (!fallback)
+        return {};
+    auto repository = git::Repository::open(fallback->first.path);
+    if (!repository)
+        return {};
+    return scanRef(*repository, fallback->first, fallback->second, baseRef, headOid, false);
 }
 
 int chunkAtRightLine(const diff::DiffDocument& document, int line)
@@ -779,6 +793,11 @@ QString PrsFilesView::worktreePath() const
     return d->scan.found && !d->scan.baseMissing ? d->scan.path : QString();
 }
 
+QString PrsFilesView::headRef() const
+{
+    return d->scan.found ? d->scan.ref : d->pr.headRef;
+}
+
 QString PrsFilesView::bandText() const
 {
     if (d->band->isHidden())
@@ -828,7 +847,7 @@ void PrsFilesView::showScan()
                               ? tr("Local branch in the worktree of %1")
                                     .arg(scan.agentName.isEmpty() ? scan.path : scan.agentName)
                               : tr("Branch not checked out here; diff from local refs"));
-    d->bandRange->setText(QStringLiteral("origin/%1...%2").arg(d->pr.baseRef, d->pr.headRef));
+    d->bandRange->setText(QStringLiteral("origin/%1...%2").arg(d->pr.baseRef, scan.ref));
     QStringList notes;
     if (scan.aheadBehind.known && scan.aheadBehind.ahead > 0)
         notes << tr("Local branch is %1 commit(s) ahead of the PR").arg(scan.aheadBehind.ahead);
