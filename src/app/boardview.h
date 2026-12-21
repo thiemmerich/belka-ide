@@ -74,6 +74,7 @@ private:
     void openPanel(const QString& noteId, bool focusTitle);
     void closePanel();
     void openReadView(const QString& noteId);
+    void refreshReadView();
     void refreshPanel();
     void commitPanel();
     void flushEdits();

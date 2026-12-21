@@ -887,6 +887,7 @@ void BoardView::applyNotes(const QList<protocol::Note>& notes)
         closePanel();
     rebuildItems();
     updateStatus();
+    refreshReadView();
 }
 
 void BoardView::setUnsupported(bool unsupported)
@@ -908,6 +909,7 @@ void BoardView::setUnsupported(bool unsupported)
         closePanel();
         d->notes.clear();
         rebuildItems();
+        refreshReadView();
         emit statusMessage(needsServerText());
     }
 }
@@ -939,6 +941,7 @@ void BoardView::upsertNote(const protocol::Note& note)
     updateStatus();
     if (d->selectedId == note.id)
         refreshPanel();
+    refreshReadView();
 }
 
 void BoardView::removeNote(const QString& noteId)
@@ -949,6 +952,7 @@ void BoardView::removeNote(const QString& noteId)
                    d->notes.end());
     if (d->selectedId == noteId)
         closePanel();
+    refreshReadView();
     if (d->notes.size() == before)
         return;
     rebuildItems();
@@ -1189,6 +1193,17 @@ void BoardView::openReadView(const QString& noteId)
         return;
     d->readView->setGeometry(rect());
     d->readView->showNote(*note);
+}
+
+void BoardView::refreshReadView()
+{
+    if (!d->readView || !d->readView->isVisible())
+        return;
+    const protocol::Note* note = findNote(d->readView->noteId());
+    if (note)
+        d->readView->updateNote(*note);
+    else
+        d->readView->hide();
 }
 
 void BoardView::closePanel()

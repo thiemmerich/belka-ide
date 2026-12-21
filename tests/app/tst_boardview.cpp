@@ -466,6 +466,8 @@ void saveBrief167Shots();
     void readViewEditButtonOpensPanel();
     void readViewCloses();
     void readViewCompleteConcludesNote();
+    void readViewFollowsServerChanges();
+    void doubleClickOnCheckboxConcludesOnce();
     void cardCheckboxShowsHandCursor();
     void queuedCardCheckboxConcludesNote();
     void agentDoneShowsToastAndAttention();
@@ -2104,6 +2106,52 @@ void tst_BoardView::readViewCompleteConcludesNote()
 
     QCOMPARE(backend.doneIds, QStringList {QStringLiteral("g1")});
     QVERIFY(!view.findChild<belka::app::NoteReadView*>()->isVisible());
+}
+
+void tst_BoardView::readViewFollowsServerChanges()
+{
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Antes"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->readRequested(QStringLiteral("g1"));
+    auto* readView = view.findChild<belka::app::NoteReadView*>();
+    QVERIFY(readView->isVisible());
+
+    emit backend.noteChanged(makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Depois")));
+    QVERIFY(readView->isVisible());
+    QCOMPARE(view.findChild<QLabel*>(QStringLiteral("noteReadTitle"))->text(), QStringLiteral("Depois"));
+
+    emit backend.noteDone(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Depois"), QStringLiteral("t1"));
+    QVERIFY(!readView->isVisible());
+}
+
+void tst_BoardView::doubleClickOnCheckboxConcludesOnce()
+{
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Caixa"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+
+    auto* item = view.findChild<NoteItem*>(QStringLiteral("note-g1"));
+    QVERIFY(item);
+    QSignalSpy done(item, &NoteItem::doneRequested);
+    QSignalSpy opened(item, &NoteItem::readRequested);
+
+    const QPoint hit = findCheckboxHitPoint(item);
+    QVERIFY(!hit.isNull());
+    const QPoint global = item->mapToGlobal(hit);
+    sendMouse(item, QEvent::MouseButtonPress, hit, global, Qt::LeftButton, Qt::LeftButton);
+    sendMouse(item, QEvent::MouseButtonRelease, hit, global, Qt::LeftButton, Qt::NoButton);
+    sendMouse(item, QEvent::MouseButtonDblClick, hit, global, Qt::LeftButton, Qt::LeftButton);
+    sendMouse(item, QEvent::MouseButtonRelease, hit, global, Qt::LeftButton, Qt::NoButton);
+
+    QCOMPARE(done.count(), 1);
+    QCOMPARE(opened.count(), 0);
 }
 
 QTEST_MAIN(tst_BoardView)

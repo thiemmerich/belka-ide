@@ -466,6 +466,11 @@ void NoteItem::mouseReleaseEvent(QMouseEvent* event)
         QWidget::mouseReleaseEvent(event);
         return;
     }
+    if (m_ignoreRelease) {
+        m_ignoreRelease = false;
+        event->accept();
+        return;
+    }
     const bool pointing = checkHitRect().contains(event->pos()) || pencilHit(event->pos())
                           || !linkAt(event->pos()).isEmpty();
     setCursor(pointing ? Qt::PointingHandCursor : Qt::OpenHandCursor);
@@ -488,6 +493,13 @@ void NoteItem::mouseReleaseEvent(QMouseEvent* event)
     } else {
         emit readRequested(m_note.id);
     }
+    event->accept();
+}
+
+void NoteItem::mouseDoubleClickEvent(QMouseEvent* event)
+{
+    if (event->button() == Qt::LeftButton)
+        m_ignoreRelease = true;
     event->accept();
 }
 

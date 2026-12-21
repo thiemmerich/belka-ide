@@ -35,7 +35,7 @@ NoteReadView::NoteReadView(QWidget* parent) : QWidget(parent)
     m_scroll->setObjectName(QStringLiteral("noteReadScroll"));
     m_scroll->setWidgetResizable(true);
     m_scroll->setFrameShape(QFrame::NoFrame);
-    m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     cardLayout->addWidget(m_scroll);
 
     auto* content = new QWidget;
@@ -101,6 +101,13 @@ NoteReadView::NoteReadView(QWidget* parent) : QWidget(parent)
     m_footer = footer;
     cardLayout->addWidget(footer);
 
+    applyStyleSheet();
+    connect(theme::ThemeNotifier::instance(), &theme::ThemeNotifier::accentChanged, this,
+            [this] { applyStyleSheet(); });
+}
+
+void NoteReadView::applyStyleSheet()
+{
     setStyleSheet(QStringLiteral(
         "QLabel { background: transparent; }"
         "#noteReadScroll, #noteReadContent { background: transparent; }"
@@ -108,26 +115,37 @@ NoteReadView::NoteReadView(QWidget* parent) : QWidget(parent)
         "#noteReadBody { color: #1E1F22; }"
         "#noteReadFooter { background: #2B2D30; }"
         "QPushButton { border-radius: 4px; padding: 6px 14px; font-weight: bold; }"
-        "#noteReadEdit { background: %1; color: #1E1F22; border: none; }"
-        "#noteReadEdit:hover { background: #F5CE6E; }"
+        "#noteReadEdit { background: %1; color: %3; border: none; }"
+        "#noteReadEdit:hover { background: %2; }"
         "#noteReadDone { background: #73BD79; color: #15261A; border: none; }"
         "#noteReadDone:hover { background: #8CCB92; }"
         "#noteReadClose { background: transparent; color: #C8CCD4; border: 1px solid #6B717C; }"
         "#noteReadClose:hover { border-color: #C8CCD4; }")
-                      .arg(theme::accent().name()));
+                      .arg(theme::accent().name(), theme::accentHover().name(), theme::accentText().name()));
 }
 
 void NoteReadView::showNote(const protocol::Note& note)
 {
-    m_noteId = note.id;
-    m_title->setText(note.title.isEmpty() ? tr("(no title)") : note.title);
-    m_body->setText(markdown::toHtml(note.body, theme::uiFont(11)));
-    m_card->setStyleSheet(QStringLiteral("#noteReadCard { background: %1; border-radius: 8px; }")
-                              .arg(noteColorFor(note.color).name()));
-    layoutCard();
+    updateNote(note);
     show();
     raise();
     setFocus(Qt::OtherFocusReason);
+}
+
+void NoteReadView::updateNote(const protocol::Note& note)
+{
+    m_noteId = note.id;
+    m_title->setText(note.title.isEmpty() ? tr("(no title)") : note.title);
+    const markdown::Style inkOnNote{QColor(0x1E, 0x1F, 0x22), QColor(0, 0, 0, 20)};
+    m_body->setText(markdown::toHtml(note.body, theme::uiFont(11), inkOnNote));
+    m_card->setStyleSheet(QStringLiteral("#noteReadCard { background: %1; border-radius: 8px; }")
+                              .arg(noteColorFor(note.color).name()));
+    layoutCard();
+}
+
+QString NoteReadView::noteId() const
+{
+    return m_noteId;
 }
 
 void NoteReadView::paintEvent(QPaintEvent* event)
@@ -146,6 +164,11 @@ void NoteReadView::resizeEvent(QResizeEvent* event)
 void NoteReadView::mousePressEvent(QMouseEvent* event)
 {
     hide();
+    event->accept();
+}
+
+void NoteReadView::mouseDoubleClickEvent(QMouseEvent* event)
+{
     event->accept();
 }
 

@@ -54,6 +54,7 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
     void enterEvent(QEnterEvent* event) override;
     void leaveEvent(QEvent* event) override;
     void focusInEvent(QFocusEvent* event) override;
@@ -79,6 +80,7 @@ private:
     bool m_pressedOnBox = false;
     bool m_pressedOnPencil = false;
     bool m_hovered = false;
+    bool m_ignoreRelease = false;
     QPoint m_pressGlobal;
     QPoint m_startPos;
 
