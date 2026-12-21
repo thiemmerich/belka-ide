@@ -700,6 +700,20 @@ private slots:
         QVERIFY(view.bandText().contains(QStringLiteral("Local branch is 1 commit(s) ahead of the PR")));
     }
 
+    void unfetchedPrHeadShowsWarning()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+
+        PullRequest pr = makePr(QStringLiteral("pr1"), QStringLiteral("open"));
+        pr.headOid = QStringLiteral("1111111111111111111111111111111111111111");
+        PrsFilesView view;
+        view.setPullRequest(pr, QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_COMPARE(view.fileCount(), 3);
+        QVERIFY(view.bandText().contains(QStringLiteral("The PR has commits this worktree does not have")));
+    }
+
     void missingOriginBaseAsksForFetch()
     {
         QTemporaryDir tmp;

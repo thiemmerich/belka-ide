@@ -811,7 +811,8 @@ void PrsFilesView::showScan()
     QStringList notes;
     if (scan.aheadBehind.known && scan.aheadBehind.ahead > 0)
         notes << tr("Local branch is %1 commit(s) ahead of the PR").arg(scan.aheadBehind.ahead);
-    if (scan.aheadBehind.known && scan.aheadBehind.behind > 0)
+    const bool headNotFetched = !d->pr.headOid.isEmpty() && !scan.aheadBehind.known;
+    if (headNotFetched || scan.aheadBehind.behind > 0)
         notes << tr("The PR has commits this worktree does not have");
     d->bandAhead->setText(notes.join(QLatin1Char('\n')));
     d->bandAhead->setVisible(!notes.isEmpty());
