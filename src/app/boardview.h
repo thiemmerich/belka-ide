@@ -73,6 +73,7 @@ private:
     QString authorText(const protocol::Note& note) const;
     void openPanel(const QString& noteId, bool focusTitle);
     void closePanel();
+    void openReadView(const QString& noteId);
     void refreshPanel();
     void commitPanel();
     void flushEdits();

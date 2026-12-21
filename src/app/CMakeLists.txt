@@ -18,6 +18,7 @@ add_library(belka_app STATIC
     closespacedialog.h closespacedialog.cpp
     splashscreen.h splashscreen.cpp
     noteitem.h noteitem.cpp
+    noteread.h noteread.cpp
     boardview.h boardview.cpp
     activityview.h activityview.cpp
     prsview.h prsview.cpp

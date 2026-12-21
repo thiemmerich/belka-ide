@@ -14,6 +14,9 @@
 
 #include <memory>
 
+class QEnterEvent;
+class QEvent;
+class QFocusEvent;
 class QPainter;
 class QTextDocument;
 
@@ -37,10 +40,11 @@ public:
     void setOwner(const QString& text, const QColor& dot);
     void setSelected(bool selected);
     bool isDragging() const { return m_dragging; }
+    bool pencilHit(const QPoint& pos) const;
 
 signals:
-    void selected(const QString& noteId);
-    void opened(const QString& noteId);
+    void readRequested(const QString& noteId);
+    void editRequested(const QString& noteId);
     void doneRequested(const QString& noteId);
     void dragStarted(const QString& noteId);
     void dragFinished(const QString& noteId, const QPoint& position);
@@ -50,12 +54,16 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
-    void mouseDoubleClickEvent(QMouseEvent* event) override;
+    void enterEvent(QEnterEvent* event) override;
+    void leaveEvent(QEvent* event) override;
+    void focusInEvent(QFocusEvent* event) override;
+    void focusOutEvent(QFocusEvent* event) override;
 
 private:
     int leftShift() const;
     QRect checkRect() const;
     QRect checkHitRect() const;
+    QRectF pencilRect() const;
     QPoint clampedTarget(const QPoint& target) const;
     QTransform cardTransform() const;
     QRectF bodyArea() const;
@@ -69,6 +77,8 @@ private:
     bool m_selected = false;
     bool m_dragging = false;
     bool m_pressedOnBox = false;
+    bool m_pressedOnPencil = false;
+    bool m_hovered = false;
     QPoint m_pressGlobal;
     QPoint m_startPos;
 
