@@ -2,6 +2,8 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -9,6 +11,7 @@
 #include <QLocalSocket>
 #include <QProcess>
 #include <QProcessEnvironment>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -76,6 +79,14 @@ QJsonObject worktreeObject(const QString& terminalId, const QString& path, const
     return protocol::toJson(worktree);
 }
 
+const QByteArray kLogScript = QByteArrayLiteral(
+    "job=\"$4\"\n"
+    "i=1\n"
+    "while [ $i -le 120 ]; do\n"
+    "  printf 'build\\tRun tests\\t2026-12-20T10:00:00.0000000Z log %s %d\\n' \"$job\" \"$i\"\n"
+    "  i=$((i + 1))\n"
+    "done\n");
+
 QJsonObject errorReply(qint64 id, const QString& code, const QString& message)
 {
     return {{QStringLiteral("id"), id},
@@ -100,7 +111,28 @@ protocol::PullRequest pullRequest(const QString& id, const QString& terminalId, 
     pr.headRef = QStringLiteral("feat/x");
     pr.baseRef = QStringLiteral("dev");
     pr.updatedAt = QStringLiteral("2026-12-19T10:00:00Z");
-    pr.syncedAt = pr.updatedAt;
+    pr.syncedAt = QDateTime::currentDateTimeUtc().addSecs(-30).toString(Qt::ISODate);
+    return pr;
+}
+
+QJsonArray withSyncedAt(const QJsonArray& prs, const QString& syncedAt)
+{
+    QJsonArray updated;
+    for (const QJsonValue& value : prs) {
+        QJsonObject pr = value.toObject();
+        pr.insert(QStringLiteral("syncedAt"), syncedAt);
+        updated.append(pr);
+    }
+    return updated;
+}
+
+protocol::PullRequest failingWithActions()
+{
+    protocol::PullRequest pr = pullRequest(QStringLiteral("p4"), QStringLiteral("t3"), QStringLiteral("acme/demo-app"), 13,
+                                           QStringLiteral("Fix cache"));
+    pr.checks = QStringLiteral("failing");
+    pr.checkList = {protocol::PullRequestCheck {QStringLiteral("tests"), QStringLiteral("failure"),
+                                                QStringLiteral("https://github.com/acme/demo-app/actions/runs/77/job/555"), {}}};
     return pr;
 }
 
@@ -142,8 +174,11 @@ public:
 
     QList<QJsonObject> requests;
     QJsonArray prs;
+    bool refreshAnswers = true;
 
 private:
+    bool refreshPending = false;
+
     QLocalServer m_server;
     QLocalSocket* m_socket = nullptr;
     QByteArray m_buffer;
@@ -305,8 +340,16 @@ private:
             return resultReply(id, {});
         }
         if (method == QLatin1String("pr.list")) {
+            if (refreshPending) {
+                refreshPending = false;
+                prs = withSyncedAt(prs, QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+            }
             const bool ownSpace = params.value(QStringLiteral("spaceId")).toString() == QLatin1String("s1");
             return resultReply(id, {{QStringLiteral("prs"), ownSpace ? prs : QJsonArray()}});
+        }
+        if (method == QLatin1String("pr.refresh")) {
+            refreshPending = refreshAnswers;
+            return resultReply(id, {});
         }
         if (method == QLatin1String("pr.add")) {
             const QString url = params.value(QStringLiteral("url")).toString();
@@ -380,6 +423,7 @@ private slots:
     void cleanup()
     {
         m_fake.reset();
+        qputenv("BELKA_GH_PROGRAM", QByteArray());
     }
 
     void initializeNegotiatesVersionAndListsAllTools()
@@ -402,9 +446,9 @@ private slots:
         QVERIFY(instructions.contains(QStringLiteral("done_activity")));
         QVERIFY(instructions.contains(QStringLiteral("set_worktree")));
         QVERIFY(instructions.contains(QStringLiteral("clear_worktree")));
-        QVERIFY(instructions.size() < 2500);
+        QVERIFY(instructions.size() < 2600);
         for (const char* keyword : {"SendMessage", "FIM", "/clear", "list_agents", "read_agent", "prompt_agent", "open_agent",
-                                    "stop_agent", "clear_agent", "dialog", "add_pr", "list_prs"}) {
+                                    "stop_agent", "clear_agent", "dialog", "add_pr", "list_prs", "pr_failure"}) {
             QVERIFY2(instructions.contains(QString::fromUtf8(keyword)), keyword);
         }
 
@@ -426,7 +470,8 @@ private slots:
                                       QStringLiteral("read_agent"), QStringLiteral("prompt_agent"),
                                       QStringLiteral("open_agent"), QStringLiteral("start_agent"),
                                       QStringLiteral("stop_agent"), QStringLiteral("clear_agent"),
-                                      QStringLiteral("list_prs"), QStringLiteral("add_pr"), QStringLiteral("remove_pr")}));
+                                      QStringLiteral("list_prs"), QStringLiteral("add_pr"), QStringLiteral("remove_pr"),
+                                      QStringLiteral("pr_failure")}));
     }
 
     void listPrsShowsCiFailureNewCommentsAndReadyToMerge()
@@ -438,12 +483,79 @@ private slots:
                      .value(QStringLiteral("spaceId")).toString(), QStringLiteral("s1"));
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result).split(QLatin1Char('\n')), (QStringList {
+        QStringList lines = resultText(result).split(QLatin1Char('\n'));
+        QVERIFY(!lines.isEmpty());
+        QVERIFY(lines.first().startsWith(QStringLiteral("Updated ")));
+        lines.removeFirst();
+        QCOMPARE(lines, (QStringList {
             QStringLiteral("[p1] acme/demo-app#12 · Add cache layer · CI: failing (tests) · review: changes_requested · 2 new comments · by t3"),
             QStringLiteral("    revisor on src/cache.cpp:42: Use a named constant here."),
             QStringLiteral("    octo: ") + QString(200, QLatin1Char('a')) + QStringLiteral("…"),
             QStringLiteral("[p2] octo/tools#3 · Fix typo · CI: passing · review: approved · ready to merge · by you"),
         }));
+    }
+
+    void listPrsAgeInSeconds()
+    {
+        m_fake->prs = withSyncedAt(m_fake->prs, QDateTime::currentDateTimeUtc().addSecs(-30).toString(Qt::ISODate));
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {toolCall(1, QStringLiteral("list_prs"), {})}, kToken);
+        const QString first = resultText(run.replyFor(1).value(QStringLiteral("result")).toObject()).split(QLatin1Char('\n')).first();
+        const QRegularExpression pattern(QStringLiteral(
+            "^Updated (\\d+) s ago\\. Belka checks every 1 to 5 minutes; pass refresh: true to check now\\.$"));
+        const QRegularExpressionMatch match = pattern.match(first);
+        QVERIFY2(match.hasMatch(), qPrintable(first));
+        QVERIFY(match.captured(1).toInt() >= 30 && match.captured(1).toInt() < 40);
+        QVERIFY(findRequest(QStringLiteral("pr.refresh")).isEmpty());
+    }
+
+    void listPrsAgeInMinutes()
+    {
+        m_fake->prs = withSyncedAt(m_fake->prs, QDateTime::currentDateTimeUtc().addSecs(-300).toString(Qt::ISODate));
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {toolCall(1, QStringLiteral("list_prs"), {})}, kToken);
+        const QString first = resultText(run.replyFor(1).value(QStringLiteral("result")).toObject()).split(QLatin1Char('\n')).first();
+        const QRegularExpression pattern(QStringLiteral(
+            "^Updated (\\d+) min ago\\. Belka checks every 1 to 5 minutes; pass refresh: true to check now\\.$"));
+        const QRegularExpressionMatch match = pattern.match(first);
+        QVERIFY2(match.hasMatch(), qPrintable(first));
+        QCOMPARE(match.captured(1).toInt(), 5);
+    }
+
+    void listPrsWithoutSyncedAtSaysNotCheckedYet()
+    {
+        m_fake->prs = withSyncedAt(m_fake->prs, QString());
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {toolCall(1, QStringLiteral("list_prs"), {})}, kToken);
+        const QStringList lines = resultText(run.replyFor(1).value(QStringLiteral("result")).toObject()).split(QLatin1Char('\n'));
+        QCOMPARE(lines.first(), QStringLiteral("Not checked yet; pass refresh: true to check now."));
+        QVERIFY(lines.at(1).startsWith(QStringLiteral("[p1] ")));
+    }
+
+    void listPrsRefreshWaitsUntilSyncAdvances()
+    {
+        m_fake->prs = withSyncedAt(m_fake->prs, QDateTime::currentDateTimeUtc().addSecs(-300).toString(Qt::ISODate));
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("list_prs"), {{QStringLiteral("refresh"), true}}),
+        }, kToken, {}, {{QStringLiteral("BELKA_MCP_REFRESH_POLL_MS"), QStringLiteral("50")},
+                        {QStringLiteral("BELKA_MCP_REFRESH_TIMEOUT_MS"), QStringLiteral("5000")}});
+        QCOMPARE(findRequest(QStringLiteral("pr.refresh")).value(QStringLiteral("params")).toObject()
+                     .value(QStringLiteral("spaceId")).toString(), QStringLiteral("s1"));
+        const QStringList lines = resultText(run.replyFor(1).value(QStringLiteral("result")).toObject()).split(QLatin1Char('\n'));
+        QVERIFY2(lines.first().startsWith(QStringLiteral("Updated 0 s ago.")) || lines.first().startsWith(QStringLiteral("Updated 1 s ago.")),
+                 qPrintable(lines.first()));
+        QVERIFY(lines.at(1).startsWith(QStringLiteral("[p1] ")));
+    }
+
+    void listPrsRefreshWithoutNewSyncSaysRefreshRequested()
+    {
+        m_fake->refreshAnswers = false;
+        m_fake->prs = withSyncedAt(m_fake->prs, QDateTime::currentDateTimeUtc().addSecs(-300).toString(Qt::ISODate));
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("list_prs"), {{QStringLiteral("refresh"), true}}),
+        }, kToken, {}, {{QStringLiteral("BELKA_MCP_REFRESH_POLL_MS"), QStringLiteral("50")},
+                        {QStringLiteral("BELKA_MCP_REFRESH_TIMEOUT_MS"), QStringLiteral("300")}});
+        QVERIFY(!findRequest(QStringLiteral("pr.refresh")).isEmpty());
+        const QStringList lines = resultText(run.replyFor(1).value(QStringLiteral("result")).toObject()).split(QLatin1Char('\n'));
+        QCOMPARE(lines.first(), QStringLiteral("Refresh requested; GitHub has not answered yet. Call list_prs again in a moment."));
+        QVERIFY(lines.at(1).startsWith(QStringLiteral("[p1] ")));
     }
 
     void listPrsEmptyTellsHowToRegister()
@@ -494,6 +606,128 @@ private slots:
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
         QCOMPARE(resultText(result), QStringLiteral("PR removed."));
+    }
+
+    void prFailureShowsEndOfFailedJobLogWithoutColumns()
+    {
+        if (!posixShell()) {
+            QSKIP("the fake gh is a shell script");
+        }
+        m_fake->prs = QJsonArray {protocol::toJson(failingWithActions())};
+        installFakeGh(kLogScript);
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("pr_failure"), {{QStringLiteral("id"), QStringLiteral("p4")}, {QStringLiteral("lines"), 20}}),
+            toolCall(2, QStringLiteral("pr_failure"), {{QStringLiteral("id"), QStringLiteral("p4")}}),
+        }, kToken);
+
+        QStringList expected {QStringLiteral("== tests (job 555) ==")};
+        for (int i = 101; i <= 120; ++i) {
+            expected.append(QStringLiteral("log 555 %1").arg(i));
+        }
+        const QJsonObject first = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(!first.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(resultText(first).split(QLatin1Char('\n')), expected);
+
+        const QStringList defaultLines = resultText(run.replyFor(2).value(QStringLiteral("result")).toObject()).split(QLatin1Char('\n'));
+        QCOMPARE(static_cast<int>(defaultLines.size()), 81);
+        QCOMPARE(defaultLines.at(1), QStringLiteral("log 555 41"));
+        QCOMPARE(defaultLines.last(), QStringLiteral("log 555 120"));
+
+        const QString call = QStringLiteral("run view --job 555 --log-failed -R acme/demo-app");
+        QCOMPARE(readCalls(), (QStringList {call, call}));
+    }
+
+    void prFailureKeepsOtherLogsWhenOneJobIsEmptyOrFails()
+    {
+        if (!posixShell()) {
+            QSKIP("the fake gh is a shell script");
+        }
+        protocol::PullRequest pr = failingWithActions();
+        pr.checkList.clear();
+        for (int job = 101; job <= 106; ++job) {
+            pr.checkList.append(protocol::PullRequestCheck {QStringLiteral("job%1").arg(job), QStringLiteral("failure"),
+                QStringLiteral("https://github.com/acme/demo-app/actions/runs/77/job/%1").arg(job), {}});
+        }
+        m_fake->prs = QJsonArray {protocol::toJson(pr)};
+        installFakeGh(QByteArrayLiteral(
+            "case \"$4\" in\n"
+            "  101) exit 0 ;;\n"
+            "  102) echo 'HTTP 410' >&2; exit 1 ;;\n"
+            "esac\n"
+            "printf 'build\\tRun tests\\t2026-12-20T10:00:00.0000000Z boom %s\\n' \"$4\"\n"));
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("pr_failure"), {{QStringLiteral("id"), QStringLiteral("p4")}}),
+        }, kToken);
+
+        const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(!result.value(QStringLiteral("isError")).toBool());
+        const QString text = resultText(result);
+        for (int job = 103; job <= 105; ++job) {
+            QVERIFY2(text.contains(QStringLiteral("== job%1 (job %1) ==\nboom %1").arg(job)), qPrintable(text));
+        }
+        QVERIFY(text.contains(QStringLiteral("job102 (job 102): gh failed with exit code 1: HTTP 410")));
+        QVERIFY(text.contains(QStringLiteral("job101 (job 101): no failed step in the log")));
+        QVERIFY(text.contains(QStringLiteral("Not fetched")));
+        QVERIFY(text.contains(QStringLiteral("job106 (job 106)")));
+        QCOMPARE(static_cast<int>(readCalls().filter(QStringLiteral("--job 10")).size()), 5);
+    }
+
+    void prFailureWithoutFailingChecksSaysSo()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("pr_failure"), {{QStringLiteral("id"), QStringLiteral("p2")}}),
+        }, kToken);
+        const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(!result.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(resultText(result), QStringLiteral("No failing checks in octo/tools#3."));
+    }
+
+    void prFailureNamesFailingCheckWithoutActionsLog()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("pr_failure"), {{QStringLiteral("id"), QStringLiteral("p1")}}),
+        }, kToken);
+        const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(!result.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(resultText(result), QStringLiteral("tests: log not available from GitHub Actions"));
+    }
+
+    void prFailureUnknownIdIsError()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("pr_failure"), {{QStringLiteral("id"), QStringLiteral("p9")}}),
+        }, kToken);
+        const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(result.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(resultText(result), QStringLiteral("PR not found: p9"));
+    }
+
+    void prFailureGhExitCodeIsShortError()
+    {
+        if (!posixShell()) {
+            QSKIP("the fake gh is a shell script");
+        }
+        m_fake->prs = QJsonArray {protocol::toJson(failingWithActions())};
+        installFakeGh(QByteArrayLiteral("echo 'error: run not found' >&2\necho 'HTTP 404' >&2\nexit 1\n"));
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("pr_failure"), {{QStringLiteral("id"), QStringLiteral("p4")}}),
+        }, kToken);
+        const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(result.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(resultText(result), QStringLiteral("gh failed with exit code 1: HTTP 404"));
+    }
+
+    void prFailureMissingGhIsShortError()
+    {
+        qputenv("BELKA_GH_PROGRAM", m_dir.filePath(QStringLiteral("no-such-gh")).toUtf8());
+        m_fake->prs = QJsonArray {protocol::toJson(failingWithActions())};
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("pr_failure"), {{QStringLiteral("id"), QStringLiteral("p4")}}),
+        }, kToken);
+        const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(result.value(QStringLiteral("isError")).toBool());
+        QVERIFY(resultText(result).startsWith(QStringLiteral("could not run gh: ")));
+        QVERIFY(resultText(result).size() < 200);
     }
 
     void listAgentsShowsOnlyOwnSpaceAndMarksSelf()
@@ -1000,12 +1234,45 @@ private:
         return result.value(QStringLiteral("content")).toArray().at(0).toObject().value(QStringLiteral("text")).toString();
     }
 
+    static bool posixShell()
+    {
+#ifdef Q_OS_WIN
+        return false;
+#else
+        return true;
+#endif
+    }
+
+    void installFakeGh(const QByteArray& body)
+    {
+        const QString script = m_dir.filePath(QStringLiteral("fake-gh"));
+        QFile file(script);
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        const QByteArray calls = m_dir.filePath(QStringLiteral("gh-calls.txt")).toUtf8();
+        file.write("#!/bin/sh\necho \"$*\" >> '" + calls + "'\n" + body);
+        file.close();
+        QVERIFY(QFile::setPermissions(script, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        qputenv("BELKA_GH_PROGRAM", script.toUtf8());
+    }
+
+    QStringList readCalls() const
+    {
+        QFile file(m_dir.filePath(QStringLiteral("gh-calls.txt")));
+        if (!file.open(QIODevice::ReadOnly)) {
+            return {};
+        }
+        return QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    }
+
     Run runMcp(const QString& program, const QStringList& arguments, const QList<QJsonObject>& messages,
-               const QString& token, const QString& workingDir = {})
+               const QString& token, const QString& workingDir = {}, const QHash<QString, QString>& extraEnv = {})
     {
         QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
         env.insert(QStringLiteral("BELKA_SOCKET_PATH"), m_socketPath);
         env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("offscreen"));
+        for (auto it = extraEnv.cbegin(); it != extraEnv.cend(); ++it) {
+            env.insert(it.key(), it.value());
+        }
         if (token.isEmpty()) {
             env.remove(QStringLiteral("BELKA_TERMINAL_TOKEN"));
         } else {

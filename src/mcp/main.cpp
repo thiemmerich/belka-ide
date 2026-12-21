@@ -38,6 +38,11 @@ int main(int argc, char* argv[])
     }
 
     mcp::McpServer server(&board, QCoreApplication::applicationVersion());
+    const int pollMs = qEnvironmentVariableIntValue("BELKA_MCP_REFRESH_POLL_MS");
+    const int timeoutMs = qEnvironmentVariableIntValue("BELKA_MCP_REFRESH_TIMEOUT_MS");
+    if (pollMs > 0 && timeoutMs > 0) {
+        server.setRefreshTiming(pollMs, timeoutMs);
+    }
     QFile in;
     in.open(stdin, QIODevice::ReadOnly);
     QFile out;
