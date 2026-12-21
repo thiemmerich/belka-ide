@@ -2265,6 +2265,13 @@ Licença MIT.</translation>
     </message>
 </context>
 <context>
+    <name>belka::app::markdown</name>
+    <message>
+        <source>[image: %1]</source>
+        <translation>[imagem: %1]</translation>
+    </message>
+</context>
+<context>
     <name>belka::diff::SideBySideDiffView</name>
     <message>
         <source>Current version</source>
