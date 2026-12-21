@@ -27,6 +27,7 @@ add_library(belka_app STATIC
     newspacedialog.h newspacedialog.cpp
     menustyle.h menustyle.cpp
     language.h language.cpp
+    markdown.h markdown.cpp
 )
 qt_add_translations(belka_app
     TS_FILES ${CMAKE_SOURCE_DIR}/translations/belka_en.ts ${CMAKE_SOURCE_DIR}/translations/belka_pt_BR.ts
