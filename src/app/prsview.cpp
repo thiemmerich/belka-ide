@@ -1,6 +1,7 @@
 #include "prsview.h"
 
 #include "backend/agentbackend.h"
+#include "prsfilesview.h"
 #include "dialogframe.h"
 #include "island.h"
 #include "theme/theme.h"
@@ -179,6 +180,8 @@ QString prsStyleSheet()
         QPushButton#prPrimary:disabled { border-color: #343B47; color: #7F8691; background: #343B47; }
         QPushButton#prDanger { border: 1px solid #E06C6C; border-radius: 5px; padding: 3px 10px; font-size: 12px; color: #E06C6C; background: transparent; }
         QPushButton#prLink { border: none; background: transparent; color: %1; font-size: 12px; padding: 0 4px; }
+        QPushButton#prTab { border: none; border-bottom: 2px solid transparent; background: transparent; color: #7F8691; font-size: 12px; padding: 6px 10px; }
+        QPushButton#prTab:checked { color: #DFE1E5; font-weight: 600; border-bottom: 2px solid %1; }
         QPushButton#prClosedToggle { border: none; background: transparent; color: #7F8691; font-size: 12px; padding: 9px 14px; text-align: left; }
         QFrame#prSection { border-bottom: 1px solid #393B40; }
         QLabel#prSectionTitle { color: #7F8691; font-size: 12px; font-weight: 600; }
@@ -222,6 +225,12 @@ struct PrsView::Private {
     QScrollArea* closedScroll = nullptr;
     QVBoxLayout* detailLayout = nullptr;
     QTimer* ageTimer = nullptr;
+    PrsFilesView* files = nullptr;
+    QPointer<QPushButton> filesTab;
+    QList<protocol::AgentWorktree> worktrees;
+    bool detailFiles = false;
+    QString filesPrId;
+    int filesCount = -1;
 };
 
 PrsView::PrsView(QWidget* parent) : QWidget(parent), d(std::make_unique<Private>())
@@ -356,6 +365,13 @@ void PrsView::buildUi()
     d->detailLayout = new QVBoxLayout(detailHost);
     d->detailLayout->setContentsMargins(0, 0, 0, 0);
     d->detailLayout->setSpacing(0);
+    d->files = new PrsFilesView(detailHost);
+    d->files->setMinimumHeight(theme::px(420));
+    d->files->hide();
+    connect(d->files, &PrsFilesView::changesLoaded, this, [this](int count) {
+        d->filesCount = count;
+        updateFilesTabText();
+    });
     auto* detailScroll = new QScrollArea;
     detailScroll->setObjectName(QStringLiteral("prsScroll"));
     detailScroll->setWidgetResizable(true);
@@ -387,6 +403,7 @@ void PrsView::setBackend(backend::AgentBackend* agentBackend)
     connectBackend();
     setUnsupported(!d->backend->supportsPullRequests());
     loadPullRequests();
+    loadWorktrees();
 }
 
 void PrsView::connectBackend()
@@ -408,6 +425,10 @@ void PrsView::connectBackend()
                 d->syncMessage = message;
                 updateNotice();
             });
+    connect(d->backend, &backend::AgentBackend::agentWorktreesChanged, this, [this](const QString& spaceId) {
+        if (spaceId == d->workspaceId)
+            loadWorktrees();
+    });
 }
 
 void PrsView::setUnsupported(bool unsupported)
@@ -456,8 +477,10 @@ void PrsView::selectSpace(const QString& workspaceId)
     d->selectedId.clear();
     d->syncCode.clear();
     d->syncMessage.clear();
+    d->worktrees.clear();
     afterListChange();
     loadPullRequests();
+    loadWorktrees();
 }
 
 void PrsView::setActive(bool active)
@@ -627,8 +650,86 @@ void PrsView::rebuildClosed()
     d->closedToggle->setVisible(d->supported);
 }
 
+void PrsView::loadWorktrees()
+{
+    if (!d->backend || d->workspaceId.isEmpty() || !d->backend->supportsAgentWorktrees())
+        return;
+    const QString space = d->workspaceId;
+    QPointer<PrsView> self(this);
+    d->backend->listAgentWorktrees(space, [self, space](bool ok, const QList<protocol::AgentWorktree>& worktrees, const QString&) {
+        if (!self || self->d->workspaceId != space || !ok)
+            return;
+        self->d->worktrees = worktrees;
+        if (!self->d->detailFiles)
+            return;
+        if (const PullRequest* pr = findIn(self->d->open, self->d->selectedId))
+            self->updateFiles(*pr);
+    });
+}
+
+void PrsView::updateFiles(const PullRequest& pr)
+{
+    if (d->filesPrId != pr.id) {
+        d->filesPrId = pr.id;
+        d->filesCount = -1;
+        updateFilesTabText();
+    }
+    QList<PrsFilesView::Candidate> candidates;
+    for (const auto& worktree : std::as_const(d->worktrees)) {
+        if (worktree.terminalId == pr.terminalId)
+            candidates << PrsFilesView::Candidate{worktree.path, agentName(worktree.terminalId)};
+    }
+    for (const auto& worktree : std::as_const(d->worktrees)) {
+        if (worktree.terminalId != pr.terminalId)
+            candidates << PrsFilesView::Candidate{worktree.path, agentName(worktree.terminalId)};
+    }
+    d->files->setPullRequest(pr, candidates);
+}
+
+void PrsView::updateFilesTabText()
+{
+    if (!d->filesTab)
+        return;
+    d->filesTab->setText(d->filesCount >= 0 ? tr("Files %1").arg(d->filesCount) : tr("Files"));
+}
+
+QWidget* PrsView::makeTabs()
+{
+    auto* bar = new QWidget;
+    bar->setObjectName(QStringLiteral("prTabs"));
+    auto* layout = new QHBoxLayout(bar);
+    layout->setContentsMargins(theme::px(12), theme::px(4), theme::px(12), 0);
+    layout->setSpacing(theme::px(4));
+
+    auto* summary = new QPushButton(tr("Summary"));
+    auto* files = new QPushButton;
+    for (QPushButton* tab : {summary, files}) {
+        tab->setObjectName(QStringLiteral("prTab"));
+        tab->setCheckable(true);
+        tab->setCursor(Qt::PointingHandCursor);
+    }
+    summary->setChecked(!d->detailFiles);
+    files->setChecked(d->detailFiles);
+    connect(summary, &QPushButton::clicked, this, [this] {
+        d->detailFiles = false;
+        rebuildDetail();
+    });
+    connect(files, &QPushButton::clicked, this, [this] {
+        d->detailFiles = true;
+        rebuildDetail();
+    });
+    d->filesTab = files;
+    layout->addWidget(summary);
+    layout->addWidget(files);
+    layout->addStretch(1);
+    updateFilesTabText();
+    return bar;
+}
+
 void PrsView::rebuildDetail()
 {
+    d->detailLayout->removeWidget(d->files);
+    d->files->hide();
     clearLayout(d->detailLayout);
     const PullRequest* pr = findIn(d->open, d->selectedId);
     if (!pr) {
@@ -640,6 +741,14 @@ void PrsView::rebuildDetail()
         return;
     }
     d->detailLayout->addWidget(makeDetailHead(*pr));
+    if (d->detailFiles)
+        updateFiles(*pr);
+    d->detailLayout->addWidget(makeTabs());
+    if (d->detailFiles) {
+        d->detailLayout->addWidget(d->files, 1);
+        d->files->show();
+        return;
+    }
     if (!pr->checkList.isEmpty())
         d->detailLayout->addWidget(makeChecksSection(*pr));
     if (!pr->reviews.isEmpty())
@@ -986,6 +1095,8 @@ void PrsView::selectPullRequest(const QString& prId)
 {
     if (!findIn(d->open, prId))
         return;
+    if (prId != d->selectedId)
+        d->detailFiles = false;
     d->selectedId = prId;
     rebuildLists();
     rebuildDetail();

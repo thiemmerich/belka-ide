@@ -45,6 +45,10 @@ private:
     void connectBackend();
     void setUnsupported(bool unsupported);
     void loadPullRequests();
+    void loadWorktrees();
+    void updateFiles(const protocol::PullRequest& pr);
+    void updateFilesTabText();
+    QWidget* makeTabs();
     void applyList(const QList<protocol::PullRequest>& prs, bool closedList);
     void applyChange(const protocol::PullRequest& pr);
     void eraseFromLists(const QString& prId);
