@@ -22,6 +22,7 @@ private slots:
     void codeBlockUsesMonoFont();
     void rawHtmlIsEscaped();
     void imageBecomesText();
+    void referenceImageBecomesText();
     void httpsLinkIsAnchor();
     void javascriptLinkIsPlainText();
     void documentHeightGrowsWhenWidthShrinks();
@@ -91,6 +92,16 @@ void TstMarkdown::imageBecomesText()
 
     QVERIFY(html.contains(QStringLiteral("[image: logo]")));
     QVERIFY(!html.contains(QStringLiteral("<img")));
+}
+
+void TstMarkdown::referenceImageBecomesText()
+{
+    const QString html = markdown::toHtml(
+        QStringLiteral("x ![logo][r] y\n\n[r]: file:///etc/hostname"), baseFont());
+
+    QVERIFY(html.contains(QStringLiteral("[image: logo]")));
+    QVERIFY(!html.contains(QStringLiteral("<img")));
+    QVERIFY(!html.contains(QStringLiteral("file:")));
 }
 
 void TstMarkdown::httpsLinkIsAnchor()

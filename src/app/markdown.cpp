@@ -30,6 +30,11 @@ qreal pointSize(const QFont& font)
     return font.pointSizeF() > 0 ? font.pointSizeF() : QFontInfo(font).pointSizeF();
 }
 
+QString imageText(const QString& alt)
+{
+    return QCoreApplication::translate("belka::app::markdown", "[image: %1]").arg(alt);
+}
+
 QString replaceImages(const QString& line)
 {
     static const QRegularExpression image(QStringLiteral(R"(!\[([^\]]*)\]\([^)]*\))"));
@@ -39,7 +44,7 @@ QString replaceImages(const QString& line)
     while (matches.hasNext()) {
         const auto match = matches.next();
         result += line.mid(last, match.capturedStart() - last);
-        result += QCoreApplication::translate("belka::app::markdown", "[image: %1]").arg(match.captured(1));
+        result += imageText(match.captured(1));
         last = match.capturedEnd();
     }
     return result + line.mid(last);
@@ -175,6 +180,37 @@ void markTaskItems(QTextDocument* doc)
     }
 }
 
+// Imagem por referência ou de outra forma que escape ao texto vira texto aqui.
+void replaceImageFragments(QTextDocument* doc)
+{
+    struct Image {
+        int position;
+        int length;
+        QString alt;
+        QTextCharFormat format;
+    };
+    QVector<Image> images;
+    for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
+        for (auto it = block.begin(); !it.atEnd(); ++it) {
+            const QTextFragment fragment = it.fragment();
+            if (!fragment.isValid() || !fragment.charFormat().isImageFormat())
+                continue;
+            QTextCharFormat plain = fragment.charFormat();
+            plain.setObjectType(QTextFormat::NoObject);
+            plain.clearProperty(QTextFormat::ImageName);
+            images.append({fragment.position(), fragment.length(),
+                           fragment.charFormat().property(QTextFormat::ImageAltText).toString(), plain});
+        }
+    }
+
+    QTextCursor cursor(doc);
+    for (auto it = images.crbegin(); it != images.crend(); ++it) {
+        cursor.setPosition(it->position);
+        cursor.setPosition(it->position + it->length, QTextCursor::KeepAnchor);
+        cursor.insertText(imageText(it->alt), it->format);
+    }
+}
+
 std::unique_ptr<QTextDocument> build(const QString& text, const QFont& font, const Style& style)
 {
     auto doc = std::make_unique<QTextDocument>();
@@ -183,6 +219,7 @@ std::unique_ptr<QTextDocument> build(const QString& text, const QFont& font, con
     const QTextDocument::MarkdownFeatures features(
         QTextDocument::MarkdownNoHTML | QTextDocument::MarkdownDialectGitHub);
     doc->setMarkdown(imagesAsText(text), features);
+    replaceImageFragments(doc.get());
     styleDocument(doc.get(), font, style);
     markTaskItems(doc.get());
     return doc;
