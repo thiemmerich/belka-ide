@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Belka IDE: Post-it em modo leitura (protótipo)</title>
+<style>
+  :root {
+    --bg: #1E1F22; --panel: #2B2D30; --editor: #1E1F22; --sel: #343B47;
+    --text: #C8CCD4; --dim: #7F8691; --line: #393B40; --dot: #2C2F35;
+    --accent: #F2C14E; --accent-hover: #F5CE6E; --on-accent: #1E1F22;
+    --done: #73BD79; --danger: #E06C6C;
+    --n-yellow: #E8D27A; --n-blue: #8DB7F0; --n-green: #9FD3A3; --n-pink: #E9A6C0; --n-gray: #B9BEC7;
+    --ink: #23252A; --ink-soft: #3A3D44;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 13px Inter, "Noto Sans", sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+
+  .bar { display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 44px;
+         border-bottom: 1px solid var(--line); background: var(--panel); flex: none; }
+  .bar .select { border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; background: var(--editor); }
+  .bar .search { margin-left: auto; width: 200px; border: 1px solid var(--line); border-radius: 4px;
+                 padding: 4px 10px; color: var(--dim); background: var(--editor); }
+
+  .btn { border: 1px solid transparent; border-radius: 4px; padding: 6px 14px; font: inherit; font-weight: 600; cursor: pointer;
+         background: var(--accent); color: var(--on-accent); }
+  .btn:hover { background: var(--accent-hover); }
+  .btn.ghost { background: var(--panel); color: var(--text); border-color: #5A5E66; font-weight: 400; }
+  .btn.ghost:hover { background: var(--sel); }
+  .btn.done { background: var(--done); color: #15261A; }
+  .btn.done:hover { background: #8BCB92; }
+  .btn:focus-visible, .edit:focus-visible, .note:focus-visible, .swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 0; }
+  .workspace.editing { grid-template-columns: 1fr 340px; }
+
+  .mural { position: relative; min-width: 0; min-height: 0; overflow: hidden;
+           background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 22px 22px; }
+
+  .note { position: absolute; width: 220px; min-height: 150px; border-radius: 3px; padding: 10px 12px 30px;
+          color: var(--ink); box-shadow: 0 6px 14px rgba(0,0,0,.35); cursor: pointer; text-align: left;
+          border: 0; font: inherit; display: block; }
+  .note:hover { box-shadow: 0 10px 22px rgba(0,0,0,.5); }
+  .note.sel { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .note h4 { margin: 0 24px 6px 0; font-size: 13.5px; line-height: 1.3; }
+  .note .short { margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink-soft);
+                 display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .note .meta { position: absolute; left: 12px; right: 12px; bottom: 8px; display: flex; gap: 5px;
+                align-items: center; font-size: 11px; color: var(--ink-soft); }
+  .note .tag { background: rgba(0,0,0,.12); border-radius: 8px; padding: 0 6px; }
+  .ck { display: inline-block; width: 12px; height: 12px; border: 1.5px solid rgba(0,0,0,.5); border-radius: 3px;
+        margin-right: 6px; vertical-align: -1px; }
+  .edit { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 4px; border: 0;
+          background: rgba(0,0,0,.08); color: var(--ink); cursor: pointer; display: grid; place-items: center;
+          opacity: 0; transition: opacity .12s; padding: 0; }
+  .edit:hover { background: rgba(0,0,0,.2); }
+  .edit svg { width: 13px; height: 13px; }
+  .note:hover .edit, .note:focus-within .edit, .edit:focus-visible { opacity: 1; }
+
+  .yellow { background: var(--n-yellow); } .blue { background: var(--n-blue); } .green { background: var(--n-green); }
+  .pink { background: var(--n-pink); } .gray { background: var(--n-gray); }
+
+  .decisions { position: absolute; left: 14px; bottom: 14px; width: 320px; background: var(--panel);
+               border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; font-size: 12px;
+               line-height: 1.5; color: var(--dim); }
+  .decisions b { color: var(--text); display: block; margin-bottom: 6px; font-size: 12.5px; }
+  .decisions ol { margin: 0; padding-left: 18px; }
+  .decisions li { margin-bottom: 4px; }
+
+  .toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 18px; background: #3A3E46; color: var(--text);
+           border-radius: 6px; padding: 9px 14px; box-shadow: 0 6px 16px rgba(0,0,0,.4); display: none; gap: 10px; align-items: center; }
+  .toast.show { display: flex; }
+  .toast i { width: 8px; height: 8px; border-radius: 50%; background: var(--done); display: inline-block; }
+  .toast button { background: none; border: 0; color: #8DB7F0; font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
+
+  /* Painel lateral de edição, como o notePanel da Belka (boardview.cpp) */
+  .note-panel { background: var(--panel); border-left: 1px solid var(--line); display: none; flex-direction: column; min-height: 0; }
+  .workspace.editing .note-panel { display: flex; }
+  .np-head { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .np-head b { color: #DFE1E5; font-size: 12.5px; }
+  .np-head .x { margin-left: auto; background: none; border: 0; color: var(--dim); font-size: 16px; cursor: pointer; padding: 0 4px; }
+  .np-head .x:hover { color: var(--text); }
+  .np-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; flex: 1; min-height: 0; }
+  .np-body label { color: var(--dim); font-size: 11.5px; display: block; margin-bottom: 4px; }
+  .np-body input, .np-body textarea { width: 100%; font: inherit; color: var(--text); background: var(--editor);
+                                      border: 1px solid var(--line); border-radius: 4px; padding: 7px 9px; }
+  .np-body textarea { min-height: 200px; resize: vertical; font-family: "JetBrains Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+  .np-body input:focus, .np-body textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+  .swatches { display: flex; gap: 6px; }
+  .swatch { width: 22px; height: 22px; border-radius: 4px; border: 0; cursor: pointer; padding: 0; }
+  .swatch[aria-pressed="true"] { outline: 2px solid #FFFFFF; outline-offset: 1px; }
+  .concluir { display: flex; align-items: center; gap: 0; color: var(--text); background: none; border: 0; padding: 0;
+              font: inherit; cursor: pointer; text-align: left; }
+  .concluir .ck { border-color: var(--dim); }
+  .np-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .np-foot .status { margin-right: auto; color: var(--dim); font-size: 11.5px; align-self: center; }
+
+  /* Visão de leitura: painel sobreposto */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 10; }
+  .overlay.open { display: flex; }
+  .panel { width: 640px; max-width: calc(100vw - 40px); max-height: 80vh; display: flex; flex-direction: column;
+           border-radius: 6px; box-shadow: 0 18px 40px rgba(0,0,0,.6); color: var(--ink); overflow: hidden; }
+  .panel-head { padding: 16px 20px 6px; flex: none; }
+  .panel-head h2 { margin: 0; font-size: 18px; line-height: 1.3; }
+  .panel-body { padding: 8px 20px 18px; overflow-y: auto; flex: 1; min-height: 0; font-size: 14px; line-height: 1.55; }
+  .panel-body h2 { font-size: 16px; margin: 14px 0 6px; }
+  .panel-body h3 { font-size: 14.5px; margin: 12px 0 4px; }
+  .panel-body p { margin: 0 0 10px; }
+  .panel-body ul { margin: 0 0 10px; padding-left: 22px; }
+  .panel-body code { font-family: "JetBrains Mono", monospace; font-size: 12.5px; background: rgba(0,0,0,.12);
+                     border-radius: 3px; padding: 1px 4px; }
+  .panel-body pre { background: rgba(0,0,0,.14); border-radius: 4px; padding: 10px 12px; overflow-x: auto; margin: 0 0 10px; }
+  .panel-body pre code { background: none; padding: 0; font-size: 12.5px; }
+  .panel-body a { color: #1F4E9E; }
+  .panel-foot { display: flex; gap: 8px; align-items: center; padding: 12px 20px; background: var(--panel); flex: none; }
+  .panel-foot .spacer { margin-left: auto; }
+  .panel-foot .hint { color: var(--dim); font-size: 11.5px; }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div class="select">Quadro: exemplo ▾</div>
+  <div class="search">Buscar post-its</div>
+  <button class="btn" type="button">+ Post-it</button>
+</div>
+
+<div class="workspace" id="workspace">
+  <main class="mural" id="mural" aria-label="Quadro de post-its">
+    <div class="decisions">
+      <b>Decisões tomadas</b>
+      <ol>
+        <li>Duplo clique não edita: só o lápis abre a edição.</li>
+        <li>A visão de leitura é painel sobreposto, centralizado.</li>
+        <li>Concluir é direto, com Desfazer no aviso.</li>
+      </ol>
+    </div>
+    <div class="toast" id="toast"><i></i><span id="toast-text"></span><button type="button" id="toast-undo">Desfazer</button></div>
+  </main>
+
+  <aside class="note-panel" id="note-panel" aria-label="Editar post-it">
+    <div class="np-head"><b>Post-it</b><button class="x" type="button" id="np-x" aria-label="Fechar edição">×</button></div>
+    <div class="np-body">
+      <div><label for="ed-title">Título</label><input id="ed-title"></div>
+      <div><label for="ed-body">Texto (markdown)</label><textarea id="ed-body"></textarea></div>
+      <div>
+        <label>Cor</label>
+        <div class="swatches" id="swatches"></div>
+      </div>
+      <div>
+        <label>Concluir</label>
+        <button class="concluir" type="button" id="np-done"><span class="ck"></span>marcar como feito (remove o post-it)</button>
+      </div>
+    </div>
+    <div class="np-foot">
+      <span class="status" id="np-status"></span>
+      <button class="btn ghost" type="button" id="np-cancel">Cancelar</button>
+      <button class="btn" type="button" id="np-save">Salvar</button>
+    </div>
+  </aside>
+</div>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+  <div class="panel" id="panel"></div>
+</div>
+
+<script>
+  const PENCIL = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.2 2.6l2.2 2.2L5.6 12.6 2.5 13.5l.9-3.1z"/></svg>';
+  const COLORS = [
+    { key: 'yellow', hex: '#E8D27A' }, { key: 'blue', hex: '#8DB7F0' }, { key: 'green', hex: '#9FD3A3' },
+    { key: 'pink', hex: '#E9A6C0' }, { key: 'gray', hex: '#B9BEC7' }
+  ];
+
+  // raw: texto cru (aparece no painel de edição); html: o mesmo markdown renderizado à mão;
+  // short: resumo do cartão.
+  const NOTES = [
+    {
+      id: 1, color: 'yellow', x: 30, y: 26, rot: -1.5, tag: 'feature', who: 'pessoa',
+      title: 'Revisar o fluxo de branches',
+      short: 'Antes do release: conferir a dev, rodar os testes e abrir o PR para a main.',
+      raw: '## Antes do release\n\n- conferir a `dev`\n- rodar os testes\n- abrir o PR para a `main`\n\nPlano completo em [docs do projeto](https://example.com/docs/fluxo).',
+      html: '<h2>Antes do release</h2><ul><li>conferir a <code>dev</code></li><li>rodar os testes</li><li>abrir o PR para a <code>main</code></li></ul><p>Plano completo em <a href="https://example.com/docs/fluxo" target="_blank" rel="noopener">docs do projeto</a>.</p>'
+    },
+    {
+      id: 2, color: 'blue', x: 280, y: 40, rot: 1, tag: 'teste', who: 'worker1',
+      title: 'Comando para rodar a suíte',
+      short: 'Rodar a suíte de testes limpa, sem variáveis do ambiente do usuário.',
+      raw: 'Rodar a suíte de testes limpa:\n\n```\nenv -u MEU_SOCKET ctest --test-dir build\n```\n\nSe falhar, rodar com `-V` para ver a saída.',
+      html: '<p>Rodar a suíte de testes limpa:</p><pre><code>env -u MEU_SOCKET ctest --test-dir build</code></pre><p>Se falhar, rodar com <code>-V</code> para ver a saída.</p>'
+    },
+    {
+      id: 3, color: 'pink', x: 530, y: 22, rot: -0.5, tag: 'bug', who: 'worker2',
+      title: 'Atalho de copiar no terminal',
+      short: 'Ctrl+C copia a seleção do terminal, e sem seleção continua sendo o sinal de interrupção do programa que está rodando. Conferir o comportamento no macOS, onde o modificador é outro, e garantir que a mesma regra vale nos dois sistemas antes de fechar o item, com teste manual e registro do resultado.',
+      raw: 'Ctrl+C copia a seleção do terminal, e sem seleção continua sendo o sinal de interrupção do programa que está rodando.\n\n### Pendências\n\n- conferir no macOS, onde o modificador é outro\n- garantir que a mesma regra vale nos dois sistemas\n- teste manual e registro do resultado\n\nAntes de fechar, anexar a captura da tela de teste (`[imagem: terminal com seleção]`).',
+      html: '<p>Ctrl+C copia a seleção do terminal, e sem seleção continua sendo o sinal de interrupção do programa que está rodando.</p><h3>Pendências</h3><ul><li>conferir no macOS, onde o modificador é outro</li><li>garantir que a mesma regra vale nos dois sistemas</li><li>teste manual e registro do resultado</li></ul><p>Antes de fechar, anexar a captura da tela de teste ([imagem: terminal com seleção]).</p>'
+    },
+    {
+      id: 4, color: 'green', x: 60, y: 230, rot: 0.8, tag: 'decisão', who: 'pessoa',
+      title: 'Painel ou crescer no lugar?',
+      short: 'Decidir como abre a visão de leitura antes de fazer o componente.',
+      raw: '## Decisão\n\n**Proposta:** painel sobreposto centralizado, com rolagem interna.\n\nVantagem: o quadro não se mexe. Desvantagem: esconde os vizinhos.',
+      html: '<h2>Decisão</h2><p><strong>Proposta:</strong> painel sobreposto centralizado, com rolagem interna.</p><p>Vantagem: o quadro não se mexe. Desvantagem: esconde os vizinhos.</p>'
+    },
+    {
+      id: 5, color: 'gray', x: 370, y: 262, rot: -1, tag: 'manutenção', who: 'manager',
+      title: 'Diagrama de estados',
+      short: 'Ver o diagrama dos estados do agente e a legenda abaixo dele.',
+      raw: 'Estados do agente:\n\n![fluxo dos estados do agente](img/estados.png)\n\nLegenda: *ocioso*, *trabalhando*, *bloqueado*, *concluído*.',
+      html: '<p>Estados do agente:</p><p>[imagem: fluxo dos estados do agente]</p><p>Legenda: <em>ocioso</em>, <em>trabalhando</em>, <em>bloqueado</em>, <em>concluído</em>.</p>'
+    }
+  ];
+
+  const workspace = document.getElementById('workspace');
+  const mural = document.getElementById('mural');
+  const overlay = document.getElementById('overlay');
+  const panel = document.getElementById('panel');
+  const toast = document.getElementById('toast');
+  const toastText = document.getElementById('toast-text');
+  const npTitle = document.getElementById('ed-title');
+  const npBody = document.getElementById('ed-body');
+  const npStatus = document.getElementById('np-status');
+  const swatchBox = document.getElementById('swatches');
+  let readerNote = null;
+  let editNote = null;
+  let editDraft = null;
+  let hideToastTimer = null;
+
+  function esc(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function cardFor(n) {
+    return mural.querySelector('.note[data-id="' + n.id + '"]');
+  }
+
+  function renderCard(n) {
+    const el = document.createElement('div');
+    el.className = 'note ' + n.color;
+    el.style.left = n.x + 'px';
+    el.style.top = n.y + 'px';
+    el.style.transform = 'rotate(' + n.rot + 'deg)';
+    el.dataset.id = n.id;
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', 'Abrir post-it: ' + n.title);
+    if (editNote && editNote.id === n.id) el.classList.add('sel');
+    el.innerHTML =
+      '<h4><span class="ck"></span>' + esc(n.title) + '</h4>' +
+      '<p class="short">' + esc(n.short) + '</p>' +
+      '<div class="meta"><span class="tag">' + esc(n.tag) + '</span><span style="margin-left:auto">' + esc(n.who) + '</span></div>' +
+      '<button class="edit" type="button" title="Editar" aria-label="Editar post-it">' + PENCIL + '</button>';
+    el.addEventListener('click', e => {
+      if (e.target.closest('.edit')) return;
+      openReader(n);
+    });
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target === el) openReader(n);
+    });
+    el.querySelector('.edit').addEventListener('click', e => {
+      e.stopPropagation();
+      openEditor(n);
+    });
+    return el;
+  }
+
+  function drawBoard() {
+    mural.querySelectorAll('.note').forEach(x => x.remove());
+    NOTES.forEach(n => mural.insertBefore(renderCard(n), mural.querySelector('.decisions')));
+  }
+
+  // Leitura: painel sobreposto. Editar fecha a leitura e abre o painel lateral.
+  function openReader(n) {
+    closeReader();
+    readerNote = n;
+    panel.className = 'panel ' + n.color;
+    panel.innerHTML =
+      '<div class="panel-head"><h2 id="dlg-title">' + esc(n.title) + '</h2></div>' +
+      '<div class="panel-body">' + n.html + '</div>' +
+      '<div class="panel-foot">' +
+        '<button class="btn" type="button" data-act="edit">Editar</button>' +
+        '<button class="btn done" type="button" data-act="done">Concluir</button>' +
+        '<span class="spacer"></span>' +
+        '<span class="hint">Esc fecha</span>' +
+        '<button class="btn ghost" type="button" data-act="close">Fechar</button>' +
+      '</div>';
+    overlay.classList.add('open');
+    panel.querySelector('[data-act="close"]').focus();
+  }
+
+  function closeReader() {
+    overlay.classList.remove('open');
+    panel.innerHTML = '';
+    readerNote = null;
+  }
+
+  // Painel lateral de edição, sempre à direita do quadro.
+  function openEditor(n) {
+    closeReader();
+    editNote = n;
+    editDraft = { title: n.title, raw: n.raw, color: n.color };
+    npTitle.value = editDraft.title;
+    npBody.value = editDraft.raw;
+    npStatus.textContent = '';
+    swatchBox.innerHTML = COLORS.map(c =>
+      '<button class="swatch" type="button" data-color="' + c.key + '" aria-label="Cor ' + c.key + '" aria-pressed="' +
+      (c.key === editDraft.color) + '" style="background:' + c.hex + '"></button>').join('');
+    workspace.classList.add('editing');
+    drawBoard();
+    npTitle.focus();
+  }
+
+  function closeEditor() {
+    workspace.classList.remove('editing');
+    editNote = null;
+    editDraft = null;
+    drawBoard();
+  }
+
+  function markDone(n) {
+    if (editNote === n) closeEditor();
+    if (readerNote === n) closeReader();
+    const i = NOTES.indexOf(n);
+    if (i >= 0) NOTES.splice(i, 1);
+    drawBoard();
+    showToast('Post-it concluído: ' + n.title, () => { NOTES.splice(Math.min(i, NOTES.length), 0, n); drawBoard(); });
+  }
+
+  function showToast(text, undo) {
+    toastText.textContent = text;
+    toast.classList.add('show');
+    const btn = document.getElementById('toast-undo');
+    btn.onclick = () => { undo(); toast.classList.remove('show'); };
+    clearTimeout(hideToastTimer);
+    hideToastTimer = setTimeout(() => toast.classList.remove('show'), 5000);
+  }
+
+  panel.addEventListener('click', e => {
+    const act = e.target.closest('[data-act]');
+    if (!act || !readerNote) return;
+    const n = readerNote;
+    switch (act.dataset.act) {
+      case 'close': closeReader(); break;
+      case 'edit': openEditor(n); break;
+      case 'done': markDone(n); break;
+    }
+  });
+
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeReader(); });
+
+  swatchBox.addEventListener('click', e => {
+    const b = e.target.closest('.swatch');
+    if (!b || !editDraft) return;
+    editDraft.color = b.dataset.color;
+    swatchBox.querySelectorAll('.swatch').forEach(x => x.setAttribute('aria-pressed', x === b));
+  });
+
+  npTitle.addEventListener('input', () => { if (editDraft) editDraft.title = npTitle.value; });
+  npBody.addEventListener('input', () => { if (editDraft) editDraft.raw = npBody.value; });
+
+  document.getElementById('np-cancel').addEventListener('click', closeEditor);
+  document.getElementById('np-x').addEventListener('click', closeEditor);
+
+  document.getElementById('np-save').addEventListener('click', () => {
+    if (!editNote) return;
+    const n = editNote;
+    n.title = editDraft.title.trim() || 'Sem título';
+    n.raw = editDraft.raw;
+    n.color = editDraft.color;
+    n.short = n.raw.replace(/[#*_`>\-\[\]!()]/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    closeEditor();
+  });
+
+  document.getElementById('np-done').addEventListener('click', () => {
+    if (editNote) markDone(editNote);
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (overlay.classList.contains('open')) closeReader();
+    else if (editNote) closeEditor();
+  });
+
+  drawBoard();
+</script>
+</body>
+</html>
