@@ -32,6 +32,9 @@ constexpr int kBodyGap = 6;
 constexpr int kFooterGap = 4;
 constexpr int kQueueShift = 24;
 constexpr int kBadgeSize = 16;
+constexpr int kPencilSize = 18;
+constexpr int kPencilInset = 6;
+constexpr int kPencilReserve = kPencilSize + kPencilInset;
 
 struct NamedColor {
     const char* name;
@@ -153,6 +156,7 @@ NoteItem::NoteItem(const protocol::Note& note, QWidget* parent) : QWidget(parent
     setObjectName(QStringLiteral("note-%1").arg(note.id));
     setCursor(Qt::OpenHandCursor);
     setMouseTracking(true);
+    setFocusPolicy(Qt::ClickFocus);
 }
 
 NoteItem::~NoteItem() = default;
@@ -239,7 +243,7 @@ void NoteItem::paintEvent(QPaintEvent*)
     painter.drawRoundedRect(box, 2, 2);
 
     const qreal textLeft = box.right() + kPadding;
-    const qreal textWidth = bodyWidth - textLeft - kPadding;
+    const qreal textWidth = bodyWidth - textLeft - kPadding - kPencilReserve;
 
     QFont titleFont = theme::uiFont(10);
     titleFont.setBold(true);
@@ -257,6 +261,19 @@ void NoteItem::paintEvent(QPaintEvent*)
     const qreal footerY = bodyHeight - kPadding - tagMetrics.height();
 
     drawBody(painter);
+
+    if (m_hovered || hasFocus()) {
+        const QRectF pencil = pencilRect();
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(0, 0, 0, 36));
+        painter.drawRoundedRect(pencil, 4, 4);
+        QPen stroke(kInk, 1.5, Qt::SolidLine, Qt::RoundCap);
+        painter.setPen(stroke);
+        const qreal x = pencil.left();
+        const qreal y = pencil.top();
+        painter.drawLine(QPointF(x + 5, y + 13), QPointF(x + 13, y + 5));
+        painter.drawLine(QPointF(x + 4, y + 14), QPointF(x + 6, y + 12));
+    }
 
     painter.setFont(tagFont);
     const QString tags = m_note.tags.isEmpty() ? QString()
@@ -279,6 +296,41 @@ void NoteItem::paintEvent(QPaintEvent*)
     }
 }
 
+QRectF NoteItem::pencilRect() const
+{
+    const qreal bodyWidth = kWidth - 2 * kInset;
+    return QRectF(bodyWidth - kPencilInset - kPencilSize, kPencilInset, kPencilSize, kPencilSize);
+}
+
+bool NoteItem::pencilHit(const QPoint& pos) const
+{
+    return pencilRect().contains(cardTransform().inverted().map(QPointF(pos)));
+}
+
+void NoteItem::enterEvent(QEnterEvent*)
+{
+    m_hovered = true;
+    update();
+}
+
+void NoteItem::leaveEvent(QEvent*)
+{
+    m_hovered = false;
+    update();
+}
+
+void NoteItem::focusInEvent(QFocusEvent* event)
+{
+    QWidget::focusInEvent(event);
+    update();
+}
+
+void NoteItem::focusOutEvent(QFocusEvent* event)
+{
+    QWidget::focusOutEvent(event);
+    update();
+}
+
 QTransform NoteItem::cardTransform() const
 {
     const qreal bodyWidth = kWidth - 2 * kInset;
@@ -298,7 +350,7 @@ QRectF NoteItem::bodyArea() const
     const qreal bodyWidth = kWidth - 2 * kInset;
     const qreal bodyHeight = kHeight - 2 * kInset;
     const qreal textLeft = kPadding + leftShift() + kBoxSize + kPadding;
-    const qreal titleWidth = bodyWidth - textLeft - kPadding;
+    const qreal titleWidth = bodyWidth - textLeft - kPadding - kPencilReserve;
     const QFontMetricsF titleMetrics(noteTitleFont());
     const qsizetype titleLines = wrapText(m_note.title, noteTitleFont(), titleWidth, kTitleLines).size();
     const qreal bodyTop = kPadding + titleLines * titleMetrics.lineSpacing() + kBodyGap;
@@ -378,6 +430,7 @@ void NoteItem::mousePressEvent(QMouseEvent* event)
         return;
     }
     m_pressedOnBox = checkHitRect().contains(event->pos());
+    m_pressedOnPencil = pencilHit(event->pos());
     m_pressGlobal = event->globalPosition().toPoint();
     m_startPos = pos();
     m_dragging = false;
@@ -387,11 +440,12 @@ void NoteItem::mousePressEvent(QMouseEvent* event)
 void NoteItem::mouseMoveEvent(QMouseEvent* event)
 {
     if (!(event->buttons() & Qt::LeftButton)) {
-        const bool pointing = checkHitRect().contains(event->pos()) || !linkAt(event->pos()).isEmpty();
+        const bool pointing = checkHitRect().contains(event->pos()) || pencilHit(event->pos())
+                          || !linkAt(event->pos()).isEmpty();
         setCursor(pointing ? Qt::PointingHandCursor : Qt::OpenHandCursor);
         return;
     }
-    if (m_pressedOnBox)
+    if (m_pressedOnBox || m_pressedOnPencil)
         return;
     if (!m_dragging) {
         if ((event->globalPosition().toPoint() - m_pressGlobal).manhattanLength() < kDragThreshold)
@@ -412,30 +466,28 @@ void NoteItem::mouseReleaseEvent(QMouseEvent* event)
         QWidget::mouseReleaseEvent(event);
         return;
     }
-    const bool pointing = checkHitRect().contains(event->pos()) || !linkAt(event->pos()).isEmpty();
+    const bool pointing = checkHitRect().contains(event->pos()) || pencilHit(event->pos())
+                          || !linkAt(event->pos()).isEmpty();
     setCursor(pointing ? Qt::PointingHandCursor : Qt::OpenHandCursor);
     const bool wasDragging = m_dragging;
     const bool pressedOnBox = m_pressedOnBox;
+    const bool pressedOnPencil = m_pressedOnPencil;
     m_pressedOnBox = false;
+    m_pressedOnPencil = false;
     m_dragging = false;
     if (pressedOnBox) {
         if (checkHitRect().contains(event->pos()))
             emit doneRequested(m_note.id);
+    } else if (pressedOnPencil) {
+        if (pencilHit(event->pos()))
+            emit editRequested(m_note.id);
     } else if (wasDragging) {
         emit dragFinished(m_note.id, pos());
     } else if (const QString link = linkAt(event->pos()); !link.isEmpty()) {
         markdown::openLink(QUrl(link));
     } else {
-        emit selected(m_note.id);
+        emit readRequested(m_note.id);
     }
-    event->accept();
-}
-
-void NoteItem::mouseDoubleClickEvent(QMouseEvent* event)
-{
-    if (event->button() == Qt::LeftButton && !checkHitRect().contains(event->pos())
-        && linkAt(event->pos()).isEmpty())
-        emit opened(m_note.id);
     event->accept();
 }
 
