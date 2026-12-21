@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDateTime>
 #include <QList>
 #include <QString>
 
@@ -39,6 +40,20 @@ struct FileDiff {
     QString oldText;
     QString newText;
     QList<Hunk> hunks;
+};
+
+struct CommitInfo {
+    QString oid;
+    QString shortOid;
+    QString author;
+    QDateTime time;
+    QString summary;
+};
+
+struct AheadBehind {
+    int ahead = 0;
+    int behind = 0;
+    bool known = false;
 };
 
 }
