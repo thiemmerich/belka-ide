@@ -47,6 +47,7 @@ private:
     bool handleLine(QLocalSocket* socket, const QByteArray& line);
     void identify(QLocalSocket* socket, const QJsonValue& id, const QJsonObject& params);
     void discoverPullRequests(QLocalSocket* socket, const QJsonValue& id, const QString& spaceId);
+    void pullRequestThreads(QLocalSocket* socket, const QJsonValue& id, const QString& prId);
     bool attachTerminal(QLocalSocket* socket, const QJsonValue& id, const QJsonObject& params);
     void dropClient(QLocalSocket* socket);
     void updateWatching();

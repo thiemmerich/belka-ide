@@ -82,6 +82,7 @@ public:
     bool supportsPullRequests() const override;
     void listPullRequests(const QString& spaceId, bool closed, PullRequestsDone done) override;
     void discoverPullRequests(const QString& spaceId, PullRequestCandidatesDone done) override;
+    void pullRequestThreads(const QString& prId, PullRequestThreadsDone done) override;
     void addPullRequest(const QString& spaceId, const QString& url, PullRequestDone done,
                         const QString& terminalId = {}) override;
     void removePullRequest(const QString& prId, Done done) override;

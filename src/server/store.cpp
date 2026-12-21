@@ -71,7 +71,7 @@ protocol::Activity activityFromQuery(const QSqlQuery& query)
 
 constexpr auto kPullRequestColumns = "id, space_id, terminal_id, repo, number, url, title, head_ref, base_ref, state, "
                                      "draft, mergeable, checks, review, new_comments, last_seen_at, updated_at, "
-                                     "synced_at, closed_at, reopened, payload";
+                                     "synced_at, closed_at, reopened, payload, head_oid";
 
 StoredPullRequest pullRequestFromQuery(const QSqlQuery& query)
 {
@@ -103,6 +103,7 @@ StoredPullRequest pullRequestFromQuery(const QSqlQuery& query)
         pr.reviews = parsed->reviews;
         pr.comments = parsed->comments;
     }
+    pr.headOid = query.value(21).toString();
     return stored;
 }
 
@@ -513,7 +514,7 @@ bool Store::savePullRequest(const StoredPullRequest& stored)
     const protocol::PullRequest& pr = stored.pullRequest;
     QSqlQuery query(QSqlDatabase::database(m_connectionName, false));
     query.prepare(QStringLiteral("INSERT OR REPLACE INTO pull_requests (%1) "
-                                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
                       .arg(QLatin1String(kPullRequestColumns)));
     query.addBindValue(pr.id);
     query.addBindValue(pr.spaceId);
@@ -536,6 +537,7 @@ bool Store::savePullRequest(const StoredPullRequest& stored)
     query.addBindValue(nonNull(pr.closedAt));
     query.addBindValue(stored.reopened ? 1 : 0);
     query.addBindValue(QString::fromUtf8(QJsonDocument(protocol::toJson(pr)).toJson(QJsonDocument::Compact)));
+    query.addBindValue(nonNull(pr.headOid));
     return query.exec();
 }
 
@@ -680,7 +682,7 @@ bool Store::createSchema()
                        "draft INTEGER NOT NULL DEFAULT 0, mergeable TEXT NOT NULL, checks TEXT NOT NULL, "
                        "review TEXT NOT NULL, new_comments INTEGER NOT NULL DEFAULT 0, last_seen_at TEXT NOT NULL, "
                        "updated_at TEXT NOT NULL, synced_at TEXT NOT NULL, closed_at TEXT NOT NULL, "
-                       "reopened INTEGER NOT NULL DEFAULT 0, payload TEXT NOT NULL)"),
+                       "reopened INTEGER NOT NULL DEFAULT 0, payload TEXT NOT NULL, head_oid TEXT NOT NULL DEFAULT '')"),
         QStringLiteral("CREATE UNIQUE INDEX IF NOT EXISTS pull_requests_ref ON pull_requests (space_id, repo, number)"),
         QStringLiteral("CREATE INDEX IF NOT EXISTS pull_requests_terminal ON pull_requests (terminal_id)"),
     };
@@ -706,6 +708,9 @@ bool Store::createSchema()
         return false;
     }
     if (!addColumnIfMissing("notes", "done_by", "TEXT")) {
+        return false;
+    }
+    if (!addColumnIfMissing("pull_requests", "head_oid", "TEXT NOT NULL DEFAULT ''")) {
         return false;
     }
     query.prepare(QStringLiteral("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?)"));

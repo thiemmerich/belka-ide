@@ -136,6 +136,8 @@ public:
     Result<Empty> refreshPullRequests(const QString& spaceId);
     using PullRequestCandidatesDone = std::function<void(const Result<QList<protocol::PullRequestCandidate>>& result)>;
     void discoverPullRequests(const QString& spaceId, PullRequestCandidatesDone done);
+    using PullRequestThreadsDone = std::function<void(const Result<QList<protocol::PullRequestThread>>& result)>;
+    void pullRequestThreads(const QString& prId, PullRequestThreadsDone done);
     void setPullRequestWatching(bool watching);
     QString pullRequestSpace(const QString& prId) const;
 

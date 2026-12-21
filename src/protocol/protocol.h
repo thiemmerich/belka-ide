@@ -116,6 +116,24 @@ struct PullRequestComment {
     QString createdAt;
 };
 
+struct PullRequestThreadComment {
+    QString author;
+    QString body;
+    QString createdAt;
+    bool isNew = false;
+};
+
+struct PullRequestThread {
+    QString path;
+    int line = 0;
+    int originalLine = 0;
+    QString side;
+    bool resolved = false;
+    bool outdated = false;
+    QString url;
+    QList<PullRequestThreadComment> comments;
+};
+
 struct PullRequest {
     QString id;
     QString spaceId;
@@ -125,6 +143,7 @@ struct PullRequest {
     QString url;
     QString title;
     QString headRef;
+    QString headOid;
     QString baseRef;
     QString state = QStringLiteral("open");
     bool draft = false;
@@ -169,6 +188,9 @@ QJsonObject toJson(const Activity& activity);
 std::optional<Activity> activityFromJson(const QJsonObject& object);
 QJsonObject toJson(const PullRequest& pr);
 std::optional<PullRequest> pullRequestFromJson(const QJsonObject& object);
+QJsonObject toJson(const PullRequestThreadComment& comment);
+QJsonObject toJson(const PullRequestThread& thread);
+std::optional<PullRequestThread> pullRequestThreadFromJson(const QJsonObject& object);
 bool isFailingCheck(const QString& state);
 QJsonObject toJson(const PullRequestCandidate& candidate);
 std::optional<PullRequestCandidate> pullRequestCandidateFromJson(const QJsonObject& object);
