@@ -34,6 +34,8 @@ private slots:
     void addedLinesFillBackgroundWithoutGaps();
     void minimapClickScrollsToLine();
     void chunkPastTheLinesDoesNotCrash();
+    void lineMarkerClickEmitsSideAndLine();
+    void setDocumentClearsLineMarkers();
 
 private:
     static DiffDocument modifiedAndAdded();
@@ -277,6 +279,63 @@ void tst_UnifiedDiffView::chunkPastTheLinesDoesNotCrash()
     QCOMPARE(view.chunkCount(), 1);
     view.nextChunk();
     QCOMPARE(view.currentChunk(), 0);
+}
+
+void tst_UnifiedDiffView::lineMarkerClickEmitsSideAndLine()
+{
+    constexpr int kPrefixAndCommentBand = 14 + 18;
+
+    UnifiedDiffView view;
+    view.resize(400, 300);
+    view.setDocument(modifiedAndAdded());
+    view.setLineMarkers({1}, {4});
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+
+    QTextEdit* editor = view.findChild<QTextEdit*>(QStringLiteral("diffEditor"));
+    QWidget* gutter = view.findChild<QWidget*>(QStringLiteral("lineGutter"));
+    const int numberWidth = (gutter->width() - kPrefixAndCommentBand) / 2;
+    QSignalSpy spy(&view, &UnifiedDiffView::lineMarkerClicked);
+
+    auto gutterYOfRow = [&](int row) {
+        const QTextBlock block = editor->document()->findBlockByNumber(row);
+        const QRect rect = editor->cursorRect(QTextCursor(block));
+        return gutter->mapFromGlobal(editor->viewport()->mapToGlobal(rect.center())).y();
+    };
+
+    QTest::mouseClick(gutter, Qt::LeftButton, Qt::NoModifier, QPoint(4, gutterYOfRow(1)));
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.at(0).at(0).toBool(), false);
+    QCOMPARE(spy.at(0).at(1).toInt(), 1);
+
+    QTest::mouseClick(gutter, Qt::LeftButton, Qt::NoModifier,
+                      QPoint(numberWidth + 4, gutterYOfRow(5)));
+    QCOMPARE(spy.count(), 2);
+    QCOMPARE(spy.at(1).at(0).toBool(), true);
+    QCOMPARE(spy.at(1).at(1).toInt(), 4);
+
+    QTest::mouseClick(gutter, Qt::LeftButton, Qt::NoModifier, QPoint(4, gutterYOfRow(0)));
+    QCOMPARE(spy.count(), 2);
+}
+
+void tst_UnifiedDiffView::setDocumentClearsLineMarkers()
+{
+    UnifiedDiffView view;
+    view.resize(400, 300);
+    view.setDocument(modifiedAndAdded());
+    view.setLineMarkers({1}, {});
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+
+    QTextEdit* editor = view.findChild<QTextEdit*>(QStringLiteral("diffEditor"));
+    QWidget* gutter = view.findChild<QWidget*>(QStringLiteral("lineGutter"));
+    const int y = gutter->mapFromGlobal(editor->viewport()->mapToGlobal(
+                      editor->cursorRect(QTextCursor(editor->document()->findBlockByNumber(1))).center())).y();
+    QSignalSpy spy(&view, &UnifiedDiffView::lineMarkerClicked);
+
+    view.setDocument(modifiedAndAdded());
+    QTest::mouseClick(gutter, Qt::LeftButton, Qt::NoModifier, QPoint(4, y));
+    QCOMPARE(spy.count(), 0);
 }
 
 QTEST_MAIN(tst_UnifiedDiffView)

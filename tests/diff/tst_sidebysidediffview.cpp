@@ -42,6 +42,8 @@ private slots:
     void minimapClickScrollsBothSides();
     void headerFollowsFontSize();
     void chunkPastTheLinesDoesNotCrash();
+    void lineMarkerClickEmitsSideAndLine();
+    void setDocumentClearsLineMarkers();
 
 private:
     static DiffDocument sampleDocument();
@@ -431,6 +433,61 @@ void tst_SideBySideDiffView::chunkPastTheLinesDoesNotCrash()
     QCOMPARE(view.chunkCount(), 1);
     view.nextChunk();
     QCOMPARE(view.currentChunk(), 0);
+}
+
+void tst_SideBySideDiffView::lineMarkerClickEmitsSideAndLine()
+{
+    SideBySideDiffView view;
+    view.resize(400, 300);
+    view.setDocument(sampleDocument());
+    view.setLineMarkers({4}, {7});
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+
+    QTextEdit* left = view.findChild<QTextEdit*>(QStringLiteral("leftEditor"));
+    QTextEdit* right = view.findChild<QTextEdit*>(QStringLiteral("rightEditor"));
+    QWidget* leftGutter = view.findChild<QWidget*>(QStringLiteral("leftGutter"));
+    QWidget* rightGutter = view.findChild<QWidget*>(QStringLiteral("rightGutter"));
+    QSignalSpy spy(&view, &SideBySideDiffView::lineMarkerClicked);
+
+    auto gutterYOfLine = [](QTextEdit* editor, QWidget* gutter, int line) {
+        const QTextBlock block = editor->document()->findBlockByNumber(line);
+        const QRect rect = editor->cursorRect(QTextCursor(block));
+        return gutter->mapFromGlobal(editor->viewport()->mapToGlobal(rect.center())).y();
+    };
+
+    QTest::mouseClick(leftGutter, Qt::LeftButton, Qt::NoModifier, QPoint(4, gutterYOfLine(left, leftGutter, 4)));
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.at(0).at(0).toBool(), false);
+    QCOMPARE(spy.at(0).at(1).toInt(), 4);
+
+    QTest::mouseClick(rightGutter, Qt::LeftButton, Qt::NoModifier, QPoint(4, gutterYOfLine(right, rightGutter, 7)));
+    QCOMPARE(spy.count(), 2);
+    QCOMPARE(spy.at(1).at(0).toBool(), true);
+    QCOMPARE(spy.at(1).at(1).toInt(), 7);
+
+    QTest::mouseClick(leftGutter, Qt::LeftButton, Qt::NoModifier, QPoint(4, gutterYOfLine(left, leftGutter, 5)));
+    QCOMPARE(spy.count(), 2);
+}
+
+void tst_SideBySideDiffView::setDocumentClearsLineMarkers()
+{
+    SideBySideDiffView view;
+    view.resize(400, 300);
+    view.setDocument(sampleDocument());
+    view.setLineMarkers({4}, {4});
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+
+    QTextEdit* left = view.findChild<QTextEdit*>(QStringLiteral("leftEditor"));
+    QWidget* leftGutter = view.findChild<QWidget*>(QStringLiteral("leftGutter"));
+    const int y = leftGutter->mapFromGlobal(left->viewport()->mapToGlobal(
+                      left->cursorRect(QTextCursor(left->document()->findBlockByNumber(4))).center())).y();
+    QSignalSpy spy(&view, &SideBySideDiffView::lineMarkerClicked);
+
+    view.setDocument(sampleDocument());
+    QTest::mouseClick(leftGutter, Qt::LeftButton, Qt::NoModifier, QPoint(4, y));
+    QCOMPARE(spy.count(), 0);
 }
 
 QTEST_MAIN(tst_SideBySideDiffView)
