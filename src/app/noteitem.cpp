@@ -1,13 +1,18 @@
 #include "noteitem.h"
 
+#include "app/markdown.h"
 #include "theme/theme.h"
 
+#include <QAbstractTextDocumentLayout>
 #include <QFontMetrics>
+#include <QTextBlock>
+#include <QTextDocument>
 #include <QTextLayout>
 #include <QHash>
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
+#include <QPalette>
 
 #include <algorithm>
 #include <array>
@@ -75,6 +80,54 @@ QStringList wrapText(const QString& text, const QFont& font, qreal width, int ma
     return visible;
 }
 
+QFont noteTitleFont()
+{
+    QFont font = theme::uiFont(10);
+    font.setBold(true);
+    return font;
+}
+
+QFont noteBodyFont()
+{
+    return theme::uiFont(9);
+}
+
+QFont noteTagFont()
+{
+    return theme::uiFont(8);
+}
+
+struct BodyCut {
+    bool truncated = false;
+    qreal height = 0;
+    qreal lineTop = 0;
+    qreal lineHeight = 0;
+    qreal lineEnd = 0;
+};
+
+BodyCut cutBody(QTextDocument* doc, qreal maxHeight)
+{
+    BodyCut cut;
+    doc->documentLayout()->blockBoundingRect(doc->lastBlock());
+    for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
+        QTextLayout* layout = block.layout();
+        for (int i = 0; i < layout->lineCount(); ++i) {
+            const QTextLine line = layout->lineAt(i);
+            const qreal top = layout->position().y() + line.y();
+            const qreal bottom = top + line.height();
+            if (bottom > maxHeight) {
+                cut.truncated = true;
+                return cut;
+            }
+            cut.height = bottom;
+            cut.lineTop = top;
+            cut.lineHeight = line.height();
+            cut.lineEnd = layout->position().x() + line.x() + line.naturalTextWidth();
+        }
+    }
+    return cut;
+}
+
 }
 
 QStringList noteColorNames()
@@ -101,6 +154,8 @@ NoteItem::NoteItem(const protocol::Note& note, QWidget* parent) : QWidget(parent
     setCursor(Qt::OpenHandCursor);
     setMouseTracking(true);
 }
+
+NoteItem::~NoteItem() = default;
 
 void NoteItem::setNote(const protocol::Note& note)
 {
@@ -144,12 +199,7 @@ void NoteItem::paintEvent(QPaintEvent*)
 
     const qreal bodyWidth = kWidth - 2 * kInset;
     const qreal bodyHeight = kHeight - 2 * kInset;
-    const int seed = static_cast<int>(qHash(m_note.id) % 31) - 15;
-    const qreal tilt = m_note.queuePosition > 0 ? 0.0 : seed / 10.0;
-
-    painter.translate(width() / 2.0, height() / 2.0);
-    painter.rotate(tilt);
-    painter.translate(-bodyWidth / 2.0, -bodyHeight / 2.0);
+    painter.setTransform(cardTransform());
 
     const QRectF body(0, 0, bodyWidth, bodyHeight);
     painter.setPen(Qt::NoPen);
@@ -206,18 +256,7 @@ void NoteItem::paintEvent(QPaintEvent*)
     const QFontMetrics tagMetrics(tagFont);
     const qreal footerY = bodyHeight - kPadding - tagMetrics.height();
 
-    QFont bodyFont = theme::uiFont(9);
-    painter.setFont(bodyFont);
-    painter.setPen(kInkDim);
-    const QFontMetricsF bodyMetrics(bodyFont);
-    const qreal bodyTop = y + kBodyGap;
-    const int bodyCapacity = static_cast<int>((footerY - kFooterGap - bodyTop) / bodyMetrics.lineSpacing());
-    const qreal bodyTextWidth = bodyWidth - 2 * kPadding;
-    qreal lineY = bodyTop;
-    for (const QString& line : wrapText(m_note.body, bodyFont, bodyTextWidth, bodyCapacity)) {
-        painter.drawText(QRectF(kPadding, lineY, bodyTextWidth, bodyMetrics.height()), Qt::AlignLeft | Qt::AlignVCenter, line);
-        lineY += bodyMetrics.lineSpacing();
-    }
+    drawBody(painter);
 
     painter.setFont(tagFont);
     const QString tags = m_note.tags.isEmpty() ? QString()
@@ -238,6 +277,88 @@ void NoteItem::paintEvent(QPaintEvent*)
             painter.drawEllipse(QPointF(ownerLeft - 6, footerY + tagMetrics.height() / 2.0), 3.5, 3.5);
         }
     }
+}
+
+QTransform NoteItem::cardTransform() const
+{
+    const qreal bodyWidth = kWidth - 2 * kInset;
+    const qreal bodyHeight = kHeight - 2 * kInset;
+    const int seed = static_cast<int>(qHash(m_note.id) % 31) - 15;
+    const qreal tilt = m_note.queuePosition > 0 ? 0.0 : seed / 10.0;
+
+    QTransform transform;
+    transform.translate(width() / 2.0, height() / 2.0);
+    transform.rotate(tilt);
+    transform.translate(-bodyWidth / 2.0, -bodyHeight / 2.0);
+    return transform;
+}
+
+QRectF NoteItem::bodyArea() const
+{
+    const qreal bodyWidth = kWidth - 2 * kInset;
+    const qreal bodyHeight = kHeight - 2 * kInset;
+    const qreal textLeft = kPadding + leftShift() + kBoxSize + kPadding;
+    const qreal titleWidth = bodyWidth - textLeft - kPadding;
+    const QFontMetricsF titleMetrics(noteTitleFont());
+    const qsizetype titleLines = wrapText(m_note.title, noteTitleFont(), titleWidth, kTitleLines).size();
+    const qreal bodyTop = kPadding + titleLines * titleMetrics.lineSpacing() + kBodyGap;
+    const qreal footerY = bodyHeight - kPadding - QFontMetrics(noteTagFont()).height();
+    return QRectF(kPadding, bodyTop, bodyWidth - 2 * kPadding, footerY - kFooterGap - bodyTop);
+}
+
+QTextDocument* NoteItem::bodyDocument()
+{
+    const QFont font = noteBodyFont();
+    const qreal width = bodyArea().width();
+    if (!m_bodyDocument || m_bodyDocumentText != m_note.body || m_bodyDocumentFont != font
+        || m_bodyDocumentWidth != width) {
+        m_bodyDocument = markdown::toDocument(m_note.body, font, width, markdown::Style{kInk, QColor(0, 0, 0, 20)});
+        m_bodyDocumentText = m_note.body;
+        m_bodyDocumentFont = font;
+        m_bodyDocumentWidth = width;
+    }
+    return m_bodyDocument.get();
+}
+
+void NoteItem::drawBody(QPainter& painter)
+{
+    const QRectF area = bodyArea();
+    QTextDocument* doc = bodyDocument();
+    const BodyCut cut = cutBody(doc, area.height());
+
+    painter.save();
+    painter.translate(area.topLeft());
+    const qreal visibleHeight = cut.truncated ? cut.height : area.height();
+    painter.setClipRect(QRectF(QPointF(0, 0), QSizeF(area.width(), visibleHeight)));
+    QAbstractTextDocumentLayout::PaintContext context;
+    context.palette.setColor(QPalette::Text, kInkDim);
+    context.clip = QRectF(QPointF(0, 0), area.size());
+    doc->documentLayout()->draw(&painter, context);
+
+    if (cut.truncated) {
+        const QString dots = QStringLiteral("...");
+        const QFont font = noteBodyFont();
+        const qreal dotsWidth = QFontMetricsF(font).horizontalAdvance(dots);
+        const qreal x = std::min(cut.lineEnd, area.width() - dotsWidth);
+        const QRectF dotsRect(x, cut.lineTop, dotsWidth, cut.lineHeight);
+        painter.fillRect(dotsRect, noteColorFor(m_note.color));
+        painter.setFont(font);
+        painter.setPen(kInkDim);
+        painter.drawText(dotsRect, Qt::AlignLeft | Qt::AlignVCenter, dots);
+    }
+    painter.restore();
+}
+
+QString NoteItem::linkAt(const QPoint& pos)
+{
+    const QRectF area = bodyArea();
+    const QPointF local = cardTransform().inverted().map(QPointF(pos)) - area.topLeft();
+    if (!QRectF(QPointF(0, 0), area.size()).contains(local))
+        return {};
+    QTextDocument* doc = bodyDocument();
+    if (local.y() > cutBody(doc, area.height()).height)
+        return {};
+    return doc->documentLayout()->anchorAt(local);
 }
 
 QPoint NoteItem::clampedTarget(const QPoint& target) const
@@ -266,7 +387,8 @@ void NoteItem::mousePressEvent(QMouseEvent* event)
 void NoteItem::mouseMoveEvent(QMouseEvent* event)
 {
     if (!(event->buttons() & Qt::LeftButton)) {
-        setCursor(checkHitRect().contains(event->pos()) ? Qt::PointingHandCursor : Qt::OpenHandCursor);
+        const bool pointing = checkHitRect().contains(event->pos()) || !linkAt(event->pos()).isEmpty();
+        setCursor(pointing ? Qt::PointingHandCursor : Qt::OpenHandCursor);
         return;
     }
     if (m_pressedOnBox)
@@ -290,7 +412,8 @@ void NoteItem::mouseReleaseEvent(QMouseEvent* event)
         QWidget::mouseReleaseEvent(event);
         return;
     }
-    setCursor(checkHitRect().contains(event->pos()) ? Qt::PointingHandCursor : Qt::OpenHandCursor);
+    const bool pointing = checkHitRect().contains(event->pos()) || !linkAt(event->pos()).isEmpty();
+    setCursor(pointing ? Qt::PointingHandCursor : Qt::OpenHandCursor);
     const bool wasDragging = m_dragging;
     const bool pressedOnBox = m_pressedOnBox;
     m_pressedOnBox = false;
@@ -300,6 +423,8 @@ void NoteItem::mouseReleaseEvent(QMouseEvent* event)
             emit doneRequested(m_note.id);
     } else if (wasDragging) {
         emit dragFinished(m_note.id, pos());
+    } else if (const QString link = linkAt(event->pos()); !link.isEmpty()) {
+        markdown::openLink(QUrl(link));
     } else {
         emit selected(m_note.id);
     }
@@ -308,7 +433,8 @@ void NoteItem::mouseReleaseEvent(QMouseEvent* event)
 
 void NoteItem::mouseDoubleClickEvent(QMouseEvent* event)
 {
-    if (event->button() == Qt::LeftButton && !checkHitRect().contains(event->pos()))
+    if (event->button() == Qt::LeftButton && !checkHitRect().contains(event->pos())
+        && linkAt(event->pos()).isEmpty())
         emit opened(m_note.id);
     event->accept();
 }
