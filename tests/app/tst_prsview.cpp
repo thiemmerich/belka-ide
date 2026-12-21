@@ -1,3 +1,4 @@
+#include "app/prsfilesview.h"
 #include "app/prsview.h"
 #include "backend/agentbackend.h"
 #include "model/modeltypes.h"
@@ -7,12 +8,17 @@
 #include <QDateTime>
 #include <QDialog>
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QLabel>
 #include <QList>
+#include <QProcess>
 #include <QPushButton>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
+using belka::app::PrsFilesView;
 using belka::app::PrsView;
 using belka::protocol::PullRequest;
 namespace model = belka::model;
@@ -147,6 +153,64 @@ QPushButton* buttonWithText(QWidget* root, const QString& text)
             return button;
     }
     return nullptr;
+}
+
+QString runGit(const QString& dir, const QStringList& args)
+{
+    QProcess git;
+    git.setWorkingDirectory(dir);
+    git.start(QStringLiteral("git"), args);
+    git.waitForFinished();
+    return QString::fromUtf8(git.readAllStandardOutput().trimmed());
+}
+
+void writeFile(const QString& path, const QString& text)
+{
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile file(path);
+    file.open(QIODevice::WriteOnly | QIODevice::Text);
+    file.write(text.toUtf8());
+}
+
+void commitAll(const QString& dir, const QString& message)
+{
+    runGit(dir, {QStringLiteral("add"), QStringLiteral(".")});
+    runGit(dir, {QStringLiteral("-c"), QStringLiteral("user.name=Test"), QStringLiteral("-c"),
+                 QStringLiteral("user.email=test@example.invalid"), QStringLiteral("commit"), QStringLiteral("-q"),
+                 QStringLiteral("-m"), message});
+}
+
+QString makeDemoRepo(QTemporaryDir& tmp)
+{
+    const QString dir = tmp.path();
+    runGit(dir, {QStringLiteral("init"), QStringLiteral("-q"), QStringLiteral("-b"), QStringLiteral("main")});
+    writeFile(QDir(dir).filePath(QStringLiteral("a.txt")), QStringLiteral("one\n"));
+    writeFile(QDir(dir).filePath(QStringLiteral("src/app.cpp")), QStringLiteral("int a;\n"));
+    commitAll(dir, QStringLiteral("base"));
+    runGit(dir, {QStringLiteral("update-ref"), QStringLiteral("refs/remotes/origin/main"), QStringLiteral("HEAD")});
+    runGit(dir, {QStringLiteral("checkout"), QStringLiteral("-q"), QStringLiteral("-b"), QStringLiteral("feat/demo")});
+    writeFile(QDir(dir).filePath(QStringLiteral("src/app.cpp")), QStringLiteral("int a;\nint b;\n"));
+    writeFile(QDir(dir).filePath(QStringLiteral("docs/readme.md")), QStringLiteral("# Demo\n"));
+    runGit(dir, {QStringLiteral("rm"), QStringLiteral("-q"), QStringLiteral("a.txt")});
+    commitAll(dir, QStringLiteral("feature"));
+    return dir;
+}
+
+QWidget* fileRow(QWidget& root, const QString& path)
+{
+    for (QWidget* row : root.findChildren<QWidget*>(QStringLiteral("prsFileRow"))) {
+        if (row->property("path").toString() == path)
+            return row;
+    }
+    return nullptr;
+}
+
+QStringList fileRowPaths(QWidget& root)
+{
+    QStringList paths;
+    for (QWidget* row : root.findChildren<QWidget*>(QStringLiteral("prsFileRow")))
+        paths << row->property("path").toString();
+    return paths;
 }
 
 }
@@ -459,6 +523,88 @@ private slots:
         view.show();
         QVERIFY(QTest::qWaitForWindowExposed(&view));
         QVERIFY(view.grab().save(QDir(dir).filePath(QStringLiteral("prs.png"))));
+    }
+
+    void filesTabListsChangedFilesByFolder()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+
+        PrsFilesView view;
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_COMPARE(view.fileCount(), 3);
+        QCOMPARE(fileRowPaths(view), (QStringList{QStringLiteral("a.txt"), QStringLiteral("docs/readme.md"),
+                                                  QStringLiteral("src/app.cpp")}));
+        QVERIFY(view.bandText().contains(QStringLiteral("worker1")));
+        QVERIFY(view.bandText().contains(QStringLiteral("origin/main...feat/demo")));
+        QVERIFY(!view.bandText().contains(QStringLiteral("ahead")));
+    }
+
+    void clickingFileOpensItsDiff()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+
+        PrsFilesView view;
+        view.resize(900, 600);
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_COMPARE(view.fileCount(), 3);
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view));
+
+        QWidget* row = fileRow(view, QStringLiteral("src/app.cpp"));
+        QVERIFY(row);
+        QTest::mouseClick(row, Qt::LeftButton, {}, row->rect().center());
+        QTRY_VERIFY(view.showingDiff());
+        QCOMPARE(view.currentPath(), QStringLiteral("src/app.cpp"));
+    }
+
+    void branchOutsideAnyWorktreeShowsWarning()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+        runGit(repo, {QStringLiteral("checkout"), QStringLiteral("-q"), QStringLiteral("main")});
+
+        PrsFilesView view;
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_VERIFY(view.messageText().contains(QStringLiteral("This branch is not in any worktree of the space.")));
+        QVERIFY(view.messageText().contains(QStringLiteral("https://github.com/acme/demo-app/pull/1")));
+        QCOMPARE(view.fileCount(), 0);
+    }
+
+    void aheadCommitsShowWarning()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+
+        PullRequest pr = makePr(QStringLiteral("pr1"), QStringLiteral("open"));
+        pr.headOid = runGit(repo, {QStringLiteral("rev-parse"), QStringLiteral("HEAD~1")});
+        PrsFilesView view;
+        view.setPullRequest(pr, QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_COMPARE(view.fileCount(), 3);
+        QVERIFY(view.bandText().contains(QStringLiteral("Local branch is 1 commit(s) ahead of the PR")));
+    }
+
+    void missingOriginBaseAsksForFetch()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString repo = makeDemoRepo(tmp);
+        runGit(repo, {QStringLiteral("update-ref"), QStringLiteral("-d"), QStringLiteral("refs/remotes/origin/main")});
+
+        PrsFilesView view;
+        view.setPullRequest(makePr(QStringLiteral("pr1"), QStringLiteral("open")),
+                            QList<PrsFilesView::Candidate>{{repo, QStringLiteral("worker1")}});
+        QTRY_VERIFY(view.messageText().contains(
+            QStringLiteral("origin/main does not exist in this worktree. Run git fetch in it.")));
+        QCOMPARE(view.fileCount(), 0);
     }
 
 private:
