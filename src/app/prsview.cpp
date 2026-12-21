@@ -1,6 +1,7 @@
 #include "prsview.h"
 
 #include "backend/agentbackend.h"
+#include "app/markdown.h"
 #include "prsfilesview.h"
 #include "dialogframe.h"
 #include "island.h"
@@ -21,6 +22,9 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QStringList>
+#include <QTextBlock>
+#include <QTextCursor>
+#include <QTextDocument>
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -128,6 +132,23 @@ void clearLayout(QLayout* layout)
 QFont monoFont()
 {
     return theme::monoFont();
+}
+
+void setMarkdownText(QLabel* label, const QString& text)
+{
+    const auto doc = markdown::toDocument(text, label->font(), -1);
+    QTextBlockFormat noTopMargin;
+    noTopMargin.setTopMargin(0);
+    QTextCursor(doc->firstBlock()).mergeBlockFormat(noTopMargin);
+    QTextBlockFormat noBottomMargin;
+    noBottomMargin.setBottomMargin(0);
+    QTextCursor(doc->lastBlock()).mergeBlockFormat(noBottomMargin);
+
+    label->setTextFormat(Qt::RichText);
+    label->setOpenExternalLinks(true);
+    label->setTextInteractionFlags(Qt::TextBrowserInteraction);
+    label->setWordWrap(true);
+    label->setText(doc->toHtml());
 }
 
 QFrame* newSection(const QString& title, QVBoxLayout*& layout)
@@ -1075,10 +1096,9 @@ QWidget* PrsView::makeCommentCard(const protocol::PullRequestComment& comment)
     head->addWidget(makeAgo(comment.createdAt));
     head->addStretch(1);
     bodyColumn->addLayout(head);
-    auto* text = new QLabel(comment.body);
+    auto* text = new QLabel;
     text->setObjectName(QStringLiteral("prCommentBody"));
-    text->setTextFormat(Qt::PlainText);
-    text->setWordWrap(true);
+    setMarkdownText(text, comment.body);
     bodyColumn->addWidget(text);
     column->addWidget(body);
     return card;
