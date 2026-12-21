@@ -27,12 +27,15 @@ public:
     McpServer(BoardClient* board, QString version);
 
     std::optional<QJsonObject> handleLine(const QByteArray& line);
+    void setRefreshTiming(int pollMs, int timeoutMs);
 
 private:
     struct Actors;
 
     BoardClient* m_board;
     QString m_version;
+    int m_refreshPollMs = 1000;
+    int m_refreshTimeoutMs = 20000;
 
     QJsonObject initialize(const QJsonValue& id, const QJsonObject& params) const;
     QJsonObject toolsList(const QJsonValue& id) const;
@@ -57,7 +60,7 @@ private:
     void startAgent(const QJsonObject& args, QString* text, bool* isError) const;
     void stopAgent(const QJsonObject& args, QString* text, bool* isError) const;
     void clearAgent(const QJsonObject& args, QString* text, bool* isError) const;
-    void listPrs(QString* text, bool* isError) const;
+    void listPrs(const QJsonObject& args, QString* text, bool* isError) const;
     void addPr(const QJsonObject& args, QString* text, bool* isError) const;
     void removePr(const QJsonObject& args, QString* text, bool* isError) const;
     void managerAction(const QString& method, const QJsonObject& args, const QString& done, QString* text,

@@ -2,6 +2,7 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -9,6 +10,7 @@
 #include <QLocalSocket>
 #include <QProcess>
 #include <QProcessEnvironment>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -100,8 +102,19 @@ protocol::PullRequest pullRequest(const QString& id, const QString& terminalId, 
     pr.headRef = QStringLiteral("feat/x");
     pr.baseRef = QStringLiteral("dev");
     pr.updatedAt = QStringLiteral("2026-12-19T10:00:00Z");
-    pr.syncedAt = pr.updatedAt;
+    pr.syncedAt = QDateTime::currentDateTimeUtc().addSecs(-30).toString(Qt::ISODate);
     return pr;
+}
+
+QJsonArray withSyncedAt(const QJsonArray& prs, const QString& syncedAt)
+{
+    QJsonArray updated;
+    for (const QJsonValue& value : prs) {
+        QJsonObject pr = value.toObject();
+        pr.insert(QStringLiteral("syncedAt"), syncedAt);
+        updated.append(pr);
+    }
+    return updated;
 }
 
 class FakeServer : public QObject {
@@ -142,8 +155,11 @@ public:
 
     QList<QJsonObject> requests;
     QJsonArray prs;
+    bool refreshAnswers = true;
 
 private:
+    bool refreshPending = false;
+
     QLocalServer m_server;
     QLocalSocket* m_socket = nullptr;
     QByteArray m_buffer;
@@ -305,8 +321,16 @@ private:
             return resultReply(id, {});
         }
         if (method == QLatin1String("pr.list")) {
+            if (refreshPending) {
+                refreshPending = false;
+                prs = withSyncedAt(prs, QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+            }
             const bool ownSpace = params.value(QStringLiteral("spaceId")).toString() == QLatin1String("s1");
             return resultReply(id, {{QStringLiteral("prs"), ownSpace ? prs : QJsonArray()}});
+        }
+        if (method == QLatin1String("pr.refresh")) {
+            refreshPending = refreshAnswers;
+            return resultReply(id, {});
         }
         if (method == QLatin1String("pr.add")) {
             const QString url = params.value(QStringLiteral("url")).toString();
@@ -438,12 +462,79 @@ private slots:
                      .value(QStringLiteral("spaceId")).toString(), QStringLiteral("s1"));
         const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
         QVERIFY(!result.value(QStringLiteral("isError")).toBool());
-        QCOMPARE(resultText(result).split(QLatin1Char('\n')), (QStringList {
+        QStringList lines = resultText(result).split(QLatin1Char('\n'));
+        QVERIFY(!lines.isEmpty());
+        QVERIFY(lines.first().startsWith(QStringLiteral("Updated ")));
+        lines.removeFirst();
+        QCOMPARE(lines, (QStringList {
             QStringLiteral("[p1] acme/demo-app#12 · Add cache layer · CI: failing (tests) · review: changes_requested · 2 new comments · by t3"),
             QStringLiteral("    revisor on src/cache.cpp:42: Use a named constant here."),
             QStringLiteral("    octo: ") + QString(200, QLatin1Char('a')) + QStringLiteral("…"),
             QStringLiteral("[p2] octo/tools#3 · Fix typo · CI: passing · review: approved · ready to merge · by you"),
         }));
+    }
+
+    void listPrsAgeInSeconds()
+    {
+        m_fake->prs = withSyncedAt(m_fake->prs, QDateTime::currentDateTimeUtc().addSecs(-30).toString(Qt::ISODate));
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {toolCall(1, QStringLiteral("list_prs"), {})}, kToken);
+        const QString first = resultText(run.replyFor(1).value(QStringLiteral("result")).toObject()).split(QLatin1Char('\n')).first();
+        const QRegularExpression pattern(QStringLiteral(
+            "^Updated (\\d+) s ago\\. Belka checks every 1 to 5 minutes; pass refresh: true to check now\\.$"));
+        const QRegularExpressionMatch match = pattern.match(first);
+        QVERIFY2(match.hasMatch(), qPrintable(first));
+        QVERIFY(match.captured(1).toInt() >= 30 && match.captured(1).toInt() < 40);
+        QVERIFY(findRequest(QStringLiteral("pr.refresh")).isEmpty());
+    }
+
+    void listPrsAgeInMinutes()
+    {
+        m_fake->prs = withSyncedAt(m_fake->prs, QDateTime::currentDateTimeUtc().addSecs(-300).toString(Qt::ISODate));
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {toolCall(1, QStringLiteral("list_prs"), {})}, kToken);
+        const QString first = resultText(run.replyFor(1).value(QStringLiteral("result")).toObject()).split(QLatin1Char('\n')).first();
+        const QRegularExpression pattern(QStringLiteral(
+            "^Updated (\\d+) min ago\\. Belka checks every 1 to 5 minutes; pass refresh: true to check now\\.$"));
+        const QRegularExpressionMatch match = pattern.match(first);
+        QVERIFY2(match.hasMatch(), qPrintable(first));
+        QCOMPARE(match.captured(1).toInt(), 5);
+    }
+
+    void listPrsWithoutSyncedAtSaysNotCheckedYet()
+    {
+        m_fake->prs = withSyncedAt(m_fake->prs, QString());
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {toolCall(1, QStringLiteral("list_prs"), {})}, kToken);
+        const QStringList lines = resultText(run.replyFor(1).value(QStringLiteral("result")).toObject()).split(QLatin1Char('\n'));
+        QCOMPARE(lines.first(), QStringLiteral("Not checked yet; pass refresh: true to check now."));
+        QVERIFY(lines.at(1).startsWith(QStringLiteral("[p1] ")));
+    }
+
+    void listPrsRefreshWaitsUntilSyncAdvances()
+    {
+        m_fake->prs = withSyncedAt(m_fake->prs, QDateTime::currentDateTimeUtc().addSecs(-300).toString(Qt::ISODate));
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("list_prs"), {{QStringLiteral("refresh"), true}}),
+        }, kToken, {}, {{QStringLiteral("BELKA_MCP_REFRESH_POLL_MS"), QStringLiteral("50")},
+                        {QStringLiteral("BELKA_MCP_REFRESH_TIMEOUT_MS"), QStringLiteral("5000")}});
+        QCOMPARE(findRequest(QStringLiteral("pr.refresh")).value(QStringLiteral("params")).toObject()
+                     .value(QStringLiteral("spaceId")).toString(), QStringLiteral("s1"));
+        const QStringList lines = resultText(run.replyFor(1).value(QStringLiteral("result")).toObject()).split(QLatin1Char('\n'));
+        QVERIFY2(lines.first().startsWith(QStringLiteral("Updated 0 s ago.")) || lines.first().startsWith(QStringLiteral("Updated 1 s ago.")),
+                 qPrintable(lines.first()));
+        QVERIFY(lines.at(1).startsWith(QStringLiteral("[p1] ")));
+    }
+
+    void listPrsRefreshWithoutNewSyncSaysRefreshRequested()
+    {
+        m_fake->refreshAnswers = false;
+        m_fake->prs = withSyncedAt(m_fake->prs, QDateTime::currentDateTimeUtc().addSecs(-300).toString(Qt::ISODate));
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("list_prs"), {{QStringLiteral("refresh"), true}}),
+        }, kToken, {}, {{QStringLiteral("BELKA_MCP_REFRESH_POLL_MS"), QStringLiteral("50")},
+                        {QStringLiteral("BELKA_MCP_REFRESH_TIMEOUT_MS"), QStringLiteral("300")}});
+        QVERIFY(!findRequest(QStringLiteral("pr.refresh")).isEmpty());
+        const QStringList lines = resultText(run.replyFor(1).value(QStringLiteral("result")).toObject()).split(QLatin1Char('\n'));
+        QCOMPARE(lines.first(), QStringLiteral("Refresh requested; GitHub has not answered yet. Call list_prs again in a moment."));
+        QVERIFY(lines.at(1).startsWith(QStringLiteral("[p1] ")));
     }
 
     void listPrsEmptyTellsHowToRegister()
@@ -1001,11 +1092,14 @@ private:
     }
 
     Run runMcp(const QString& program, const QStringList& arguments, const QList<QJsonObject>& messages,
-               const QString& token, const QString& workingDir = {})
+               const QString& token, const QString& workingDir = {}, const QHash<QString, QString>& extraEnv = {})
     {
         QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
         env.insert(QStringLiteral("BELKA_SOCKET_PATH"), m_socketPath);
         env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("offscreen"));
+        for (auto it = extraEnv.cbegin(); it != extraEnv.cend(); ++it) {
+            env.insert(it.key(), it.value());
+        }
         if (token.isEmpty()) {
             env.remove(QStringLiteral("BELKA_TERMINAL_TOKEN"));
         } else {
