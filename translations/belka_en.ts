@@ -1643,6 +1643,25 @@ MIT license.</translation>
     </message>
 </context>
 <context>
+    <name>belka::app::NoteReadView</name>
+    <message>
+        <source>Close</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>Complete</source>
+        <translation>Complete</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <source>(no title)</source>
+        <translation>(no title)</translation>
+    </message>
+</context>
+<context>
     <name>belka::app::PrsCommitsView</name>
     <message>
         <source>Loading the commits...</source>
