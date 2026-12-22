@@ -1182,6 +1182,13 @@ void TerminalWidget::pressEnter()
     update();
 }
 
+void TerminalWidget::pressDown()
+{
+    d->scrollOffset = 0;
+    vterm_keyboard_key(d->vt, VTERM_KEY_DOWN, VTERM_MOD_NONE);
+    update();
+}
+
 QVariant TerminalWidget::inputMethodQuery(Qt::InputMethodQuery query) const
 {
     switch (query) {

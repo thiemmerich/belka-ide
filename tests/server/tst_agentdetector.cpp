@@ -32,8 +32,31 @@ private slots:
     void fixtureBlocked() { QCOMPARE(claudeStatusFromScreen(fixtureLines("claude-blocked.txt"), Status::Unknown), Status::Blocked); }
     void fixtureIdle() { QCOMPARE(claudeStatusFromScreen(fixtureLines("claude-idle.txt"), Status::Unknown), Status::Idle); }
     void fixtureTrust() { QCOMPARE(claudeStatusFromScreen(fixtureLines("claude-trust.txt"), Status::Idle), Status::Blocked); }
+    void fixtureTrustMenu() { QCOMPARE(claudeStatusFromScreen(fixtureLines("claude-trust-menu.txt"), Status::Idle), Status::Blocked); }
+    void trustQuestionAloneIsNotADialog()
+    {
+        QCOMPARE(blockedReasonFromScreen({QStringLiteral("Trust this folder?"), QStringLiteral("> ")}), QString());
+    }
+    void dialogAboveBlankRowsIsFound()
+    {
+        QStringList screen = fixtureLines("claude-trust-menu.txt");
+        for (int i = 0; i < 30; ++i)
+            screen.append(QString());
+        QCOMPARE(blockedReasonFromScreen(screen), QStringLiteral("trust"));
+    }
+    void dialogOnScreenWinsOverFreshReport()
+    {
+        AgentTracker tracker;
+        tracker.observe(QStringLiteral("claude"), fixtureLines("claude-working.txt"), kStart);
+        tracker.report(Status::Working, kStart);
+        const auto dialog = tracker.observe(QStringLiteral("claude"), fixtureLines("claude-blocked.txt"), kStart.addSecs(1));
+        QCOMPARE(dialog.status, Status::Blocked);
+        QCOMPARE(dialog.blockedReason, QStringLiteral("permission"));
+        QCOMPARE(tracker.observe(QStringLiteral("claude"), fixtureLines("claude-working.txt"), kStart.addSecs(2)).status, Status::Working);
+    }
     void blockedReasonReadsTheDialog()
     {
+        QCOMPARE(blockedReasonFromScreen(fixtureLines("claude-trust-menu.txt")), QStringLiteral("trust"));
         QCOMPARE(blockedReasonFromScreen(fixtureLines("claude-trust.txt")), QStringLiteral("trust"));
         QCOMPARE(blockedReasonFromScreen(fixtureLines("claude-blocked.txt")), QStringLiteral("permission"));
         QCOMPARE(blockedReasonFromScreen(fixtureLines("claude-idle.txt")), QString());

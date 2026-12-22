@@ -4,6 +4,7 @@
 #include "model/modeltypes.h"
 #include "perf/perflog.h"
 #include "icons.h"
+#include "foldertrust.h"
 #include "island.h"
 #include "app/mcpsetup.h"
 #include "messagedialog.h"
@@ -1269,12 +1270,26 @@ struct ConsoleView::Private {
         terminal::TerminalWidget* term = agentTerminal(pane);
         if (!term)
             return;
-        term->typeText(QStringLiteral("1"));
-        QTimer::singleShot(700, q, [this, pane] {
+        const TrustStep step = nextTrustStep(term->screenText());
+        switch (step) {
+        case TrustStep::None:
+            return;
+        case TrustStep::Confirm:
+            term->pressEnter();
+            return;
+        case TrustStep::MoveDown:
+            term->pressDown();
+            break;
+        case TrustStep::TypeOne:
+            term->typeText(QStringLiteral("1"));
+            break;
+        }
+        QTimer::singleShot(700, q, [this, pane, step] {
             const model::Agent* a = agent(pane);
-            if (!a || a->blockedReason != QLatin1String("trust"))
+            terminal::TerminalWidget* t = agentTerminal(pane);
+            if (!a || !t || a->blockedReason != QLatin1String("trust"))
                 return;
-            if (terminal::TerminalWidget* t = agentTerminal(pane))
+            if (step == TrustStep::TypeOne || nextTrustStep(t->screenText()) == TrustStep::Confirm)
                 t->pressEnter();
         });
     }

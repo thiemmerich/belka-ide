@@ -31,6 +31,7 @@ belka_add_test(tst_language SOURCES tst_language.cpp LIBS belka_app)
 belka_add_test(tst_translations SOURCES tst_translations.cpp LIBS belka_app)
 belka_add_test(tst_layoutsmoke SOURCES tst_layoutsmoke.cpp LIBS belka_app)
 belka_add_test(tst_markdown SOURCES tst_markdown.cpp LIBS belka_app)
+belka_add_test(tst_foldertrust SOURCES tst_foldertrust.cpp LIBS belka_app)
 
 if(WIN32)
     # Without this the offscreen plugin finds no fonts on Windows.
