@@ -10,6 +10,8 @@
 
 class QEvent;
 
+#include <optional>
+
 namespace belka::backend {
 class AgentBackend;
 }
@@ -80,7 +82,8 @@ private:
     void flushEdits();
     void onPanelEdited();
     void setSaveStatus(const QString& text, bool error = false);
-    void saveNote(protocol::Note edited);
+    void saveNote(protocol::Note edited, std::optional<bool> locked = std::nullopt);
+    std::optional<protocol::Note> panelNote() const;
     void setTags(const QStringList& tags);
     void setNoteLocked(bool locked);
     void setLinks(const QStringList& links);
