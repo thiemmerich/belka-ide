@@ -1042,8 +1042,8 @@ struct ConsoleView::Private {
 
     void applyColumns()
     {
-        const int leftMax = sidebarCollapsed ? theme::px(kCollapsedWidth) : kMaxSidebarWidth;
-        const int leftMin = sidebarCollapsed ? theme::px(kCollapsedWidth) : kMinSidebarWidth;
+        const int leftMax = sidebarCollapsed ? theme::px(kCollapsedWidth) : theme::px(kMaxSidebarWidth);
+        const int leftMin = sidebarCollapsed ? theme::px(kCollapsedWidth) : theme::px(kMinSidebarWidth);
         leftIsland->setMinimumWidth(leftMin);
         leftIsland->setMaximumWidth(leftMax);
         columns->handle(1)->setAttribute(Qt::WA_TransparentForMouseEvents, sidebarCollapsed);
@@ -1053,7 +1053,7 @@ struct ConsoleView::Private {
     void placeColumns()
     {
         const int total = columns->width() - columns->handleWidth();
-        columnsPending = total < kMinSidebarWidth + kMainMinWidth;
+        columnsPending = total < theme::px(kMinSidebarWidth) + kMainMinWidth;
         if (columnsPending)
             return;
         const int leftSize = sidebarCollapsed ? theme::px(kCollapsedWidth) : sidebarWidth;
@@ -1972,8 +1972,9 @@ ConsoleView::ConsoleView(QWidget* parent) : QWidget(parent), d(std::make_unique<
     root->setSpacing(0);
     root->addWidget(d->columns);
 
-    d->sidebarWidth = qBound(kMinSidebarWidth, sidebarSettings().value(kSidebarWidthKey, kSidebarWidth).toInt(),
-                             kMaxSidebarWidth);
+    d->sidebarWidth = qBound(theme::px(kMinSidebarWidth),
+                             sidebarSettings().value(kSidebarWidthKey, kSidebarWidth).toInt(),
+                             theme::px(kMaxSidebarWidth));
     d->sidebarCollapsed = sidebarSettings().value(kSidebarCollapsedKey, false).toBool();
     d->applySidebarState();
     d->columns->setAfterResize([p = d.get()] {
