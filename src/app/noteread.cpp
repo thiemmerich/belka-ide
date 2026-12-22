@@ -2,6 +2,7 @@
 
 #include "app/markdown.h"
 #include "app/noteitem.h"
+#include "app/splashscreen.h"
 #include "theme/theme.h"
 
 #include <QFrame>
@@ -184,17 +185,18 @@ void NoteReadView::keyPressEvent(QKeyEvent* event)
 
 void NoteReadView::layoutCard()
 {
-    const int cardWidth = qMin(theme::px(640), width() - 2 * theme::px(24));
+    const int margin = theme::px(24);
+    const int cardWidth = qMin(SplashScreen::kWidth, width() - 2 * margin);
+    const int cardHeight = qMin(SplashScreen::kHeight, height() - 2 * margin);
     const int textWidth = cardWidth - 2 * theme::px(20) - theme::px(10);
     const int contentHeight = 2 * theme::px(20) + m_title->heightForWidth(textWidth) + theme::px(12)
                               + m_body->heightForWidth(textWidth);
-    const int footerHeight = m_footer->sizeHint().height();
-    const int scrollHeight = qMin(contentHeight, height() * 4 / 5 - footerHeight);
+    const int scrollHeight = cardHeight - m_footer->sizeHint().height();
 
-    m_scroll->widget()->setFixedHeight(contentHeight);
+    m_scroll->widget()->setFixedHeight(qMax(contentHeight, scrollHeight));
     m_scroll->setFixedHeight(scrollHeight);
-    m_card->setFixedSize(cardWidth, scrollHeight + footerHeight);
-    m_card->move((width() - cardWidth) / 2, (height() - m_card->height()) / 2);
+    m_card->setFixedSize(cardWidth, cardHeight);
+    m_card->move((width() - cardWidth) / 2, (height() - cardHeight) / 2);
 }
 
 }

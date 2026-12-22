@@ -17,6 +17,9 @@ class SplashScreen : public QWidget {
     Q_OBJECT
 
 public:
+    static constexpr int kWidth = 640;
+    static constexpr int kHeight = 400;
+
     explicit SplashScreen(QWidget* parent = nullptr);
 
     void bind(backend::AgentBackend* source);
