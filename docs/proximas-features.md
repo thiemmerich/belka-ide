@@ -83,16 +83,14 @@ Pedido em 15/12/2026, para desenhar quando chegar a vez: um kanban ou agenda ond
 
 ## Futuro: controle remoto pelo celular e pela web
 
-Ideia anotada em 16/12/2026, ainda sem versão. Acompanhar e responder os agentes de longe, pelo celular ou por outro navegador.
+Ideia anotada em 16/12/2026; plano aprovado em 22/12/2026, em `docs/plano-remoto.md` (protótipo em `docs/prototipo/remoto.html`). Acompanhar e responder os agentes de longe, pelo celular ou por outro navegador.
 
-- **Pareamento por QR Code**, como o WhatsApp Web: a janela da Belka mostra um QR; o celular lê e fica pareado com aquele `belka-server`.
-- **Sem servidor dedicado da Belka**, no formato do Magic Wormhole: os dois lados combinam uma chave pelo código (PAKE, como o wormhole faz) e o tráfego é cifrado de ponta a ponta. Caminhos a avaliar:
-  1. **Rede local direta:** o QR traz endereço, porta e chave; o celular conecta direto no `belka-server`. Sem nada de terceiros, mas só funciona na mesma rede (ou numa VPN como Tailscale).
-  2. **Ponto de encontro público:** como o wormhole, que usa um servidor de encontro e um relay públicos só para os dois lados se acharem; o conteúdo passa cifrado. Ou WebRTC, com um ponto de encontro só para a sinalização. Funciona fora de casa, mas depende de um serviço de terceiros estar no ar.
-- **O que o remoto faz:** ver a árvore de spaces e o estado dos agentes, ler a tela de um terminal, mandar prompt, receber aviso quando um agente bloqueia ou conclui. Revisar diff fica para depois.
+- **Cliente:** um app de celular, casca em Capacitor com WebView, sobre a página servida pelo próprio `belka-server`. Android primeiro, com APK no GitHub Release; iPhone depois. A mesma página abre num navegador comum, como plano B.
+- **HTTPS com certificado da máquina**, gerado pelo `belka-server`; o QR leva a impressão digital dele.
+- **Pareamento por QR Code**, como o WhatsApp Web: a janela da Belka mostra um QR; o celular lê e fica pareado com aquele `belka-server`. Código de 6 dígitos como alternativa e palavras de conferência, como no Magic Wormhole.
+- **Rede local primeiro:** o celular conecta direto no `belka-server`, sem nada de terceiros; uma VPN como Tailscale funciona como rede local. O ponto de encontro próprio, cifrado de ponta a ponta, para usar fora de casa, é a última fase.
+- **O que o remoto faz:** Console com prompt, teclas e shell, um space por vez; Git, Issues e Post-its só leitura; PRs só leitura mais "Enviar ao agente"; aviso quando um agente bloqueia ou conclui.
 - **Segurança é o ponto central:** quem pareia controla terminais com acesso à máquina. Pareamento expira, cada aparelho pode ser revogado na janela, e vale a mesma regra da decisão 4: o remoto não aprova diálogo de permissão sozinho; só a pessoa, digitando a resposta.
-- **Cliente:** uma página web servida pelo próprio `belka-server` (abre no navegador do celular, sem loja de aplicativo) antes de um app nativo.
-- Refinar quando chegar a vez.
 
 ## Futuro, fim da fila: agente local para uso offline
 
