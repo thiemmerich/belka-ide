@@ -119,6 +119,11 @@ private:
                     error.insert(QStringLiteral("key"), QStringLiteral("unknown_method"));
                 }
                 reply.insert(QStringLiteral("error"), error);
+            } else if (method == QLatin1String("note.update")) {
+                reply.insert(QStringLiteral("result"),
+                             QJsonObject {{QStringLiteral("id"), QStringLiteral("n1")},
+                                          {QStringLiteral("boardId"), QStringLiteral("b1")},
+                                          {QStringLiteral("locked"), false}});
             } else {
                 reply.insert(QStringLiteral("result"), QJsonObject());
             }
@@ -193,6 +198,8 @@ private slots:
     void configureSpaceChangesTheWorkspaceFolder();
     void configureSpaceFailsWhenTheServerIgnoresTheFolder();
     void notesRoundTripThroughServer();
+    void lockedNoteKeepsLockWhenTitleIsSaved();
+    void setNoteLockedRejectsOutdatedServer();
     void outdatedRuleFollowsBinaryAndStart();
     void outdatedServerIsReportedOnceAndHintsUnknownMethods_data();
     void outdatedServerIsReportedOnceAndHintsUnknownMethods();
@@ -563,6 +570,72 @@ void TstBelkaBackend::notesRoundTripThroughServer()
 
     QTRY_COMPARE(doneTitles, QStringList {QStringLiteral("Revisar tudo")});
     QTRY_VERIFY(changes >= 3);
+}
+
+void TstBelkaBackend::lockedNoteKeepsLockWhenTitleIsSaved()
+{
+    Fixture fixture;
+    QVERIFY(fixture.started);
+    QTRY_VERIFY(fixture.agentBackend->isConnected());
+    QString spaceId;
+    createSpaceThrough(*fixture.agentBackend, fixture.workDir, spaceId);
+
+    protocol::Note draft;
+    draft.boardId = spaceId;
+    draft.title = QStringLiteral("Acesso");
+    protocol::Note created;
+    bool createdOk = false;
+    fixture.agentBackend->createNote(draft, [&](bool ok, const protocol::Note& note, const QString&) {
+        createdOk = ok;
+        created = note;
+    });
+    QVERIFY(QTest::qWaitFor([&createdOk] { return createdOk; }, 5000));
+
+    bool lockOk = false;
+    bool locked = false;
+    fixture.agentBackend->setNoteLocked(created.id, true, [&](bool ok, const protocol::Note& note, const QString&) {
+        lockOk = ok;
+        locked = note.locked;
+    });
+    QVERIFY(QTest::qWaitFor([&lockOk] { return lockOk; }, 5000));
+    QVERIFY(locked);
+
+    protocol::Note edited = created;
+    edited.title = QStringLiteral("Acesso novo");
+    edited.locked = false;
+    bool updated = false;
+    protocol::Note saved;
+    fixture.agentBackend->updateNote(edited, [&](bool ok, const protocol::Note& note, const QString&) {
+        updated = ok;
+        saved = note;
+    });
+    QVERIFY(QTest::qWaitFor([&updated] { return updated; }, 5000));
+    QCOMPARE(saved.title, QStringLiteral("Acesso novo"));
+    QVERIFY(saved.locked);
+}
+
+void TstBelkaBackend::setNoteLockedRejectsOutdatedServer()
+{
+    QTemporaryDir dir;
+    const QString socketPath = dir.path() + QStringLiteral("/fake.sock");
+    qputenv("BELKA_SOCKET_PATH", socketPath.toLocal8Bit());
+    FakeServer fake(socketPath, QJsonObject {{QStringLiteral("version"), QStringLiteral("0.1.0")}});
+
+    backend::BelkaBackend agentBackend;
+    agentBackend.start();
+    QTRY_VERIFY(agentBackend.isConnected());
+
+    bool done = false;
+    bool ok = true;
+    QString error;
+    agentBackend.setNoteLocked(QStringLiteral("n1"), true, [&](bool result, const protocol::Note&, const QString& text) {
+        done = true;
+        ok = result;
+        error = text;
+    });
+    QTRY_VERIFY(done);
+    QVERIFY(!ok);
+    QCOMPARE(error, QStringLiteral("The terminal server is outdated. Restart it to lock post-its."));
 }
 
 void TstBelkaBackend::outdatedRuleFollowsBinaryAndStart()

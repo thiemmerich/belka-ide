@@ -66,6 +66,7 @@ public:
     void reopenNote(const QString& noteId, NoteDone done) override;
     void createNote(const protocol::Note& note, NoteDone done) override;
     void updateNote(const protocol::Note& note, NoteDone done) override;
+    void setNoteLocked(const QString& noteId, bool locked, NoteDone done) override;
     void moveNote(const QString& noteId, int x, int y, NoteDone done) override;
     void doneNote(const QString& noteId, Done done) override;
     void undoNote(const QString& undoToken, NoteDone done) override;

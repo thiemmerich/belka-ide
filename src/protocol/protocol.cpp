@@ -226,7 +226,8 @@ QJsonObject toJson(const Note& note)
             {QStringLiteral("createdAt"), note.createdAt},
             {QStringLiteral("updatedAt"), note.updatedAt},
             {QStringLiteral("doneAt"), note.doneAt.isEmpty() ? QJsonValue() : QJsonValue(note.doneAt)},
-            {QStringLiteral("doneBy"), note.doneBy.isEmpty() ? QJsonValue() : QJsonValue(note.doneBy)}};
+            {QStringLiteral("doneBy"), note.doneBy.isEmpty() ? QJsonValue() : QJsonValue(note.doneBy)},
+            {QStringLiteral("locked"), note.locked}};
 }
 
 std::optional<Note> noteFromJson(const QJsonObject& object)
@@ -252,6 +253,7 @@ std::optional<Note> noteFromJson(const QJsonObject& object)
     note.updatedAt = object.value(QStringLiteral("updatedAt")).toString();
     note.doneAt = object.value(QStringLiteral("doneAt")).toString();
     note.doneBy = object.value(QStringLiteral("doneBy")).toString();
+    note.locked = object.value(QStringLiteral("locked")).toBool(false);
     return note;
 }
 

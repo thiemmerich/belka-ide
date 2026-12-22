@@ -72,6 +72,7 @@ struct Note {
     QString updatedAt;
     QString doneAt;
     QString doneBy;
+    bool locked = false;
 };
 
 struct AgentWorktree {

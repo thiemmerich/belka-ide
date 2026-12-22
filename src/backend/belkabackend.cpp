@@ -131,6 +131,7 @@ constexpr ErrorText kErrorTexts[] = {
     {"window_only", QT_TRANSLATE_NOOP("BelkaErrors", "only the window can do this")},
     {"outside_board", QT_TRANSLATE_NOOP("BelkaErrors", "outside this terminal's board")},
     {"outside_activities", QT_TRANSLATE_NOOP("BelkaErrors", "outside this terminal's activities")},
+    {"note_locked", QT_TRANSLATE_NOOP("BelkaErrors", "the person locked this post-it; agents cannot read or change it")},
 };
 
 QString translatedError(const char* english, const QString& message)
@@ -753,6 +754,22 @@ void BelkaBackend::updateNote(const protocol::Note& note, NoteDone done)
     params.insert(QStringLiteral("noteId"), note.id);
     request(QStringLiteral("note.update"), params,
             [done](const QJsonObject& response) { finishNote(response, done); });
+}
+
+void BelkaBackend::setNoteLocked(const QString& noteId, bool locked, NoteDone done)
+{
+    request(QStringLiteral("note.update"), {{QStringLiteral("noteId"), noteId}, {QStringLiteral("locked"), locked}},
+            [locked, done](const QJsonObject& response) {
+                finishNote(response, [locked, done](bool ok, const protocol::Note& note, const QString& error) {
+                    if (ok && note.locked != locked) {
+                        done(false, {},
+                             QCoreApplication::translate("BelkaBackend",
+                                                         "The terminal server is outdated. Restart it to lock post-its."));
+                        return;
+                    }
+                    done(ok, note, error);
+                });
+            });
 }
 
 void BelkaBackend::moveNote(const QString& noteId, int x, int y, NoteDone done)

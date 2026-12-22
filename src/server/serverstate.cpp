@@ -750,6 +750,9 @@ Result<protocol::Note> ServerState::updateNote(const QString& noteId, const Note
     if (patch.links) {
         note.links = cleanList(*patch.links);
     }
+    if (patch.locked) {
+        note.locked = *patch.locked;
+    }
     if (const Problem problem = noteProblem(note)) {
         return R::failure(QStringLiteral("bad_request"), problem.key, problem.message);
     }
@@ -899,6 +902,7 @@ Result<QString> ServerState::doneNote(const QString& noteId, const QString& acto
     emit noteDone(QJsonObject {{QStringLiteral("noteId"), current->id},
                                {QStringLiteral("boardId"), current->boardId},
                                {QStringLiteral("title"), current->title},
+                               {QStringLiteral("locked"), current->locked},
                                {QStringLiteral("byTerminalId"), actorTerminalId}});
     return R::success(token);
 }
@@ -965,6 +969,22 @@ QString ServerState::undoBoard(const QString& undoToken) const
         return {};
     }
     return it->note.boardId;
+}
+
+bool ServerState::noteLocked(const QString& noteId) const
+{
+    const std::optional<protocol::Note> note = m_store->loadNote(noteId);
+    return note && note->locked;
+}
+
+bool ServerState::undoLocked(const QString& undoToken) const
+{
+    const auto it = m_undos.constFind(undoToken);
+    if (it == m_undos.constEnd() || it->deadline.hasExpired()) {
+        return false;
+    }
+    const std::optional<protocol::Note> stored = m_store->loadNote(it->note.id);
+    return stored ? stored->locked : it->note.locked;
 }
 
 void ServerState::forgetExpiredUndos()
