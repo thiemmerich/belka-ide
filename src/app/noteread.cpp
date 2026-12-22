@@ -115,7 +115,7 @@ void NoteReadView::applyStyleSheet()
         "#noteReadScroll, #noteReadContent { background: transparent; }"
         "#noteReadTitle { font-weight: bold; color: #1E1F22; }"
         "#noteReadBody { color: #1E1F22; }"
-        "#noteReadFooter { background: #2B2D30; }"
+        "#noteReadFooter { background: #2B2D30; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }"
         "QPushButton { border-radius: 4px; padding: 6px 14px; font-weight: bold; }"
         "#noteReadEdit { background: %1; color: %3; border: none; }"
         "#noteReadEdit:hover { background: %2; }"

@@ -468,6 +468,7 @@ void saveBrief167Shots();
     void readViewCompleteConcludesNote();
     void readViewFollowsServerChanges();
     void readViewStartsAtTopForEachNote();
+    void readViewCardHasRoundedCorners();
     void doubleClickOnCheckboxConcludesOnce();
     void cardCheckboxShowsHandCursor();
     void queuedCardCheckboxConcludesNote();
@@ -2127,6 +2128,23 @@ void tst_BoardView::readViewFollowsServerChanges()
 
     emit backend.noteDone(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Depois"), QStringLiteral("t1"));
     QVERIFY(!readView->isVisible());
+}
+
+void tst_BoardView::readViewCardHasRoundedCorners()
+{
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Um"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->readRequested(QStringLiteral("g1"));
+    auto* card = view.findChild<QWidget*>(QStringLiteral("noteReadCard"));
+    const QImage image = card->grab().toImage();
+    const QColor footer(QStringLiteral("#2B2D30"));
+    QCOMPARE(image.pixelColor(image.width() / 2, image.height() - 1), footer);
+    QVERIFY(image.pixelColor(0, image.height() - 1) != footer);
+    QVERIFY(image.pixelColor(image.width() - 1, image.height() - 1) != footer);
 }
 
 void tst_BoardView::readViewStartsAtTopForEachNote()
