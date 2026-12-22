@@ -305,7 +305,7 @@ std::optional<protocol::Note> Store::loadNote(const QString& noteId) const
 {
     QSqlQuery query(QSqlDatabase::database(m_connectionName, false));
     query.prepare(QStringLiteral("SELECT id, board_id, title, body, color, tags_json, author, assignee, links_json, "
-                                 "x, y, created_at, updated_at, queue_position, done_at, done_by FROM notes WHERE id = ?"));
+                                 "x, y, created_at, updated_at, queue_position, done_at, done_by, locked FROM notes WHERE id = ?"));
     query.addBindValue(noteId);
     if (!query.exec() || !query.next()) {
         return std::nullopt;
@@ -327,6 +327,7 @@ std::optional<protocol::Note> Store::loadNote(const QString& noteId) const
     note.queuePosition = query.value(13).toInt();
     note.doneAt = query.value(14).toString();
     note.doneBy = query.value(15).toString();
+    note.locked = query.value(16).toBool();
     return note;
 }
 
@@ -334,8 +335,8 @@ bool Store::saveNote(const protocol::Note& note)
 {
     QSqlQuery query(QSqlDatabase::database(m_connectionName, false));
     query.prepare(QStringLiteral("INSERT OR REPLACE INTO notes (id, board_id, title, body, color, tags_json, author, "
-                                 "assignee, links_json, x, y, created_at, updated_at, queue_position, done_at, done_by) "
-                                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"));
+                                 "assignee, links_json, x, y, created_at, updated_at, queue_position, done_at, done_by, locked) "
+                                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"));
     query.addBindValue(note.id);
     query.addBindValue(note.boardId);
     query.addBindValue(nonNull(note.title));
@@ -352,6 +353,7 @@ bool Store::saveNote(const protocol::Note& note)
     query.addBindValue(note.queuePosition);
     query.addBindValue(note.doneAt.isEmpty() ? QVariant() : QVariant(note.doneAt));
     query.addBindValue(note.doneBy.isEmpty() ? QVariant() : QVariant(note.doneBy));
+    query.addBindValue(note.locked ? 1 : 0);
     return query.exec();
 }
 
@@ -708,6 +710,9 @@ bool Store::createSchema()
         return false;
     }
     if (!addColumnIfMissing("notes", "done_by", "TEXT")) {
+        return false;
+    }
+    if (!addColumnIfMissing("notes", "locked", "INTEGER NOT NULL DEFAULT 0")) {
         return false;
     }
     if (!addColumnIfMissing("pull_requests", "head_oid", "TEXT NOT NULL DEFAULT ''")) {

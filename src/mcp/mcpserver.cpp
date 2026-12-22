@@ -354,7 +354,8 @@ QJsonObject McpServer::initialize(const QJsonValue& id, const QJsonObject& param
             "Belka IDE: a board of sticky notes, an activity list, worktrees and the agents of your space. "
             "Notes: write down pending items, ideas and decisions instead of listing them in the chat. Notes with "
             "`queue: N` are the implementation order set by the person; the next job is `queue: 1`, and only the "
-            "person changes the queue. Assume a note (assign_to_me) when you start and mark it done (done_note) when "
+            "person changes the queue. `locked by the person` means you cannot read or change that note: do not look "
+            "for it another way; if it is `queue: 1`, stop and tell the person. Assume a note (assign_to_me) when you start and mark it done (done_note) when "
             "you deliver: it leaves the board. "
             "Activities: one per task you are going to do; start_activity when you start, done_activity when you "
             "finish. "
@@ -422,7 +423,7 @@ QJsonObject McpServer::toolsList(const QJsonValue& id) const
 
     QJsonArray tools;
     tools.append(tool(QStringLiteral("list_notes"),
-        QStringLiteral("Lists the board's notes, one per line: [id] title · queue: N · tags · assignee: name · author: name. Prioritized notes come first, in queue order: `queue: N` is the implementation order set by the person, and `queue: 1` is the next job. Only the person changes the queue; there is no tool for that. \"user\" is the person; \"(you)\" is your terminal. Use it to see what is already noted before creating a repeated note."),
+        QStringLiteral("Lists the board's notes, one per line: [id] title · queue: N · tags · assignee: name · author: name. Prioritized notes come first, in queue order: `queue: N` is the implementation order set by the person, and `queue: 1` is the next job. Only the person changes the queue; there is no tool for that. A note shown as `locked by the person` cannot be read or changed by you: do not look for it another way, and if it is `queue: 1`, stop and tell the person. \"user\" is the person; \"(you)\" is your terminal. Use it to see what is already noted before creating a repeated note."),
         listProps, {}));
     tools.append(tool(QStringLiteral("add_note"),
         QStringLiteral("Creates a note. Use it to write down a pending item, idea or decision that does not fit now, instead of listing it in the chat."),
@@ -578,7 +579,7 @@ void McpServer::listNotes(const QString& board, const QJsonObject& args, const A
     QList<protocol::Note> notes;
     for (const QJsonValue& value : reply.result.value(QStringLiteral("notes")).toArray()) {
         const std::optional<protocol::Note> note = protocol::noteFromJson(value.toObject());
-        if (note && (tag.isEmpty() || note->tags.contains(tag))) {
+        if (note && (tag.isEmpty() || (!note->locked && note->tags.contains(tag)))) {
             notes.append(*note);
         }
     }
@@ -1339,6 +1340,10 @@ QString McpServer::prFailure(const QString& code, const QString& message)
 
 QString McpServer::noteLine(const protocol::Note& note, const Actors& actors) const
 {
+    if (note.locked) {
+        const QString queue = note.queuePosition > 0 ? QStringLiteral(" · queue: %1").arg(note.queuePosition) : QString();
+        return QStringLiteral("[%1] locked by the person%2").arg(note.id, queue);
+    }
     const QString tags = note.tags.isEmpty() ? QStringLiteral("no tags") : note.tags.join(QStringLiteral(", "));
     const QString title = note.queuePosition > 0
         ? QStringLiteral("%1 · queue: %2").arg(note.title).arg(note.queuePosition)

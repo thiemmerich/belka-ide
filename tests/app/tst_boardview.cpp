@@ -8,6 +8,7 @@
 #include "comboprobe.h"
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QCoreApplication>
 #include <QDialog>
 #include <QFontMetrics>
@@ -104,9 +105,24 @@ public:
             done(false, {}, QStringLiteral("servidor recusou"));
             return;
         }
-        replace(note);
+        Note saved = note;
+        for (const Note& existing : notes) {
+            if (existing.id == note.id)
+                saved.locked = existing.locked;
+        }
+        replace(saved);
         updatedIds.append(note.id);
-        done(true, note, {});
+        done(true, saved, {});
+    }
+
+    void setNoteLocked(const Note& edited, bool locked, belka::backend::NoteDone done) override
+    {
+        lockRequests.append({edited.id, locked});
+        if (holdLock) {
+            heldLock = [this, edited, locked, done] { applyLock(edited, locked, done); };
+            return;
+        }
+        applyLock(edited, locked, done);
     }
 
     void listDoneNotes(const QString& boardId, belka::backend::NotesDone done) override
@@ -300,8 +316,38 @@ public:
     bool deferQueue = false;
     bool failQueue = false;
     QList<std::function<void()>> pendingReplies;
+    QList<QPair<QString, bool>> lockRequests;
+    bool failLock = false;
+    bool holdLock = false;
+    std::function<void()> heldLock;
+
+    void releaseLock()
+    {
+        if (!heldLock)
+            return;
+        auto run = std::move(heldLock);
+        heldLock = nullptr;
+        run();
+    }
 
 private:
+    void applyLock(const Note& edited, bool locked, const belka::backend::NoteDone& done)
+    {
+        if (failLock) {
+            done(false, {}, QStringLiteral("servidor recusou"));
+            return;
+        }
+        for (Note& note : notes) {
+            if (note.id == edited.id) {
+                note = edited;
+                note.locked = locked;
+                done(true, note, {});
+                return;
+            }
+        }
+        done(false, {}, QStringLiteral("nota inexistente"));
+    }
+
     void answer(const belka::backend::NotesDone& done, bool ok, const QList<Note>& changed, const QString& error)
     {
         if (!deferQueue) {
@@ -468,6 +514,13 @@ void saveBrief167Shots();
     void readViewCompleteConcludesNote();
     void readViewFollowsServerChanges();
     void readViewStartsAtTopForEachNote();
+    void lockCheckboxShowsLockOnlyAfterReply();
+    void failedLockRestoresCheckboxAndShowsError();
+    void lockReplyAfterSwitchingNoteLeavesOtherPanel();
+    void typedTextGoesInTheLockRequest();
+    void lockAfterFailedSaveKeepsTypedText();
+    void failedLockKeepsTypedText();
+    void titleSaveKeepsLockedNoteLocked();
     void readViewCardHasRoundedCorners();
     void doubleClickOnCheckboxConcludesOnce();
     void cardCheckboxShowsHandCursor();
@@ -2196,6 +2249,155 @@ void tst_BoardView::doubleClickOnCheckboxConcludesOnce()
 
     QCOMPARE(done.count(), 1);
     QCOMPARE(opened.count(), 0);
+}
+
+void tst_BoardView::lockCheckboxShowsLockOnlyAfterReply()
+{
+    FakeNotesBackend backend;
+    backend.holdLock = true;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("segredo"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
+    auto* box = view.findChild<QCheckBox*>(QStringLiteral("noteLocked"));
+    QVERIFY(box);
+    QVERIFY(!box->isChecked());
+
+    box->click();
+    QCOMPARE(backend.lockRequests.size(), 1);
+    QCOMPARE(backend.lockRequests.first(), qMakePair(QStringLiteral("g1"), true));
+    QVERIFY(!view.findChild<NoteItem*>(QStringLiteral("note-g1"))->note().locked);
+
+    backend.releaseLock();
+    QVERIFY(view.findChild<NoteItem*>(QStringLiteral("note-g1"))->note().locked);
+    QVERIFY(box->isChecked());
+}
+
+void tst_BoardView::failedLockRestoresCheckboxAndShowsError()
+{
+    FakeNotesBackend backend;
+    backend.failLock = true;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("segredo"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
+    auto* box = view.findChild<QCheckBox*>(QStringLiteral("noteLocked"));
+    auto* status = view.findChild<QLabel*>(QStringLiteral("saveStatus"));
+
+    box->click();
+    QVERIFY(!box->isChecked());
+    QVERIFY(!view.findChild<NoteItem*>(QStringLiteral("note-g1"))->note().locked);
+    QVERIFY(status->isVisibleTo(&view));
+    QVERIFY(status->text().contains(QStringLiteral("servidor recusou")));
+    QVERIFY(status->property("error").toBool());
+}
+
+void tst_BoardView::lockReplyAfterSwitchingNoteLeavesOtherPanel()
+{
+    FakeNotesBackend backend;
+    backend.holdLock = true;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("um")),
+                     makeNote(QStringLiteral("g2"), QStringLiteral("general"), QStringLiteral("dois"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
+    auto* box = view.findChild<QCheckBox*>(QStringLiteral("noteLocked"));
+    box->click();
+
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g2"))->editRequested(QStringLiteral("g2"));
+    QVERIFY(!box->isChecked());
+    backend.releaseLock();
+
+    QVERIFY(view.findChild<NoteItem*>(QStringLiteral("note-g1"))->note().locked);
+    QVERIFY(!view.findChild<NoteItem*>(QStringLiteral("note-g2"))->note().locked);
+    QVERIFY(!box->isChecked());
+}
+
+void tst_BoardView::typedTextGoesInTheLockRequest()
+{
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("antigo"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
+    view.findChild<QLineEdit*>(QStringLiteral("noteTitle"))->setText(QStringLiteral("digitado"));
+
+    view.findChild<QCheckBox*>(QStringLiteral("noteLocked"))->click();
+    QVERIFY(backend.updatedIds.isEmpty());
+    QCOMPARE(backend.lockRequests.size(), 1);
+    QCOMPARE(backend.notes.first().title, QStringLiteral("digitado"));
+    QVERIFY(backend.notes.first().locked);
+}
+
+void tst_BoardView::lockAfterFailedSaveKeepsTypedText()
+{
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("antigo"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
+    auto* title = view.findChild<QLineEdit*>(QStringLiteral("noteTitle"));
+    backend.failUpdate = true;
+    title->setText(QStringLiteral("digitado"));
+    emit title->editingFinished();
+    QCOMPARE(backend.notes.first().title, QStringLiteral("antigo"));
+
+    view.findChild<QCheckBox*>(QStringLiteral("noteLocked"))->click();
+    QCOMPARE(title->text(), QStringLiteral("digitado"));
+    QCOMPARE(backend.notes.first().title, QStringLiteral("digitado"));
+    QVERIFY(backend.notes.first().locked);
+}
+
+void tst_BoardView::failedLockKeepsTypedText()
+{
+    FakeNotesBackend backend;
+    backend.failLock = true;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("antigo"))};
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
+    auto* title = view.findChild<QLineEdit*>(QStringLiteral("noteTitle"));
+    title->setText(QStringLiteral("digitado"));
+
+    auto* box = view.findChild<QCheckBox*>(QStringLiteral("noteLocked"));
+    box->click();
+    QVERIFY(!box->isChecked());
+    QCOMPARE(title->text(), QStringLiteral("digitado"));
+    QCOMPARE(backend.notes.first().title, QStringLiteral("antigo"));
+
+    emit title->editingFinished();
+    QCOMPARE(backend.notes.first().title, QStringLiteral("digitado"));
+}
+
+void tst_BoardView::titleSaveKeepsLockedNoteLocked()
+{
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("antigo"))};
+    backend.notes.first().locked = true;
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->editRequested(QStringLiteral("g1"));
+    QVERIFY(view.findChild<QCheckBox*>(QStringLiteral("noteLocked"))->isChecked());
+
+    view.findChild<QLineEdit*>(QStringLiteral("noteTitle"))->setText(QStringLiteral("novo"));
+    QTest::qWait(1900);
+    QCOMPARE(backend.updatedIds, QStringList{QStringLiteral("g1")});
+    QVERIFY(backend.notes.first().locked);
+    QVERIFY(backend.lockRequests.isEmpty());
 }
 
 QTEST_MAIN(tst_BoardView)

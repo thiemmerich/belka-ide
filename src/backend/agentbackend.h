@@ -95,6 +95,11 @@ public:
     virtual void reopenNote(const QString& noteId, NoteDone done) { Q_UNUSED(noteId); done(false, {}, unsupported()); }
     virtual void createNote(const protocol::Note& note, NoteDone done) { Q_UNUSED(note); done(false, {}, unsupported()); }
     virtual void updateNote(const protocol::Note& note, NoteDone done) { Q_UNUSED(note); done(false, {}, unsupported()); }
+    virtual void setNoteLocked(const protocol::Note& note, bool locked, NoteDone done)
+    {
+        Q_UNUSED(note); Q_UNUSED(locked);
+        done(false, {}, unsupported());
+    }
     virtual void moveNote(const QString& noteId, int x, int y, NoteDone done)
     {
         Q_UNUSED(noteId); Q_UNUSED(x); Q_UNUSED(y);

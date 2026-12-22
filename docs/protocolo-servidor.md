@@ -40,7 +40,7 @@ Valores de `key` (cada um tem um `message` fixo em inglês; `%1` é o argumento)
 | Space | `space_name_empty`, `space_folder_missing`, `space_not_found` |
 | Terminal | `terminal_not_found`, `terminal_name_empty`, `terminal_folder_missing`, `terminal_spawn_failed`, `terminal_still_running`, `terminal_not_running`, `terminal_not_agent`, `terminal_without_agent_session`, `terminal_without_agent_command`, `terminal_busy`, `invalid_terminal_size`, `invalid_status` |
 | Agente | `agent_waiting_confirmation` (`agent_blocked`), `agent_working` (`agent_busy`), `agent_already_running`, `agent_already_starting`, `agent_not_running`, `agent_stop_before_forget`, `command_empty`, `command_not_known_agent`, `command_shell_characters` |
-| Quadro e post-its | `board_not_found`, `note_not_found`, `note_not_queued`, `done_note_not_found`, `note_title_empty`, `note_color_unknown` (`%1`), `undo_expired` |
+| Quadro e post-its | `board_not_found`, `note_not_found`, `note_not_queued`, `done_note_not_found`, `note_title_empty`, `note_color_unknown` (`%1`), `note_locked`, `undo_expired` |
 | Atividades | `activity_not_found`, `activity_text_empty` |
 | PRs | `invalid_pr_ref`, `already_tracked`, `pull_request_not_found` |
 | Worktree | `worktree_path_not_absolute`, `worktree_not_git`, `worktree_not_set` |
@@ -100,7 +100,7 @@ Terminal { "id": "t3", "spaceId": "s1", "name": "claude", "cwd": "/home/user/src
 | `note.list` | `{ "boardId" }` | `{ "notes": [Note] }`; só os abertos (sem `doneAt`) |
 | `note.listDone` | `{ "boardId" }` | `{ "notes": [Note] }`; só os concluídos, do mais recente para o mais antigo |
 | `note.create` | `{ "boardId", "title", "body"?, "color"?, "tags"?, "assignee"?, "links"?, "x"?, "y"? }` | `Note` |
-| `note.update` | `{ "noteId", ...campos presentes }` | `Note` |
+| `note.update` | `{ "noteId", ...campos presentes }`; `locked` só a janela | `Note` |
 | `note.move` | `{ "noteId", "x", "y" }` | `Note` |
 | `note.done` | `{ "noteId" }` | `{ "undoToken" }`; tira o post-it do quadro e grava `doneAt`/`doneBy` (a linha fica) |
 | `note.reopen` | `{ "noteId" }` | `Note`; só num concluído: limpa `doneAt`/`doneBy` e volta para as Ideias, fora da fila |
@@ -119,7 +119,7 @@ Terminal { "id": "t3", "spaceId": "s1", "name": "claude", "cwd": "/home/user/src
 | `terminal.closed` | `{ "terminalId", "spaceId" }` |
 | `terminal.status_changed` | `{ "terminalId", "status", "agent" }` |
 | `note.created`, `note.updated` | `Note` (também o `note.created` do desfazer) |
-| `note.done` | `{ "noteId", "boardId", "title", "byTerminalId" }`; `byTerminalId` vazio quando foi a janela |
+| `note.done` | `{ "noteId", "boardId", "title", "byTerminalId" }`; `byTerminalId` vazio quando foi a janela. Para agente identificado, sem `title` se o post-it está trancado |
 | `note.changed` | `Note`; um por post-it cuja posição na fila mudou (ver *Fila*) |
 | `worktree.changed` | `{ "spaceId" }`; ver *Worktrees dos agentes* |
 
@@ -192,7 +192,7 @@ Note { "id": "n1", "boardId": "s1" | "general", "title": "texto", "body": "",
        "color": "yellow" | "blue" | "green" | "pink" | "gray", "tags": ["feature"],
        "author": "user" | "t3", "assignee": null | "t3", "links": ["docs/plano-v3.md"],
        "x": 0, "y": 0, "createdAt": "2026-12-16T10:00:00.000Z", "updatedAt": "...",
-       "doneAt": null | "2026-12-16T12:00:00.000Z", "doneBy": null | "user" | "t3" }
+       "doneAt": null | "2026-12-16T12:00:00.000Z", "doneBy": null | "user" | "t3", "locked": false }
 ```
 
 - Ids `n<n>`, contador no `meta`, como os outros. Datas ISO 8601 em UTC.
@@ -204,6 +204,15 @@ Note { "id": "n1", "boardId": "s1" | "general", "title": "texto", "body": "",
 - `note.reopen` responde `not_found` quando o post-it não existe ou não está concluído.
 - Banco antigo: a coluna `doneAt` (`done_at`) e `doneBy` (`done_by`) entram por `ALTER TABLE` no primeiro arranque, sem perder linhas; as que já existem ficam abertas.
 - Reinício mantém os post-its e os concluídos (tabela `notes`).
+
+### Post-it trancado
+
+Decidido em 22/12/2026 (brief 281). A pessoa tranca um post-it pela janela (`note.update` com `locked`, só a janela; agente recebe `forbidden`/`window_only`). Campo `locked` (`locked` na coluna, padrão 0; banco antigo entra destrancado).
+
+- Para conexão identificada (agente), um post-it trancado sai só como `{ "id", "boardId", "x", "y", "queuePosition", "locked": true }`: sem título, corpo, cor, tags, responsável, links, autor nem datas. Vale em respostas e em eventos `note.*`; `note.done` trancado sai sem `title`.
+- Agente não lê, não altera, não conclui, não reabre, não desfaz nem move um post-it trancado: responde `note_locked`. Também não usa `note.list` com `tag` para achar um trancado.
+- A janela vê tudo como antes.
+- Limite: não é proteção contra quem lê o arquivo do banco ou se conecta sem token. Não guarde senha ou segredo num post-it.
 
 Escopo, para conexão identificada: `note.list`, `note.listDone`, `note.create`, `note.update`, `note.move`, `note.done`, `note.reopen` e `note.undo` só valem para o próprio space. O `general` só vale com `canWriteGeneral` do terminal. Outro quadro → `forbidden`. Eventos `note.*` seguem a mesma regra pelo `boardId`. `terminal.setPermissions` é só da janela (identificada → `forbidden`).
 

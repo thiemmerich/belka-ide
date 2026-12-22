@@ -21,6 +21,22 @@
 
 namespace belka::app {
 
+namespace {
+
+class LockBadge : public QWidget {
+public:
+    explicit LockBadge(QWidget* parent) : QWidget(parent) { setFixedSize(theme::px(16), theme::px(16)); }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter painter(this);
+        paintLockIcon(painter, QRectF(rect()), QColor(0x1E, 0x1F, 0x22));
+    }
+};
+
+}
+
 NoteReadView::NoteReadView(QWidget* parent) : QWidget(parent)
 {
     setFocusPolicy(Qt::StrongFocus);
@@ -53,7 +69,17 @@ NoteReadView::NoteReadView(QWidget* parent) : QWidget(parent)
     m_title->setWordWrap(true);
     m_title->setFont(theme::uiFont(13));
     m_title->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-    contentLayout->addWidget(m_title);
+
+    m_lock = new LockBadge(content);
+    m_lock->setObjectName(QStringLiteral("noteReadLock"));
+    m_lock->setToolTip(tr("Locked for agents"));
+    m_lock->hide();
+
+    auto* titleRow = new QHBoxLayout;
+    titleRow->setSpacing(theme::px(8));
+    titleRow->addWidget(m_title, 1);
+    titleRow->addWidget(m_lock, 0, Qt::AlignTop);
+    contentLayout->addLayout(titleRow);
 
     m_body = new QLabel;
     m_body->setObjectName(QStringLiteral("noteReadBody"));
@@ -140,6 +166,7 @@ void NoteReadView::updateNote(const protocol::Note& note)
 {
     m_noteId = note.id;
     m_title->setText(note.title.isEmpty() ? tr("(no title)") : note.title);
+    m_lock->setVisible(note.locked);
     const markdown::Style inkOnNote{QColor(0x1E, 0x1F, 0x22), QColor(0, 0, 0, 20)};
     m_body->setText(markdown::toHtml(note.body, theme::uiFont(11), inkOnNote));
     m_card->setStyleSheet(QStringLiteral("#noteReadCard { background: %1; border-radius: 8px; }")
@@ -191,7 +218,8 @@ void NoteReadView::layoutCard()
     const int margin = theme::px(24);
     const int cardWidth = qMin(SplashScreen::kWidth, width() - 2 * margin);
     const int cardHeight = qMin(SplashScreen::kHeight, height() - 2 * margin);
-    const int textWidth = cardWidth - 2 * theme::px(20) - theme::px(10);
+    const int lockWidth = m_lock->isHidden() ? 0 : m_lock->width() + theme::px(8);
+    const int textWidth = cardWidth - 2 * theme::px(20) - theme::px(10) - lockWidth;
     const int contentHeight = 2 * theme::px(20) + m_title->heightForWidth(textWidth) + theme::px(12)
                               + m_body->heightForWidth(textWidth);
     const int scrollHeight = qMax(0, cardHeight - m_footer->sizeHint().height());

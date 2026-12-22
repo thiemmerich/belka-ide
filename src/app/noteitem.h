@@ -24,6 +24,7 @@ namespace belka::app {
 
 QStringList noteColorNames();
 QColor noteColorFor(const QString& name);
+void paintLockIcon(QPainter& painter, const QRectF& rect, const QColor& color);
 
 class NoteItem : public QWidget {
     Q_OBJECT

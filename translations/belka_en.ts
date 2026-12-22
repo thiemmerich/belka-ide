@@ -65,6 +65,10 @@
         <source>the terminal server is outdated; restart it to change the folder</source>
         <translation>the terminal server is outdated; restart it to change the folder</translation>
     </message>
+    <message>
+        <source>The terminal server is outdated. Restart it to lock post-its.</source>
+        <translation>The terminal server is outdated. Restart it to lock post-its.</translation>
+    </message>
 </context>
 <context>
     <name>BelkaErrors</name>
@@ -279,6 +283,10 @@
     <message>
         <source>gh is not logged in: run gh auth login</source>
         <translation>gh is not logged in: run gh auth login</translation>
+    </message>
+    <message>
+        <source>the person locked this post-it; agents cannot read or change it</source>
+        <translation>the person locked this post-it; agents cannot read or change it</translation>
     </message>
 </context>
 <context>
@@ -856,6 +864,14 @@
     <message>
         <source>%1 completed: %2</source>
         <translation>%1 completed: %2</translation>
+    </message>
+    <message>
+        <source>Lock for agents</source>
+        <translation>Lock for agents</translation>
+    </message>
+    <message>
+        <source>Agents cannot read or change this post-it. Do not use it to store passwords.</source>
+        <translation>Agents cannot read or change this post-it. Do not use it to store passwords.</translation>
     </message>
 </context>
 <context>
@@ -1789,6 +1805,10 @@ MIT license.</translation>
     <message>
         <source>(no title)</source>
         <translation>(no title)</translation>
+    </message>
+    <message>
+        <source>Locked for agents</source>
+        <translation>Locked for agents</translation>
     </message>
 </context>
 <context>

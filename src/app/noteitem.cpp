@@ -12,6 +12,7 @@
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPalette>
 
 #include <algorithm>
@@ -35,6 +36,8 @@ constexpr int kBadgeSize = 16;
 constexpr int kPencilSize = 18;
 constexpr int kPencilInset = 6;
 constexpr int kPencilReserve = kPencilSize + kPencilInset;
+constexpr int kLockSize = 12;
+constexpr int kLockGap = 4;
 
 struct NamedColor {
     const char* name;
@@ -148,6 +151,32 @@ QColor noteColorFor(const QString& name)
             return entry.color;
     }
     return palette()[0].color;
+}
+
+void paintLockIcon(QPainter& painter, const QRectF& rect, const QColor& color)
+{
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    const qreal width = rect.width();
+    const qreal stroke = std::max<qreal>(1.5, width * 0.12);
+    const qreal bodyTop = rect.top() + rect.height() * 0.45;
+    const qreal shackleSize = width * 0.6;
+    const QRectF shackle(rect.left() + (width - shackleSize) / 2 + stroke / 2, rect.top() + stroke / 2,
+                         shackleSize - stroke, shackleSize - stroke);
+
+    QPainterPath path;
+    path.moveTo(shackle.left(), bodyTop);
+    path.lineTo(shackle.left(), shackle.center().y());
+    path.arcTo(shackle, 180, -180);
+    path.lineTo(shackle.right(), bodyTop);
+    painter.setPen(QPen(color, stroke, Qt::SolidLine, Qt::RoundCap));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawPath(path);
+
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(color);
+    painter.drawRoundedRect(QRectF(rect.left(), bodyTop, width, rect.bottom() - bodyTop), 1.5, 1.5);
+    painter.restore();
 }
 
 NoteItem::NoteItem(const protocol::Note& note, QWidget* parent) : QWidget(parent), m_note(note)
@@ -279,8 +308,14 @@ void NoteItem::paintEvent(QPaintEvent*)
     const QString tags = m_note.tags.isEmpty() ? QString()
                                                : QStringLiteral("#") + m_note.tags.join(QStringLiteral("  #"));
     const qreal halfWidth = bodyWidth / 2.0 - kPadding;
-    painter.drawText(QRectF(kPadding, footerY, halfWidth, tagMetrics.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                     tagMetrics.elidedText(tags, Qt::ElideRight, qRound(halfWidth)));
+    const qreal lockShift = m_note.locked ? kLockSize + kLockGap : 0;
+    if (m_note.locked) {
+        const qreal lockTop = footerY + (tagMetrics.height() - kLockSize) / 2.0;
+        paintLockIcon(painter, QRectF(kPadding, lockTop, kLockSize, kLockSize), kInk);
+    }
+    painter.drawText(QRectF(kPadding + lockShift, footerY, halfWidth - lockShift, tagMetrics.height()),
+                     Qt::AlignLeft | Qt::AlignVCenter,
+                     tagMetrics.elidedText(tags, Qt::ElideRight, qRound(halfWidth - lockShift)));
 
     if (!m_ownerText.isEmpty()) {
         const qreal ownerRight = bodyWidth - kPadding;
