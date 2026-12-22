@@ -172,6 +172,9 @@ private:
 
 void TstIssuesView::listsOpenIssues()
 {
+#ifdef Q_OS_WIN
+    QSKIP("fake gh is a shell script");
+#endif
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     installFakeGh(dir.path());
@@ -192,6 +195,9 @@ void TstIssuesView::listsOpenIssues()
 
 void TstIssuesView::showsFirstIssueDetail()
 {
+#ifdef Q_OS_WIN
+    QSKIP("fake gh is a shell script");
+#endif
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     installFakeGh(dir.path());
@@ -211,6 +217,9 @@ void TstIssuesView::showsFirstIssueDetail()
 
 void TstIssuesView::createsPostItFromIssue()
 {
+#ifdef Q_OS_WIN
+    QSKIP("fake gh is a shell script");
+#endif
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     installFakeGh(dir.path());
@@ -252,6 +261,9 @@ void TstIssuesView::reloadsWhenTheFolderChanges_data()
 
 void TstIssuesView::reloadsWhenTheFolderChanges()
 {
+#ifdef Q_OS_WIN
+    QSKIP("fake gh is a shell script");
+#endif
     QFETCH(QString, slow);
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
@@ -293,6 +305,9 @@ void TstIssuesView::reloadsWhenTheFolderChanges()
 
 void TstIssuesView::showsThirdPartyTextAsPlainText()
 {
+#ifdef Q_OS_WIN
+    QSKIP("fake gh is a shell script");
+#endif
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     installFolderGh(dir.path());
@@ -325,6 +340,9 @@ void TstIssuesView::keepsTheIssueOnRefresh_data()
 
 void TstIssuesView::keepsTheIssueOnRefresh()
 {
+#ifdef Q_OS_WIN
+    QSKIP("fake gh is a shell script");
+#endif
     QFETCH(bool, fails);
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
