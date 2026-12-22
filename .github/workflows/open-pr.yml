@@ -1,0 +1,32 @@
+name: open-pr
+
+on:
+  push:
+    branches: ['release/v*', 'feat/**', 'fix/**', 'docs/**', 'chore/**']
+
+jobs:
+  open-pr:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ github.ref_name }}
+      SUBJECT: ${{ github.event.head_commit.message }}
+    steps:
+      - name: Open the pull request
+        run: |
+          case "$BRANCH" in
+            release/*) base=main; title="Release ${BRANCH#release/}" ;;
+            *) base=dev; title=$(printf '%s' "$SUBJECT" | head -n 1) ;;
+          esac
+          if [ "$(gh api "repos/$GH_REPO/compare/$base...$BRANCH" --jq .ahead_by)" = 0 ]; then
+            echo "Nothing to merge into $base"
+            exit 0
+          fi
+          if [ -z "$(gh pr list --base "$base" --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --base "$base" --head "$BRANCH" --title "$title" --body "Aberto pelo CI para que o dono do repositório possa aprovar."
+          fi

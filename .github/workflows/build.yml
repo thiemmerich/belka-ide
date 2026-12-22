@@ -3,6 +3,8 @@ name: build
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: ['release/v*'] # PR aberto pelo CI não dispara pull_request
   workflow_dispatch:
 
 jobs:

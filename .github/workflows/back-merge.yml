@@ -1,0 +1,41 @@
+name: back-merge
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: back-merge
+
+jobs:
+  back-merge:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Prepare the branch
+        id: prepare
+        run: scripts/back-merge.sh >> "$GITHUB_OUTPUT"
+      - name: Open the pull request
+        if: steps.prepare.outputs.branch != ''
+        env:
+          BRANCH: ${{ steps.prepare.outputs.branch }}
+          CONFLICT: ${{ steps.prepare.outputs.conflict }}
+        run: |
+          git push origin "$BRANCH"
+          body="Back-merge automático da \`main\` na \`dev\`. Use merge commit, nunca squash."
+          if [ "$CONFLICT" = true ]; then
+            body="$body
+
+          Há conflito com a \`dev\`: resolva nesta branch antes de aprovar."
+          fi
+          if [ -z "$(gh pr list --base dev --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --base dev --head "$BRANCH" --title "Back-merge main (${BRANCH#back-merge/})" --body "$body"
+          fi
