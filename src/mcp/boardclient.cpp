@@ -1,6 +1,7 @@
 #include "mcp/boardclient.h"
 
 #include "protocol/protocol.h"
+#include "protocol/winsecurity.h"
 
 #include <QJsonDocument>
 #include <QJsonValue>
@@ -25,6 +26,11 @@ bool BoardClient::identify(QString* error)
     m_socket.connectToServer(m_socketPath);
     if (!m_socket.waitForConnected(kConnectTimeoutMs)) {
         *error = QStringLiteral("server does not respond");
+        return false;
+    }
+    if (!protocol::serverOwnedByCurrentUser(m_socket)) {
+        m_socket.abort();
+        *error = QStringLiteral("belka-server pipe is owned by another user");
         return false;
     }
     const Reply reply = request(QStringLiteral("session.identify"),

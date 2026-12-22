@@ -57,6 +57,10 @@
         <source>connection to belka-server dropped</source>
         <translation>conexão com o belka-server caiu</translation>
     </message>
+    <message>
+        <source>belka-server pipe is owned by another user</source>
+        <translation>o pipe do belka-server pertence a outro usuário</translation>
+    </message>
 </context>
 <context>
     <name>BelkaErrors</name>
@@ -306,6 +310,10 @@
     <message>
         <source>usage: belka-server [--version | report --status ... | attach &lt;terminalId&gt;]</source>
         <translation>uso: belka-server [--version | report --status ... | attach &lt;terminalId&gt;]</translation>
+    </message>
+    <message>
+        <source>belka-server pipe is owned by another user</source>
+        <translation>o pipe do belka-server pertence a outro usuário</translation>
     </message>
 </context>
 <context>
