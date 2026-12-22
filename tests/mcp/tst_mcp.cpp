@@ -24,6 +24,16 @@ namespace {
 
 const QString kToken = QStringLiteral("tok");
 
+QJsonObject lockedObject(const QString& id, const QString& boardId, int queuePosition)
+{
+    return {{QStringLiteral("id"), id},
+            {QStringLiteral("boardId"), boardId},
+            {QStringLiteral("x"), 0},
+            {QStringLiteral("y"), 0},
+            {QStringLiteral("queuePosition"), queuePosition},
+            {QStringLiteral("locked"), true}};
+}
+
 QJsonObject noteObject(const QString& id, const QString& boardId, const QString& title, const QStringList& tags,
                        const QString& author = QStringLiteral("user"), const QString& assignee = {})
 {
@@ -227,7 +237,8 @@ private:
                                                             QStringLiteral("t7"), QStringLiteral("t3")),
                                                  noteObject(QStringLiteral("n3"), boardId, QStringLiteral("Orfão"), {},
                                                             QStringLiteral("user"), QStringLiteral("t9")),
-                                                 second, first}}});
+                                                 lockedObject(QStringLiteral("n4"), boardId, 0),
+                                                 second, first, lockedObject(QStringLiteral("q4"), boardId, 3)}}});
         }
         if (method == QLatin1String("state.snapshot")) {
             return resultReply(id, {{QStringLiteral("spaces"), QJsonArray()},
@@ -446,7 +457,7 @@ private slots:
         QVERIFY(instructions.contains(QStringLiteral("done_activity")));
         QVERIFY(instructions.contains(QStringLiteral("set_worktree")));
         QVERIFY(instructions.contains(QStringLiteral("clear_worktree")));
-        QVERIFY(instructions.size() < 2600);
+        QVERIFY(instructions.size() < 2800);
         for (const char* keyword : {"SendMessage", "FIM", "/clear", "list_agents", "read_agent", "prompt_agent", "open_agent",
                                     "stop_agent", "clear_agent", "dialog", "add_pr", "list_prs", "pr_failure"}) {
             QVERIFY2(instructions.contains(QString::fromUtf8(keyword)), keyword);
@@ -1015,10 +1026,41 @@ private slots:
         QCOMPARE(lines, (QStringList {
             QStringLiteral("[q1] Próximo · queue: 1 · no tags · assignee: nobody · author: user"),
             QStringLiteral("[q2] Depois · queue: 2 · feature · assignee: nobody · author: user"),
+            QStringLiteral("[q4] locked by the person · queue: 3"),
             QStringLiteral("[n1] Primeiro · bug · assignee: nobody · author: user"),
             QStringLiteral("[n2] Segundo · no tags · assignee: agent-belka-worker1 (you) · author: agent-belka-worker2"),
             QStringLiteral("[n3] Orfão · no tags · assignee: t9 · author: user"),
+            QStringLiteral("[n4] locked by the person"),
         }));
+    }
+
+    void listNotesWithTagHidesLockedNotes()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("list_notes"), {{QStringLiteral("tag"), QStringLiteral("feature")}}),
+        }, kToken);
+        const QString text = resultText(run.replyFor(1).value(QStringLiteral("result")).toObject());
+        QCOMPARE(text, QStringLiteral("[q2] Depois · queue: 2 · feature · assignee: nobody · author: user"));
+    }
+
+    void instructionsExplainLockedNotes()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            request(1, QStringLiteral("initialize"), {{QStringLiteral("protocolVersion"), QStringLiteral("2025-06-18")}}),
+            request(2, QStringLiteral("tools/list")),
+        }, kToken);
+        const QString instructions = run.replyFor(1).value(QStringLiteral("result")).toObject()
+                                         .value(QStringLiteral("instructions")).toString();
+        QVERIFY(instructions.contains(QStringLiteral("locked by the person")));
+        QVERIFY(instructions.contains(QStringLiteral("cannot read or change")));
+        QVERIFY(instructions.contains(QStringLiteral("stop and tell the person")));
+        const QJsonArray tools = run.replyFor(2).value(QStringLiteral("result")).toObject()
+                                     .value(QStringLiteral("tools")).toArray();
+        for (const QJsonValue& value : tools) {
+            if (value.toObject().value(QStringLiteral("name")).toString() == QLatin1String("list_notes")) {
+                QVERIFY(value.toObject().value(QStringLiteral("description")).toString().contains(QStringLiteral("locked by the person")));
+            }
+        }
     }
 
     void listNotesOutsideQueueHasNoFila()
