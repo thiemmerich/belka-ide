@@ -41,6 +41,7 @@ private:
     QString m_noteId;
     QWidget* m_card = nullptr;
     QLabel* m_title = nullptr;
+    QWidget* m_lock = nullptr;
     QLabel* m_body = nullptr;
     QWidget* m_footer = nullptr;
     QScrollArea* m_scroll = nullptr;
