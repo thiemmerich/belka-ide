@@ -105,8 +105,13 @@ bool hasPermissionDialog(const QStringList& lines)
 
 bool hasTrustDialog(const QStringList& lines)
 {
+    bool sawQuestion = false;
     for (const QString& line : lines) {
         if (line.contains(QLatin1String("Do you trust the files in this folder?")))
+            return true;
+        if (line.trimmed() == QLatin1String("Trust this folder?"))
+            sawQuestion = true;
+        else if (sawQuestion && line.contains(QLatin1String("Yes, I trust this folder")))
             return true;
     }
     return false;
@@ -302,7 +307,11 @@ bool bypassFlagIn(const QStringList& command)
 
 QStringList screenTail(const QStringList& screenLines)
 {
-    return screenLines.mid(qMax<qsizetype>(0, screenLines.size() - 15));
+    qsizetype end = screenLines.size();
+    while (end > 0 && screenLines.at(end - 1).trimmed().isEmpty())
+        --end;
+    const qsizetype first = qMax<qsizetype>(0, end - 15);
+    return screenLines.mid(first, end - first);
 }
 
 QString blockedReasonFromScreen(const QStringList& screenLines)
@@ -345,7 +354,7 @@ AgentTracker::Update AgentTracker::observe(const QString& processName, const QSt
 
     const protocol::Status fromScreen = statusFromScreen(screenLines, now);
     const bool reportIsFresh = m_reported != protocol::Status::Unknown && m_reportedAt.secsTo(now) < kReportWindowSeconds;
-    m_status = reportIsFresh ? m_reported : fromScreen;
+    m_status = reportIsFresh && fromScreen != protocol::Status::Blocked ? m_reported : fromScreen;
     m_blockedReason = m_status == protocol::Status::Blocked ? blockedReasonFromScreen(screenLines) : QString();
 
     return {m_agent, m_status, m_blockedReason};

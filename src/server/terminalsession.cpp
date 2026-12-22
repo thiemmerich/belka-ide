@@ -205,7 +205,7 @@ void TerminalSession::observe(const QDateTime& now)
     QString agent = update.agent;
     protocol::Status status = update.status;
     QString blockedReason = update.blockedReason;
-    if (m_reportedAt.isValid() && m_reportedAt.msecsTo(now) < kReportWindowMs) {
+    if (blockedReason.isEmpty() && m_reportedAt.isValid() && m_reportedAt.msecsTo(now) < kReportWindowMs) {
         status = m_reportedStatus;
         if (agent.isEmpty()) {
             agent = QStringLiteral("claude");

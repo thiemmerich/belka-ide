@@ -66,7 +66,7 @@ Terminal { "id": "t3", "spaceId": "s1", "name": "claude", "cwd": "/home/user/src
 - Ids são gerados pelo servidor (`s<n>`, `t<n>`) e nunca reaproveitados, mesmo depois de reiniciar (o contador fica no banco).
 - `agent` é `null` em terminal de shell; vira `"claude"` quando a detecção acha o Claude Code em primeiro plano.
 - `status` é `"unknown"` quando `agent` é `null`.
-- `blockedReason` diz por que o agente está `blocked` pela tela: `"permission"` é o diálogo de permissão (só a pessoa responde, na janela do terminal); `"trust"` é a pergunta do Claude Code sobre confiar na pasta, que a janela pode responder com o botão Confiar. Vazio em qualquer outro status. Muda sem trocar o `status`: nesse caso sai `terminal.updated`.
+- `blockedReason` diz por que o agente está `blocked` pela tela: `"permission"` é o diálogo de permissão (só a pessoa responde, na janela do terminal); `"trust"` é a pergunta do Claude Code sobre confiar na pasta, que a janela pode responder com o botão Confiar. O diálogo visto na tela vale mais que o status informado por hook. Vazio em qualquer outro status. Muda sem trocar o `status`: nesse caso sai `terminal.updated`.
 - `foregroundCwd` é a pasta atual do processo em primeiro plano (muda com `cd`); `cwd` é a pasta em que o terminal foi criado. A janela usa `foregroundCwd` quando houver.
 - `alive: false` quando o processo do terminal terminou (fica na lista até ser fechado, com `exitCode`).
 
