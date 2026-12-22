@@ -5,6 +5,8 @@
 #include <QJsonDocument>
 #include <QStandardPaths>
 
+#include "protocol/winsecurity.h"
+
 namespace belka::protocol {
 
 namespace {
@@ -163,6 +165,9 @@ QString defaultSocketPath()
     if (!overridePath.isEmpty())
         return overridePath;
 #ifdef Q_OS_WIN
+    const QString sid = currentUserSid();
+    if (!sid.isEmpty())
+        return QStringLiteral("belka-") + sid;
     const QString user = qEnvironmentVariable("USERNAME");
     return QStringLiteral("belka-") + (user.isEmpty() ? QStringLiteral("user") : user);
 #else
