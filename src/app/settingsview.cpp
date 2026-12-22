@@ -160,7 +160,7 @@ QWidget* islandSeparator()
 {
     auto* holder = new QWidget;
     auto* layout = new QHBoxLayout(holder);
-    layout->setContentsMargins(6, 0, 6, 0);
+    layout->setContentsMargins(theme::px(6), 0, theme::px(6), 0);
     layout->setSpacing(0);
     auto* line = new QWidget;
     line->setObjectName(QStringLiteral("settingsSeparator"));
@@ -208,7 +208,7 @@ QWidget* snippetBlock(const QString& description, const QString& text, QWidget* 
     auto* block = new QWidget(parent);
     auto* layout = new QVBoxLayout(block);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(8);
+    layout->setSpacing(theme::px(8));
 
     auto* label = new QLabel(description, block);
     label->setWordWrap(true);
@@ -376,8 +376,8 @@ QFrame* makeSegmentedControl(QWidget* parent)
     segmented->setStyleSheet(QStringLiteral(
         "QFrame#segmentedControl { border: 1px solid #43454A; border-radius: 4px; }"));
     auto* layout = new QHBoxLayout(segmented);
-    layout->setContentsMargins(2, 2, 2, 2);
-    layout->setSpacing(2);
+    layout->setContentsMargins(theme::px(2), theme::px(2), theme::px(2), theme::px(2));
+    layout->setSpacing(theme::px(2));
     return segmented;
 }
 
@@ -653,7 +653,7 @@ QWidget* SettingsView::buildAppearancePage()
     auto* swatches = new QWidget(page);
     auto* swatchLayout = new QHBoxLayout(swatches);
     swatchLayout->setContentsMargins(0, 0, 0, 0);
-    swatchLayout->setSpacing(6);
+    swatchLayout->setSpacing(theme::px(6));
     auto* accentGroup = new QButtonGroup(page);
     accentGroup->setExclusive(true);
     const struct {
@@ -725,7 +725,7 @@ QWidget* SettingsView::buildServerPage()
     auto* page = new QWidget;
     auto* root = new QVBoxLayout(page);
     root->setContentsMargins(theme::px(kMargin), theme::px(kMargin), theme::px(kMargin), theme::px(kMargin));
-    root->setSpacing(12);
+    root->setSpacing(theme::px(12));
 
     auto* grid = new CardGrid(page);
     root->addWidget(grid);
@@ -803,7 +803,7 @@ QWidget* SettingsView::buildAgentsPage()
     auto* page = new QWidget;
     auto* root = new QVBoxLayout(page);
     root->setContentsMargins(theme::px(kMargin), theme::px(kMargin), theme::px(kMargin), theme::px(kMargin));
-    root->setSpacing(12);
+    root->setSpacing(theme::px(12));
 
     auto* grid = new CardGrid(page);
     root->addWidget(grid);
@@ -831,7 +831,7 @@ QWidget* SettingsView::buildAgentsPage()
     m_agentRows = new QWidget(page);
     auto* agentRowsLayout = new QVBoxLayout(m_agentRows);
     agentRowsLayout->setContentsMargins(0, 0, 0, 0);
-    agentRowsLayout->setSpacing(6);
+    agentRowsLayout->setSpacing(theme::px(6));
     statusCard->addWidget(m_agentRows);
     if (m_backend) {
         const auto refreshWhenVisible = [this] {
