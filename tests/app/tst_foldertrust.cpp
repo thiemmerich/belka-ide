@@ -35,6 +35,15 @@ private slots:
         QCOMPARE(nextTrustStep(fixture("claude-blocked.txt")), TrustStep::None);
         QCOMPARE(nextTrustStep(QString()), TrustStep::None);
     }
+    void trustTextAboveAnotherDialogDoesNothing()
+    {
+        const QString permission = QStringLiteral("\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n Esc to cancel");
+        const QString warning = QStringLiteral("\n ❯ 1. No, exit\n   2. Yes, I accept\n\n Enter to confirm · Esc to cancel");
+        for (const char* name : {"claude-trust.txt", "claude-trust-menu.txt"}) {
+            QCOMPARE(nextTrustStep(fixture(name) + permission), TrustStep::None);
+            QCOMPARE(nextTrustStep(fixture(name) + warning), TrustStep::None);
+        }
+    }
 };
 
 QTEST_GUILESS_MAIN(TestFolderTrust)
