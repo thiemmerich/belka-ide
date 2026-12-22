@@ -22,6 +22,10 @@ QStringList agentKinds()
 
 QString defaultFolder(const model::Snapshot& snapshot, const QString& workspaceId)
 {
+    for (const model::Workspace& workspace : snapshot.workspaces) {
+        if (workspace.id == workspaceId && !workspace.cwd.isEmpty())
+            return workspace.cwd;
+    }
     for (const model::Agent& agent : snapshot.agentsIn(workspaceId)) {
         if (!agent.cwd.isEmpty())
             return agent.cwd;

@@ -181,6 +181,17 @@ QString defaultSocketPath()
 #endif
 }
 
+QString legacySocketPath()
+{
+#ifdef Q_OS_WIN
+    const QString user = qEnvironmentVariable("USERNAME");
+    const QString legacy = QStringLiteral("belka-") + (user.isEmpty() ? QStringLiteral("user") : user);
+    if (qEnvironmentVariableIsEmpty("BELKA_SOCKET_PATH") && legacy != defaultSocketPath())
+        return legacy;
+#endif
+    return {};
+}
+
 QString defaultDataDir()
 {
     const QString overrideDir = qEnvironmentVariable("BELKA_DATA_DIR");

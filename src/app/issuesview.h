@@ -56,6 +56,7 @@ private:
     void buildUi();
     void resetContents();
     void loadIssues();
+    void finishListing();
     void reportListFailure(const QString& cwd, bool missing, const QString& message);
     void showListError(const QString& text);
     void applyIssues(const QList<IssueEntry>& issues);

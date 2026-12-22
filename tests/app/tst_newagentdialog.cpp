@@ -36,6 +36,7 @@ class TstNewAgentDialog : public QObject {
 
 private slots:
     void defaultFolderUsesFirstAgentCwd();
+    void defaultFolderPrefersTheSpaceFolder();
     void defaultFolderFallsBackToHome();
     void agentKindsIncludeClaudeFirst();
     void plainTerminalIsFirstAndDefault();
@@ -59,6 +60,21 @@ void TstNewAgentDialog::defaultFolderUsesFirstAgentCwd()
     mine.cwd = QStringLiteral("/work/app");
     snapshot.agents = {other, noCwd, mine};
     QCOMPARE(newagent::defaultFolder(snapshot, QStringLiteral("w1")), QStringLiteral("/work/app"));
+}
+
+void TstNewAgentDialog::defaultFolderPrefersTheSpaceFolder()
+{
+    model::Snapshot snapshot;
+    model::Workspace space;
+    space.id = QStringLiteral("w1");
+    space.cwd = QStringLiteral("/work/new");
+    snapshot.workspaces = {space};
+    model::Agent agent;
+    agent.paneId = QStringLiteral("w1:p1");
+    agent.workspaceId = QStringLiteral("w1");
+    agent.cwd = QStringLiteral("/work/old");
+    snapshot.agents = {agent};
+    QCOMPARE(newagent::defaultFolder(snapshot, QStringLiteral("w1")), QStringLiteral("/work/new"));
 }
 
 void TstNewAgentDialog::defaultFolderFallsBackToHome()

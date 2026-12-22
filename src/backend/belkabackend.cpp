@@ -432,7 +432,8 @@ bool isServerOutdated(const QJsonObject& serverInfo, const QString& localExecuta
     return !server.exists() || server.lastModified() < local.lastModified();
 }
 
-BelkaBackend::BelkaBackend(QObject* parent) : AgentBackend(parent), m_socket(new QLocalSocket(this))
+BelkaBackend::BelkaBackend(QObject* parent, const QString& legacySocketPath)
+    : AgentBackend(parent), m_socket(new QLocalSocket(this)), m_legacySocketPath(legacySocketPath)
 {
     m_retryTimer.setSingleShot(true);
     connect(&m_retryTimer, &QTimer::timeout, this, &BelkaBackend::connectSocket);
@@ -941,15 +942,22 @@ void BelkaBackend::connectSocket()
     if (m_socket->state() != QLocalSocket::UnconnectedState) {
         return;
     }
-    m_socket->connectToServer(protocol::defaultSocketPath());
+    m_socket->connectToServer(m_onLegacySocket ? m_legacySocketPath : protocol::defaultSocketPath());
 }
 
 void BelkaBackend::handleConnected()
 {
     if (!protocol::serverOwnedByCurrentUser(*m_socket)) {
         m_socket->abort();
-        emit errorOccurred(QCoreApplication::translate("BelkaBackend", "belka-server pipe is owned by another user"));
+        if (!m_warned) {
+            m_warned = true;
+            emit errorOccurred(QCoreApplication::translate("BelkaBackend", "belka-server pipe is owned by another user"));
+        }
+        handleConnectFailed();
         return;
+    }
+    if (m_onLegacySocket) {
+        qputenv("BELKA_SOCKET_PATH", m_legacySocketPath.toLocal8Bit());
     }
     m_connected = true;
     m_warned = false;
@@ -990,6 +998,10 @@ void BelkaBackend::handleDisconnected()
         return;
     }
     m_connected = false;
+    if (m_onLegacySocket) {
+        m_onLegacySocket = false;
+        qunsetenv("BELKA_SOCKET_PATH");
+    }
     m_pending.clear();
     failPending();
     emit connectedChanged(false);
@@ -1005,6 +1017,11 @@ void BelkaBackend::handleSocketError()
 
 void BelkaBackend::handleConnectFailed()
 {
+    m_onLegacySocket = !m_onLegacySocket && !m_legacySocketPath.isEmpty();
+    if (m_onLegacySocket) {
+        m_retryTimer.start(0);
+        return;
+    }
     if (!m_lastLaunch.isValid() || m_lastLaunch.elapsed() >= kLaunchGapMs) {
         m_lastLaunch.start();
 #ifdef Q_OS_WIN
