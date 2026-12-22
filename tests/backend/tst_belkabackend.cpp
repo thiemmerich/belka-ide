@@ -190,6 +190,8 @@ private slots:
     void restartTerminalRevivesDeadTerminal();
     void agentCwdFollowsForegroundDirectory();
     void configureSpaceUpdatesWorkspacePatterns();
+    void configureSpaceChangesTheWorkspaceFolder();
+    void configureSpaceFailsWhenTheServerIgnoresTheFolder();
     void notesRoundTripThroughServer();
     void outdatedRuleFollowsBinaryAndStart();
     void outdatedServerIsReportedOnceAndHintsUnknownMethods_data();
@@ -432,13 +434,55 @@ void TstBelkaBackend::configureSpaceUpdatesWorkspacePatterns()
     createSpaceThrough(*fixture.agentBackend, fixture.workDir, spaceId);
 
     bool configured = false;
-    fixture.agentBackend->configureSpace(spaceId, {QStringLiteral(".worktrees/*/*")},
+    fixture.agentBackend->configureSpace(spaceId, {QStringLiteral(".worktrees/*/*")}, QString(),
                                          [&configured](bool ok, const QString&, const QString&) { configured = ok; });
     QTRY_VERIFY(configured);
     QTRY_COMPARE(fixture.agentBackend->snapshot().workspaces.first().worktreePatterns.size(), 1);
     const model::Workspace& workspace = fixture.agentBackend->snapshot().workspaces.first();
     QCOMPARE(workspace.worktreePatterns.first(), QStringLiteral(".worktrees/*/*"));
     QCOMPARE(workspace.cwd, fixture.workDir);
+}
+
+void TstBelkaBackend::configureSpaceChangesTheWorkspaceFolder()
+{
+    Fixture fixture;
+    QVERIFY(fixture.started);
+    QTRY_VERIFY(fixture.agentBackend->isConnected());
+    QString spaceId;
+    createSpaceThrough(*fixture.agentBackend, fixture.workDir, spaceId);
+    const QString moved = fixture.workDir + QStringLiteral("/moved");
+    QVERIFY(QDir().mkpath(moved));
+
+    bool configured = false;
+    fixture.agentBackend->configureSpace(spaceId, {}, moved,
+                                         [&configured](bool ok, const QString&, const QString&) { configured = ok; });
+    QTRY_VERIFY(configured);
+    QTRY_COMPARE(fixture.agentBackend->snapshot().workspaces.first().cwd, moved);
+}
+
+void TstBelkaBackend::configureSpaceFailsWhenTheServerIgnoresTheFolder()
+{
+    QTemporaryDir dir;
+    const QString socketPath = dir.path() + QStringLiteral("/fake.sock");
+    qputenv("BELKA_SOCKET_PATH", socketPath.toLocal8Bit());
+    FakeServer fake(socketPath, QJsonObject {{QStringLiteral("version"), QStringLiteral("0.1.0")}});
+
+    backend::BelkaBackend agentBackend;
+    agentBackend.start();
+    QTRY_VERIFY(agentBackend.isConnected());
+
+    bool finished = false;
+    bool succeeded = true;
+    QString message;
+    agentBackend.configureSpace(QStringLiteral("s1"), {}, dir.path(),
+                                [&](bool ok, const QString&, const QString& error) {
+                                    finished = true;
+                                    succeeded = ok;
+                                    message = error;
+                                });
+    QTRY_VERIFY(finished);
+    QVERIFY(!succeeded);
+    QVERIFY(message.contains(QStringLiteral("outdated")));
 }
 
 void TstBelkaBackend::notesRoundTripThroughServer()

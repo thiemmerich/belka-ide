@@ -1,6 +1,9 @@
 #include "app/spaceconfigdialog.h"
 
 #include <QDir>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
 #include <QFileInfo>
 #include <QListWidget>
 #include <QProcess>
@@ -47,6 +50,8 @@ private slots:
     void initTestCase();
     void patternsAreTrimmedAndBlankLinesDropped();
     void previewListsLinkedWorktreesOfPatterns();
+    void saveFollowsTheTypedFolder();
+    void previewFollowsTheTypedFolder();
 };
 
 void TstSpaceConfigDialog::initTestCase()
@@ -69,6 +74,45 @@ void TstSpaceConfigDialog::previewListsLinkedWorktreesOfPatterns()
     QVERIFY(preview != nullptr);
     QTRY_VERIFY(preview->count() == 1 && preview->item(0)->text().startsWith(QStringLiteral("outra/Pacote")));
     QVERIFY(preview->item(0)->text().contains(QStringLiteral("feat")));
+}
+
+void TstSpaceConfigDialog::saveFollowsTheTypedFolder()
+{
+    const QString other = m_dir.path() + QStringLiteral("/other");
+    QVERIFY(QDir().mkpath(other));
+    SpaceConfigDialog dialog(m_dir.path() + QStringLiteral("/gone"), {});
+    auto* edit = dialog.findChild<QLineEdit*>(QStringLiteral("spaceFolderEdit"));
+    auto* error = dialog.findChild<QLabel*>(QStringLiteral("spaceFolderError"));
+    auto* save = dialog.findChild<QPushButton*>(QStringLiteral("primary"));
+    QVERIFY(edit && error && save);
+    QVERIFY(save->isEnabled());
+    QVERIFY(error->isHidden());
+
+    edit->setText(m_dir.path() + QStringLiteral("/nowhere"));
+    QVERIFY(!save->isEnabled());
+    QVERIFY(!error->isHidden());
+
+    edit->setText(QStringLiteral("relative"));
+    QVERIFY(!save->isEnabled());
+
+    edit->setText(QStringLiteral("  ") + other + QStringLiteral("/ "));
+    QVERIFY(save->isEnabled());
+    QVERIFY(error->isHidden());
+    QCOMPARE(dialog.folder(), other);
+}
+
+void TstSpaceConfigDialog::previewFollowsTheTypedFolder()
+{
+    const QString space = m_dir.path() + QStringLiteral("/typed");
+    makeBaseWithWorktree(space + QStringLiteral("/Base"), space + QStringLiteral("/outra/Pacote"));
+    SpaceConfigDialog dialog(m_dir.path(), {QStringLiteral("outra/*")});
+    dialog.findChild<QLineEdit*>(QStringLiteral("spaceFolderEdit"))->setText(space);
+    auto* preview = dialog.findChild<QListWidget*>();
+    QTRY_VERIFY(preview->count() == 1 && preview->item(0)->text().startsWith(QStringLiteral("outra/Pacote")));
+    bool helpUpdated = false;
+    for (const QLabel* label : dialog.findChildren<QLabel*>())
+        helpUpdated = helpUpdated || label->text().contains(QStringLiteral("../typed-wt/"));
+    QVERIFY(helpUpdated);
 }
 
 QTEST_MAIN(TstSpaceConfigDialog)

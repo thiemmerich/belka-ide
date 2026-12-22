@@ -61,6 +61,10 @@
         <source>belka-server pipe is owned by another user</source>
         <translation>belka-server pipe is owned by another user</translation>
     </message>
+    <message>
+        <source>the terminal server is outdated; restart it to change the folder</source>
+        <translation>the terminal server is outdated; restart it to change the folder</translation>
+    </message>
 </context>
 <context>
     <name>BelkaErrors</name>
@@ -1637,14 +1641,6 @@
         <translation>Failed to create %1: %2</translation>
     </message>
     <message>
-        <source>Space patterns saved</source>
-        <translation>Space patterns saved</translation>
-    </message>
-    <message>
-        <source>Failed to save the patterns: %1</source>
-        <translation>Failed to save the patterns: %1</translation>
-    </message>
-    <message>
         <source>No space</source>
         <translation>No space</translation>
     </message>
@@ -1669,6 +1665,14 @@ MIT license.</translation>
     <message>
         <source>The agent of this PR is no longer open</source>
         <translation>The agent of this PR is no longer open</translation>
+    </message>
+    <message>
+        <source>Space settings saved</source>
+        <translation>Space settings saved</translation>
+    </message>
+    <message>
+        <source>Failed to save the space settings: %1</source>
+        <translation>Failed to save the space settings: %1</translation>
     </message>
 </context>
 <context>
@@ -2598,6 +2602,22 @@ MIT license.</translation>
     <message>
         <source>No worktree found</source>
         <translation>No worktree found</translation>
+    </message>
+    <message>
+        <source>Space folder</source>
+        <translation>Space folder</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Choose…</translation>
+    </message>
+    <message>
+        <source>Issues and new terminals use this folder. Terminals already open stay where they are.</source>
+        <translation>Issues and new terminals use this folder. Terminals already open stay where they are.</translation>
+    </message>
+    <message>
+        <source>This folder does not exist</source>
+        <translation>This folder does not exist</translation>
     </message>
 </context>
 <context>

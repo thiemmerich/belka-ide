@@ -37,7 +37,8 @@ public:
     void createSpace(const QString& name, const QString& cwd, Done done) override;
     void renameSpace(const QString& workspaceId, const QString& name, Done done) override;
     bool supportsSpaceConfig() const override;
-    void configureSpace(const QString& workspaceId, const QStringList& worktreePatterns, Done done) override;
+    void configureSpace(const QString& workspaceId, const QStringList& worktreePatterns, const QString& cwd,
+                        Done done) override;
     void createTerminal(const QString& workspaceId, const QString& name, const QString& cwd,
                         const QString& agentKind, Done done) override;
     void renameTerminal(const QString& paneId, const QString& name, Done done) override;

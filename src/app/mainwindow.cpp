@@ -1057,12 +1057,15 @@ void MainWindow::configureSpace(const QString& workspaceId)
     }
     if (!workspace)
         return;
-    SpaceConfigDialog dialog(workspace->cwd, workspace->worktreePatterns, this);
+    const QString cwd = workspace->cwd;
+    SpaceConfigDialog dialog(cwd, workspace->worktreePatterns, this);
     if (dialog.exec() != QDialog::Accepted)
         return;
-    m_backend->configureSpace(workspaceId, dialog.patterns(), [this](bool ok, const QString&, const QString& error) {
-        showStatus(ok ? tr("Space patterns saved")
-                                    : tr("Failed to save the patterns: %1").arg(error),
+    const QString folder = dialog.folder() == QDir::cleanPath(cwd) ? QString() : dialog.folder();
+    m_backend->configureSpace(workspaceId, dialog.patterns(), folder,
+                              [this](bool ok, const QString&, const QString& error) {
+        showStatus(ok ? tr("Space settings saved")
+                                    : tr("Failed to save the space settings: %1").arg(error),
                                  kStatusMessageMs);
     });
 }
