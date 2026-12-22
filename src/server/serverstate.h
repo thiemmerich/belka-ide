@@ -38,6 +38,7 @@ struct NotePatch {
     std::optional<QString> assignee;
     std::optional<QStringList> tags;
     std::optional<QStringList> links;
+    std::optional<bool> locked;
 };
 
 struct Problem {
@@ -113,6 +114,8 @@ public:
     Result<Empty> clearAgent(const QString& terminalId);
     QString noteBoard(const QString& noteId) const;
     QString undoBoard(const QString& undoToken) const;
+    bool noteLocked(const QString& noteId) const;
+    bool undoLocked(const QString& undoToken) const;
     void setUndoWindowMs(int milliseconds);
 
     Result<QList<protocol::Activity>> listActivities(const QString& spaceId) const;

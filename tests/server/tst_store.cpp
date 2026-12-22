@@ -25,6 +25,8 @@ private slots:
     void migratesNotesWithoutDoneAtAsActive();
     void keepsDoneNotesAcrossReopen();
     void keepsPullRequestsSplitByStateAndReopened();
+void keepsLockedNoteAcrossReopen();
+void migratesNotesWithoutLockedAsUnlocked();
     void keepsOneRowPerReferenceInSpace();
     void deletesPullRequestsOfSpaceAndClearsTerminal();
     void keepsPullRequestHeadOid();
@@ -158,6 +160,64 @@ void TstStore::keepsNotesAndWriteGeneralPermissionAcrossReopen()
 
     QVERIFY(reopened.deleteNote(QStringLiteral("n1")));
     QVERIFY(!reopened.loadNote(QStringLiteral("n1")).has_value());
+}
+
+void TstStore::keepsLockedNoteAcrossReopen()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    {
+        Store store(dir.path());
+        QVERIFY(store.isOpen());
+        belka::protocol::Note note;
+        note.id = QStringLiteral("n1");
+        note.boardId = QStringLiteral("s1");
+        note.title = QStringLiteral("segredo");
+        note.author = QStringLiteral("user");
+        note.createdAt = QStringLiteral("2026-12-22T10:00:00.000Z");
+        note.updatedAt = note.createdAt;
+        note.locked = true;
+        QVERIFY(store.saveNote(note));
+        note.id = QStringLiteral("n2");
+        note.title = QStringLiteral("aberto");
+        note.locked = false;
+        QVERIFY(store.saveNote(note));
+    }
+    Store reopened(dir.path());
+    QVERIFY(reopened.loadNote(QStringLiteral("n1"))->locked);
+    QVERIFY(!reopened.loadNote(QStringLiteral("n2"))->locked);
+}
+
+void TstStore::migratesNotesWithoutLockedAsUnlocked()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString connection = QStringLiteral("schema-v3-without-locked");
+    {
+        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connection);
+        db.setDatabaseName(dir.path() + QStringLiteral("/belka.db"));
+        QVERIFY(db.open());
+        QSqlQuery query(db);
+        QVERIFY(query.exec(QStringLiteral("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")));
+        QVERIFY(query.exec(QStringLiteral("INSERT INTO meta (key, value) VALUES ('schema_version', '3')")));
+        QVERIFY(query.exec(QStringLiteral("CREATE TABLE notes (id TEXT PRIMARY KEY, board_id TEXT NOT NULL, "
+                                          "title TEXT NOT NULL, body TEXT NOT NULL, color TEXT NOT NULL, "
+                                          "tags_json TEXT NOT NULL, author TEXT NOT NULL, assignee TEXT NOT NULL, "
+                                          "links_json TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, "
+                                          "created_at TEXT NOT NULL, updated_at TEXT NOT NULL, "
+                                          "queue_position INTEGER NOT NULL DEFAULT 0, done_at TEXT, done_by TEXT)")));
+        QVERIFY(query.exec(QStringLiteral("INSERT INTO notes VALUES ('n1', 's1', 'antiga', '', 'yellow', '[]', 'user', "
+                                          "'', '[]', 10, 20, '2026-12-01T10:00:00.000Z', '2026-12-01T10:00:00.000Z', 0, "
+                                          "NULL, NULL)")));
+    }
+    QSqlDatabase::removeDatabase(connection);
+
+    Store store(dir.path());
+    QVERIFY(store.isOpen());
+    const std::optional<belka::protocol::Note> note = store.loadNote(QStringLiteral("n1"));
+    QVERIFY(note.has_value());
+    QCOMPARE(note->title, QStringLiteral("antiga"));
+    QVERIFY(!note->locked);
 }
 
 void TstStore::keepsActivitiesAcrossReopen()

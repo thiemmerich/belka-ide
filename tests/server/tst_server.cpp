@@ -387,6 +387,11 @@ private slots:
     void queueUndoLeavesQueue();
     void queueIsRefusedForAgents();
     void noteUpdateIgnoresQueuePosition();
+void lockedNoteIsRedactedForAgents();
+void lockedNoteRefusesAgentActions();
+void lockedFieldIsWindowOnly();
+void lockedEventsAreRedactedForAgents();
+void lockedNoteRefusesTerminalManager();
     void worktreeSetValidatesPath();
     void worktreeSetRepeatUpdatesBase();
     void worktreeTwoOnSameTerminal();
@@ -1043,6 +1048,222 @@ void TstServer::noteCreateListUpdateMove()
     QCOMPARE(moved.value(QStringLiteral("x")).toInt(), 40);
     QCOMPARE(moved.value(QStringLiteral("y")).toInt(), 12);
     QCOMPARE(moved.value(QStringLiteral("title")).toString(), QStringLiteral("Revisar PR 2"));
+}
+
+namespace {
+
+bool mentionsAny(const QJsonObject& object, const QStringList& needles)
+{
+    const QByteArray json = QJsonDocument(object).toJson(QJsonDocument::Compact);
+    for (const QString& needle : needles) {
+        if (json.contains(needle.toUtf8())) {
+            return true;
+        }
+    }
+    return false;
+}
+
+const QStringList kLockedSecrets {QStringLiteral("titulo-secreto"), QStringLiteral("corpo-secreto"),
+                                  QStringLiteral("tag-secreta"), QStringLiteral("https://segredo.example"),
+                                  QStringLiteral("responsavel-secreto")};
+
+QJsonObject secretNote(TestClient& client, const QString& boardId, const QString& title)
+{
+    const QJsonObject created = resultOf(client.request(
+        QStringLiteral("note.create"),
+        {{QStringLiteral("boardId"), boardId},
+         {QStringLiteral("title"), title},
+         {QStringLiteral("body"), QStringLiteral("corpo-secreto")},
+         {QStringLiteral("tags"), QJsonArray {QStringLiteral("tag-secreta")}},
+         {QStringLiteral("links"), QJsonArray {QStringLiteral("https://segredo.example")}},
+         {QStringLiteral("assignee"), QStringLiteral("responsavel-secreto")}}));
+    return created;
+}
+
+QJsonObject setNoteLocked(TestClient& client, const QString& noteId, bool locked)
+{
+    return client.request(QStringLiteral("note.update"),
+                          {{QStringLiteral("noteId"), noteId}, {QStringLiteral("locked"), locked}});
+}
+
+QJsonObject eventData(const TestClient& client, const QString& name, const QString& key, const QString& id)
+{
+    for (const QJsonObject& event : client.events()) {
+        const QJsonObject data = event.value(QStringLiteral("data")).toObject();
+        if (event.value(QStringLiteral("event")).toString() == name && data.value(key).toString() == id) {
+            return data;
+        }
+    }
+    return {};
+}
+
+}
+
+void TstServer::lockedNoteIsRedactedForAgents()
+{
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
+    Harness harness;
+    TestClient control(harness.socketPath);
+    const QString space = createSpace(control, harness);
+    const Spawned agentTerminal = spawnAgentTerminal(control, harness, space, QStringLiteral("lk"));
+    const QString noteId = secretNote(control, space, QStringLiteral("titulo-secreto")).value(QStringLiteral("id")).toString();
+    const QString doneId = secretNote(control, space, QStringLiteral("titulo-secreto")).value(QStringLiteral("id")).toString();
+    QVERIFY(resultOf(setNoteLocked(control, noteId, true)).value(QStringLiteral("locked")).toBool());
+    QVERIFY(resultOf(setNoteLocked(control, doneId, true)).value(QStringLiteral("locked")).toBool());
+    QVERIFY(control.request(QStringLiteral("note.done"), {{QStringLiteral("noteId"), doneId}}).contains(QStringLiteral("result")));
+
+    TestClient agent(harness.socketPath);
+    QVERIFY(identify(agent, agentTerminal.token).contains(QStringLiteral("result")));
+    const QJsonObject listed = resultOf(agent.request(QStringLiteral("note.list"), {{QStringLiteral("boardId"), space}}));
+    QVERIFY(!mentionsAny(listed, kLockedSecrets));
+    QCOMPARE(listed.value(QStringLiteral("notes")).toArray().size(), 1);
+    const QJsonObject redacted = listed.value(QStringLiteral("notes")).toArray().first().toObject();
+    QCOMPARE(redacted.value(QStringLiteral("id")).toString(), noteId);
+    QVERIFY(redacted.value(QStringLiteral("locked")).toBool());
+    QCOMPARE(redacted.value(QStringLiteral("boardId")).toString(), space);
+    QVERIFY(!redacted.contains(QStringLiteral("author")));
+    QVERIFY(!redacted.contains(QStringLiteral("doneBy")));
+
+    const QJsonObject doneListed = resultOf(agent.request(QStringLiteral("note.listDone"), {{QStringLiteral("boardId"), space}}));
+    QVERIFY(!mentionsAny(doneListed, kLockedSecrets));
+    QCOMPARE(doneListed.value(QStringLiteral("notes")).toArray().size(), 1);
+
+    QVERIFY(!resultOf(setNoteLocked(control, noteId, false)).value(QStringLiteral("locked")).toBool());
+    const QJsonObject unlocked = resultOf(agent.request(QStringLiteral("note.list"), {{QStringLiteral("boardId"), space}}));
+    QCOMPARE(unlocked.value(QStringLiteral("notes")).toArray().first().toObject().value(QStringLiteral("title")).toString(),
+             QStringLiteral("titulo-secreto"));
+}
+
+void TstServer::lockedNoteRefusesAgentActions()
+{
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
+    Harness harness;
+    TestClient control(harness.socketPath);
+    const QString space = createSpace(control, harness);
+    const Spawned agentTerminal = spawnAgentTerminal(control, harness, space, QStringLiteral("act"));
+    const QString lockedId = secretNote(control, space, QStringLiteral("titulo-secreto")).value(QStringLiteral("id")).toString();
+    const QString doneId = secretNote(control, space, QStringLiteral("titulo-secreto")).value(QStringLiteral("id")).toString();
+    QVERIFY(resultOf(setNoteLocked(control, lockedId, true)).value(QStringLiteral("locked")).toBool());
+    QVERIFY(resultOf(setNoteLocked(control, doneId, true)).value(QStringLiteral("locked")).toBool());
+    const QString undoToken = resultOf(control.request(QStringLiteral("note.done"), {{QStringLiteral("noteId"), doneId}}))
+                                  .value(QStringLiteral("undoToken"))
+                                  .toString();
+    QVERIFY(!undoToken.isEmpty());
+
+    TestClient agent(harness.socketPath);
+    QVERIFY(identify(agent, agentTerminal.token).contains(QStringLiteral("result")));
+    const QJsonObject before = resultOf(control.request(QStringLiteral("note.list"), {{QStringLiteral("boardId"), space}}))
+                                   .value(QStringLiteral("notes")).toArray().first().toObject();
+
+    QCOMPARE(errorKeyOf(agent.request(QStringLiteral("note.update"),
+                                      {{QStringLiteral("noteId"), lockedId}, {QStringLiteral("title"), QStringLiteral("troca")}})),
+             QStringLiteral("note_locked"));
+    QCOMPARE(errorKeyOf(agent.request(QStringLiteral("note.move"),
+                                      {{QStringLiteral("noteId"), lockedId}, {QStringLiteral("x"), 5}, {QStringLiteral("y"), 6}})),
+             QStringLiteral("note_locked"));
+    QCOMPARE(errorKeyOf(agent.request(QStringLiteral("note.done"), {{QStringLiteral("noteId"), lockedId}})),
+             QStringLiteral("note_locked"));
+    QCOMPARE(errorKeyOf(agent.request(QStringLiteral("note.reopen"), {{QStringLiteral("noteId"), doneId}})),
+             QStringLiteral("note_locked"));
+    QCOMPARE(errorKeyOf(agent.request(QStringLiteral("note.undo"), {{QStringLiteral("undoToken"), undoToken}})),
+             QStringLiteral("note_locked"));
+
+    const QJsonObject after = resultOf(control.request(QStringLiteral("note.list"), {{QStringLiteral("boardId"), space}}))
+                                  .value(QStringLiteral("notes")).toArray().first().toObject();
+    QCOMPARE(after.value(QStringLiteral("title")).toString(), before.value(QStringLiteral("title")).toString());
+    QCOMPARE(after.value(QStringLiteral("x")).toInt(), before.value(QStringLiteral("x")).toInt());
+    QCOMPARE(after.value(QStringLiteral("y")).toInt(), before.value(QStringLiteral("y")).toInt());
+    QVERIFY(resultOf(control.request(QStringLiteral("note.list"), {{QStringLiteral("boardId"), space}}))
+                .value(QStringLiteral("notes")).toArray().first().toObject().value(QStringLiteral("locked")).toBool());
+    QCOMPARE(resultOf(control.request(QStringLiteral("note.listDone"), {{QStringLiteral("boardId"), space}}))
+                 .value(QStringLiteral("notes")).toArray().size(), 1);
+}
+
+void TstServer::lockedFieldIsWindowOnly()
+{
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
+    Harness harness;
+    TestClient control(harness.socketPath);
+    const QString space = createSpace(control, harness);
+    const Spawned agentTerminal = spawnAgentTerminal(control, harness, space, QStringLiteral("fld"));
+    const QString noteId = secretNote(control, space, QStringLiteral("livre")).value(QStringLiteral("id")).toString();
+
+    TestClient agent(harness.socketPath);
+    QVERIFY(identify(agent, agentTerminal.token).contains(QStringLiteral("result")));
+    QCOMPARE(errorKeyOf(setNoteLocked(agent, noteId, true)), QStringLiteral("window_only"));
+    QCOMPARE(errorKeyOf(setNoteLocked(agent, noteId, false)), QStringLiteral("window_only"));
+    QCOMPARE(errorKeyOf(agent.request(QStringLiteral("note.create"),
+                                      {{QStringLiteral("boardId"), space}, {QStringLiteral("title"), QStringLiteral("x")},
+                                       {QStringLiteral("locked"), true}})),
+             QStringLiteral("window_only"));
+    QVERIFY(!resultOf(control.request(QStringLiteral("note.list"), {{QStringLiteral("boardId"), space}}))
+                 .value(QStringLiteral("notes")).toArray().first().toObject().value(QStringLiteral("locked")).toBool());
+}
+
+void TstServer::lockedEventsAreRedactedForAgents()
+{
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
+    Harness harness;
+    TestClient control(harness.socketPath);
+    const QString space = createSpace(control, harness);
+    const Spawned agentTerminal = spawnAgentTerminal(control, harness, space, QStringLiteral("evt"));
+    QVERIFY(control.request(QStringLiteral("events.subscribe")).contains(QStringLiteral("result")));
+
+    TestClient agent(harness.socketPath);
+    QVERIFY(identify(agent, agentTerminal.token).contains(QStringLiteral("result")));
+    QVERIFY(agent.request(QStringLiteral("events.subscribe")).contains(QStringLiteral("result")));
+
+    const QString noteId = secretNote(control, space, QStringLiteral("titulo-secreto")).value(QStringLiteral("id")).toString();
+    QVERIFY(waitUntil([&] { return sawEvent(agent, QStringLiteral("note.created"), QStringLiteral("id"), noteId); }));
+
+    QVERIFY(setNoteLocked(control, noteId, true).contains(QStringLiteral("result")));
+    QVERIFY(waitUntil([&] { return sawEvent(agent, QStringLiteral("note.updated"), QStringLiteral("id"), noteId); }));
+    const QJsonObject updated = eventData(agent, QStringLiteral("note.updated"), QStringLiteral("id"), noteId);
+    QVERIFY(updated.value(QStringLiteral("locked")).toBool());
+    QVERIFY(!mentionsAny(updated, kLockedSecrets));
+    QVERIFY(!updated.contains(QStringLiteral("title")));
+
+    QVERIFY(control.request(QStringLiteral("note.enqueue"), {{QStringLiteral("noteId"), noteId}}).contains(QStringLiteral("result")));
+    QVERIFY(waitUntil([&] { return sawEvent(agent, QStringLiteral("note.changed"), QStringLiteral("id"), noteId); }));
+    QVERIFY(!mentionsAny(eventData(agent, QStringLiteral("note.changed"), QStringLiteral("id"), noteId), kLockedSecrets));
+
+    QVERIFY(control.request(QStringLiteral("note.done"), {{QStringLiteral("noteId"), noteId}}).contains(QStringLiteral("result")));
+    QVERIFY(waitUntil([&] { return sawEvent(agent, QStringLiteral("note.done"), QStringLiteral("noteId"), noteId); }));
+    const QJsonObject doneForAgent = eventData(agent, QStringLiteral("note.done"), QStringLiteral("noteId"), noteId);
+    QVERIFY(!doneForAgent.contains(QStringLiteral("title")));
+    QVERIFY(!mentionsAny(doneForAgent, kLockedSecrets));
+
+    QVERIFY(waitUntil([&] { return sawEvent(control, QStringLiteral("note.done"), QStringLiteral("noteId"), noteId); }));
+    QCOMPARE(eventData(control, QStringLiteral("note.done"), QStringLiteral("noteId"), noteId)
+                 .value(QStringLiteral("title")).toString(),
+             QStringLiteral("titulo-secreto"));
+    QVERIFY(sawEvent(control, QStringLiteral("note.updated"), QStringLiteral("id"), noteId));
+    QVERIFY(!eventData(control, QStringLiteral("note.updated"), QStringLiteral("id"), noteId)
+                 .value(QStringLiteral("title")).toString().isEmpty());
+}
+
+void TstServer::lockedNoteRefusesTerminalManager()
+{
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
+    Harness harness;
+    TestClient control(harness.socketPath);
+    const QString space = createSpace(control, harness);
+    const Spawned manager = spawnAgentTerminal(control, harness, space, QStringLiteral("mgl"));
+    const QString noteId = secretNote(control, space, QStringLiteral("titulo-secreto")).value(QStringLiteral("id")).toString();
+    QVERIFY(setNoteLocked(control, noteId, true).contains(QStringLiteral("result")));
+    QVERIFY(resultOf(control.request(QStringLiteral("terminal.setManager"),
+                                     {{QStringLiteral("terminalId"), manager.terminalId},
+                                      {QStringLiteral("manager"), true}}))
+                .value(QStringLiteral("manager"))
+                .toBool());
+
+    TestClient asManager(harness.socketPath);
+    QVERIFY(identify(asManager, manager.token).contains(QStringLiteral("result")));
+    QCOMPARE(errorKeyOf(asManager.request(QStringLiteral("note.update"),
+                                          {{QStringLiteral("noteId"), noteId}, {QStringLiteral("title"), QStringLiteral("x")}})),
+             QStringLiteral("note_locked"));
+    const QJsonObject listed = resultOf(asManager.request(QStringLiteral("note.list"), {{QStringLiteral("boardId"), space}}));
+    QVERIFY(!mentionsAny(listed, kLockedSecrets));
 }
 
 void TstServer::noteRejectsBadInput()
