@@ -756,6 +756,22 @@ void BelkaBackend::updateNote(const protocol::Note& note, NoteDone done)
             [done](const QJsonObject& response) { finishNote(response, done); });
 }
 
+void BelkaBackend::setNoteLocked(const QString& noteId, bool locked, NoteDone done)
+{
+    request(QStringLiteral("note.update"), {{QStringLiteral("noteId"), noteId}, {QStringLiteral("locked"), locked}},
+            [locked, done](const QJsonObject& response) {
+                finishNote(response, [locked, done](bool ok, const protocol::Note& note, const QString& error) {
+                    if (ok && note.locked != locked) {
+                        done(false, {},
+                             QCoreApplication::translate("BelkaBackend",
+                                                         "The terminal server is outdated. Restart it to lock post-its."));
+                        return;
+                    }
+                    done(ok, note, error);
+                });
+            });
+}
+
 void BelkaBackend::moveNote(const QString& noteId, int x, int y, NoteDone done)
 {
     request(QStringLiteral("note.move"),
