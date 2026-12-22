@@ -319,8 +319,7 @@ QString treeText(git_repository* repo, git_tree* tree, const QString& path)
 QString symlinkText(const QString& link)
 {
 #ifdef _WIN32
-    Q_UNUSED(link);
-    return {};
+    return QFileInfo(link).symLinkTarget();
 #else
     const QByteArray encoded = QFile::encodeName(link);
     std::array<char, 4096> buffer{};
