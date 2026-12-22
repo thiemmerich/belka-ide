@@ -450,7 +450,12 @@ Response dispatch(ServerState& state, const ClientScope& scope, const QString& m
                       spaceObject);
     }
     if (method == QLatin1String("space.configure")) {
-        return mapped(state.configureSpace(text(params, QStringLiteral("spaceId")), stringList(params, QStringLiteral("worktreePatterns"))),
+        std::optional<QString> cwd;
+        if (params.contains(QStringLiteral("cwd"))) {
+            cwd = text(params, QStringLiteral("cwd"));
+        }
+        return mapped(state.configureSpace(text(params, QStringLiteral("spaceId")),
+                                           stringList(params, QStringLiteral("worktreePatterns")), cwd),
                       spaceObject);
     }
     if (method == QLatin1String("space.close")) {

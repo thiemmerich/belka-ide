@@ -365,6 +365,7 @@ private slots:
     void identifiedClientIsRefusedOutsideItsSpace();
     void identifiedClientReceivesOnlyItsEvents();
     void spaceConfigureStoresPatternsAndRefusesAgents();
+    void spaceConfigureChangesTheFolder();
     void noteCreateListUpdateMove();
     void noteRejectsBadInput();
     void noteDoneThenUndoRestoresSameId();
@@ -760,6 +761,73 @@ void TstServer::spaceConfigureStoresPatternsAndRefusesAgents()
                                     .toArray();
     QCOMPARE(patterns.size(), 2);
     QCOMPARE(patterns.first().toString(), QStringLiteral(".worktrees/*/*"));
+}
+
+void TstServer::spaceConfigureChangesTheFolder()
+{
+    SKIP_ON_WINDOWS("uses /bin/sh and POSIX scripts; Windows port pending");
+    Harness harness;
+    const QString moved = harness.workDir + QStringLiteral("/moved");
+    QVERIFY(QDir().mkpath(moved));
+    QString spaceId;
+    const auto spaceOf = [](TestClient& client) {
+        return resultOf(client.request(QStringLiteral("state.snapshot")))
+            .value(QStringLiteral("spaces")).toArray().first().toObject();
+    };
+    const auto terminalCwd = [](TestClient& client, const QString& id) {
+        const QJsonArray terminals = resultOf(client.request(QStringLiteral("state.snapshot")))
+                                         .value(QStringLiteral("terminals")).toArray();
+        for (const QJsonValue& value : terminals) {
+            if (value.toObject().value(QStringLiteral("id")).toString() == id) {
+                return value.toObject().value(QStringLiteral("cwd")).toString();
+            }
+        }
+        return QString();
+    };
+    const auto configure = [&spaceId](TestClient& client, const QJsonValue& cwd, const QJsonArray& patterns) {
+        QJsonObject params {{QStringLiteral("spaceId"), spaceId}, {QStringLiteral("worktreePatterns"), patterns}};
+        if (!cwd.isUndefined()) {
+            params.insert(QStringLiteral("cwd"), cwd);
+        }
+        return client.request(QStringLiteral("space.configure"), params);
+    };
+    {
+        TestClient client(harness.socketPath);
+        QVERIFY(client.request(QStringLiteral("events.subscribe")).contains(QStringLiteral("result")));
+        spaceId = createSpace(client, harness);
+        const QString before = createTerminal(client, spaceId, {QStringLiteral("/bin/sh")});
+
+        const QJsonObject changed = resultOf(configure(client, QStringLiteral("  ") + moved + QStringLiteral("/ "),
+                                                       QJsonArray {QStringLiteral("a/*")}));
+        QCOMPARE(changed.value(QStringLiteral("cwd")).toString(), moved);
+        QVERIFY(client.waitForEvent(QStringLiteral("space.updated")));
+        QCOMPARE(terminalCwd(client, before), harness.workDir);
+        const QString after = createTerminal(client, spaceId, {QStringLiteral("/bin/sh")});
+        QCOMPARE(terminalCwd(client, after), moved);
+
+        QCOMPARE(resultOf(configure(client, QJsonValue::Undefined, QJsonArray {QStringLiteral("b/*")}))
+                     .value(QStringLiteral("cwd")).toString(),
+                 moved);
+
+        for (const QString& bad : {moved + QStringLiteral("/nowhere"), QStringLiteral("moved"), QString()}) {
+            QCOMPARE(errorCodeOf(configure(client, bad, QJsonArray {QStringLiteral("c/*")})),
+                     QStringLiteral("bad_request"));
+        }
+        QCOMPARE(spaceOf(client).value(QStringLiteral("cwd")).toString(), moved);
+        QCOMPARE(spaceOf(client).value(QStringLiteral("worktreePatterns")).toArray(),
+                 QJsonArray {QStringLiteral("b/*")});
+    }
+
+    harness.stop();
+    harness.start();
+    QVERIFY(harness.started);
+    TestClient reader(harness.socketPath);
+    QCOMPARE(spaceOf(reader).value(QStringLiteral("cwd")).toString(), moved);
+
+    QVERIFY(QDir(moved).removeRecursively());
+    QCOMPARE(resultOf(configure(reader, moved, QJsonArray {QStringLiteral("d/*")}))
+                 .value(QStringLiteral("worktreePatterns")).toArray().size(),
+             1);
 }
 
 void TstServer::identifyRequiresValidToken()

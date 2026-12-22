@@ -20,6 +20,7 @@
 #include <memory>
 #include <optional>
 #include <optional>
+#include <optional>
 #include <utility>
 
 class QTimer;
@@ -78,7 +79,8 @@ public:
 
     Result<protocol::Space> createSpace(const QString& name, const QString& cwd);
     Result<protocol::Space> renameSpace(const QString& spaceId, const QString& name);
-    Result<protocol::Space> configureSpace(const QString& spaceId, const QStringList& worktreePatterns);
+    Result<protocol::Space> configureSpace(const QString& spaceId, const QStringList& worktreePatterns,
+                                           const std::optional<QString>& cwd = std::nullopt);
     Result<Empty> closeSpace(const QString& spaceId);
 
     Result<protocol::Terminal> createTerminal(const QString& spaceId, const QString& name, const QString& cwd,
