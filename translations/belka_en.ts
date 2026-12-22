@@ -57,6 +57,14 @@
         <source>connection to belka-server dropped</source>
         <translation>connection to belka-server dropped</translation>
     </message>
+    <message>
+        <source>belka-server pipe is owned by another user</source>
+        <translation>belka-server pipe is owned by another user</translation>
+    </message>
+    <message>
+        <source>the terminal server is outdated; restart it to change the folder</source>
+        <translation>the terminal server is outdated; restart it to change the folder</translation>
+    </message>
 </context>
 <context>
     <name>BelkaErrors</name>
@@ -306,6 +314,10 @@
     <message>
         <source>usage: belka-server [--version | report --status ... | attach &lt;terminalId&gt;]</source>
         <translation>usage: belka-server [--version | report --status ... | attach &lt;terminalId&gt;]</translation>
+    </message>
+    <message>
+        <source>belka-server pipe is owned by another user</source>
+        <translation>belka-server pipe is owned by another user</translation>
     </message>
 </context>
 <context>
@@ -1353,6 +1365,124 @@
     </message>
 </context>
 <context>
+    <name>belka::app::IssuesView</name>
+    <message>
+        <source>Issues</source>
+        <translation>Issues</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Refresh</translation>
+    </message>
+    <message>
+        <source>This space has no folder to read the issues from.</source>
+        <translation>This space has no folder to read the issues from.</translation>
+    </message>
+    <message>
+        <source>The GitHub CLI (gh) was not found. Install it to see the issues.</source>
+        <translation>The GitHub CLI (gh) was not found. Install it to see the issues.</translation>
+    </message>
+    <message>
+        <source>gh is not logged in. Run: gh auth login</source>
+        <translation>gh is not logged in. Run: gh auth login</translation>
+    </message>
+    <message>
+        <source>Could not read the issues of this folder.</source>
+        <translation>Could not read the issues of this folder.</translation>
+    </message>
+    <message>
+        <source>Could not read the issues: %1</source>
+        <translation>Could not read the issues: %1</translation>
+    </message>
+    <message>
+        <source>The GitHub CLI (gh) was not found.</source>
+        <translation>The GitHub CLI (gh) was not found.</translation>
+    </message>
+    <message>
+        <source>Could not read this issue.</source>
+        <translation>Could not read this issue.</translation>
+    </message>
+    <message>
+        <source>Select a space to see its issues.</source>
+        <translation>Select a space to see its issues.</translation>
+    </message>
+    <message>
+        <source>Loading issues...</source>
+        <translation>Loading issues...</translation>
+    </message>
+    <message>
+        <source>No open issues in this repository.</source>
+        <translation>No open issues in this repository.</translation>
+    </message>
+    <message>
+        <source>Select an issue to see its description and comments.</source>
+        <translation>Select an issue to see its description and comments.</translation>
+    </message>
+    <message>
+        <source>Loading issue #%1...</source>
+        <translation>Loading issue #%1...</translation>
+    </message>
+    <message>
+        <source>No description provided.</source>
+        <translation>No description provided.</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Description</translation>
+    </message>
+    <message>
+        <source>Comments (%1)</source>
+        <translation>Comments (%1)</translation>
+    </message>
+    <message>
+        <source>%1 open</source>
+        <translation>%1 open</translation>
+    </message>
+    <message>
+        <source>updated %1</source>
+        <translation>updated %1</translation>
+    </message>
+    <message>
+        <source>Post-it already created</source>
+        <translation>Post-it already created</translation>
+    </message>
+    <message>
+        <source>Create post-it</source>
+        <translation>Create post-it</translation>
+    </message>
+    <message>
+        <source>Post-it created</source>
+        <translation>Post-it created</translation>
+    </message>
+    <message>
+        <source>%1 s ago</source>
+        <translation>%1 s ago</translation>
+    </message>
+    <message>
+        <source>%1 min ago</source>
+        <translation>%1 min ago</translation>
+    </message>
+    <message>
+        <source>%1 h ago</source>
+        <translation>%1 h ago</translation>
+    </message>
+    <message>
+        <source>%1 d ago</source>
+        <translation>%1 d ago</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n comment(s)</source>
+        <translation>
+            <numerusform>%n comment</numerusform>
+            <numerusform>%n comments</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Open on GitHub</source>
+        <translation>Open on GitHub</translation>
+    </message>
+</context>
+<context>
     <name>belka::app::MainWindow</name>
     <message>
         <source>Reconnecting to belka-server…</source>
@@ -1511,14 +1641,6 @@
         <translation>Failed to create %1: %2</translation>
     </message>
     <message>
-        <source>Space patterns saved</source>
-        <translation>Space patterns saved</translation>
-    </message>
-    <message>
-        <source>Failed to save the patterns: %1</source>
-        <translation>Failed to save the patterns: %1</translation>
-    </message>
-    <message>
         <source>No space</source>
         <translation>No space</translation>
     </message>
@@ -1543,6 +1665,14 @@ MIT license.</translation>
     <message>
         <source>The agent of this PR is no longer open</source>
         <translation>The agent of this PR is no longer open</translation>
+    </message>
+    <message>
+        <source>Space settings saved</source>
+        <translation>Space settings saved</translation>
+    </message>
+    <message>
+        <source>Failed to save the space settings: %1</source>
+        <translation>Failed to save the space settings: %1</translation>
     </message>
 </context>
 <context>
@@ -2473,6 +2603,22 @@ MIT license.</translation>
         <source>No worktree found</source>
         <translation>No worktree found</translation>
     </message>
+    <message>
+        <source>Space folder</source>
+        <translation>Space folder</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Choose…</translation>
+    </message>
+    <message>
+        <source>Issues and new terminals use this folder. Terminals already open stay where they are.</source>
+        <translation>Issues and new terminals use this folder. Terminals already open stay where they are.</translation>
+    </message>
+    <message>
+        <source>This folder does not exist</source>
+        <translation>This folder does not exist</translation>
+    </message>
 </context>
 <context>
     <name>belka::app::SplashScreen</name>
@@ -2518,6 +2664,10 @@ MIT license.</translation>
     <message>
         <source>Pull requests</source>
         <translation>Pull requests</translation>
+    </message>
+    <message>
+        <source>Issues</source>
+        <translation>Issues</translation>
     </message>
 </context>
 <context>

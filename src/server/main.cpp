@@ -1,4 +1,5 @@
 #include "protocol/protocol.h"
+#include "protocol/winsecurity.h"
 #include "server/attach.h"
 #include "server/controlserver.h"
 #include "server/serverlog.h"
@@ -75,6 +76,10 @@ int runReport(const QStringList& arguments)
     socket.connectToServer(protocol::defaultSocketPath());
     if (!socket.waitForConnected(2000)) {
         return printError(QCoreApplication::translate("CLI", "server does not respond"));
+    }
+    if (!protocol::serverOwnedByCurrentUser(socket)) {
+        socket.abort();
+        return printError(QCoreApplication::translate("CLI", "belka-server pipe is owned by another user"));
     }
     QJsonObject reply;
     QString error = requestOver(socket, {{QStringLiteral("id"), 1},

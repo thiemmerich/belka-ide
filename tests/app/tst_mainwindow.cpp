@@ -62,8 +62,7 @@ void TstMainWindow::statusMessageWithoutTimeoutStays()
 
     window.showStatus(QStringLiteral("fica"));
     window.showStatus(QStringLiteral("troca"), 30);
-    QTest::qWait(100);
-    QCOMPARE(message->text(), QString());
+    QTRY_COMPARE(message->text(), QString());
     window.showStatus(QStringLiteral("sem prazo"));
     QTest::qWait(60);
     QCOMPARE(message->text(), QStringLiteral("sem prazo"));

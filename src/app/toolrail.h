@@ -10,7 +10,7 @@ class ToolRail : public QWidget {
     Q_OBJECT
 
 public:
-    enum class Tool { Console = 0, Git = 1, Activity = 2, Board = 3, Settings = 4, PullRequests = 5 };
+    enum class Tool { Console = 0, Git = 1, Activity = 2, Board = 3, Settings = 4, PullRequests = 5, Issues = 6 };
 
     explicit ToolRail(QWidget* parent = nullptr);
     ~ToolRail() override;

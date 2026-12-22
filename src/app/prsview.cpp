@@ -5,6 +5,7 @@
 #include "dialogframe.h"
 #include "prscommitsview.h"
 #include "prsfilesview.h"
+#include "prsstyle.h"
 #include "prsthreadsview.h"
 #include "island.h"
 #include "theme/theme.h"
@@ -181,11 +182,13 @@ protected:
     }
 };
 
+}
+
 QString prsStyleSheet()
 {
     const QString accent = theme::css(theme::accent());
     return QStringLiteral(R"(
-        #prsView QLabel { color: #C8CCD4; background: transparent; }
+        #prsView QLabel, #issuesView QLabel { color: #C8CCD4; background: transparent; }
         QFrame#prsHead, QFrame#prDetailHead { background: transparent; border-bottom: 1px solid #393B40; }
         QLabel#prsHeadTitle { color: #DFE1E5; font-weight: bold; font-size: 13px; }
         QLabel#prsMuted, QLabel#prsUpdated, QLabel#prAgo, QLabel#prMeta { color: #7F8691; font-size: 12px; }
@@ -231,8 +234,6 @@ QString prsStyleSheet()
         QWidget#prsListHost, QWidget#prDetail { background: transparent; border: none; }
     )")
         .arg(accent);
-}
-
 }
 
 enum class DetailTab { Summary, Files, Comments, Commits };

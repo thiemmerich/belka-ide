@@ -64,8 +64,13 @@ jobs:
       - name: Test
         run: |
           ctest --test-dir build -C Debug --output-on-failure > windows-test.log 2>&1
+          $code = $LASTEXITCODE
           Get-Content windows-test.log -Tail 200
-          exit $LASTEXITCODE
+          if ($code -ne 0) {
+            Write-Host '=== QTest failures'
+            Select-String -Path windows-test.log -Pattern '^(FAIL!|QFATAL)' -Context 0,4 | Out-String -Width 300
+          }
+          exit $code
       - name: Save logs
         if: always()
         uses: actions/upload-artifact@v4

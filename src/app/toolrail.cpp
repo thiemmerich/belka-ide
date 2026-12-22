@@ -38,6 +38,7 @@ icons::Icon iconFor(ToolRail::Tool tool)
     case ToolRail::Tool::Console: return icons::Icon::Terminal;
     case ToolRail::Tool::Git: return icons::Icon::GitCompare;
     case ToolRail::Tool::PullRequests: return icons::Icon::PullRequest;
+    case ToolRail::Tool::Issues: return icons::Icon::Issue;
     case ToolRail::Tool::Activity: return icons::Icon::List;
     case ToolRail::Tool::Board: return icons::Icon::Board;
     case ToolRail::Tool::Settings: return icons::Icon::Settings;
@@ -51,6 +52,7 @@ QString labelFor(ToolRail::Tool tool)
     case ToolRail::Tool::Console: return QCoreApplication::translate("belka::app::ToolRail", "Spaces and terminals");
     case ToolRail::Tool::Git: return QCoreApplication::translate("belka::app::ToolRail", "Git");
     case ToolRail::Tool::PullRequests: return QCoreApplication::translate("belka::app::ToolRail", "Pull requests");
+    case ToolRail::Tool::Issues: return QCoreApplication::translate("belka::app::ToolRail", "Issues");
     case ToolRail::Tool::Activity: return QCoreApplication::translate("belka::app::ToolRail", "Activity");
     case ToolRail::Tool::Board: return QCoreApplication::translate("belka::app::ToolRail", "Board");
     case ToolRail::Tool::Settings: return QCoreApplication::translate("belka::app::ToolRail", "Settings");
@@ -145,7 +147,7 @@ void applyButtonStyle(QToolButton* button)
 
 struct ToolRail::Private {
     Tool current = Tool::Console;
-    std::array<ToolButton*, 6> buttons{};
+    std::array<ToolButton*, 7> buttons{};
     QButtonGroup group;
 };
 
@@ -160,7 +162,7 @@ ToolRail::ToolRail(QWidget* parent) : QWidget(parent), d(std::make_unique<Privat
     layout->setContentsMargins(theme::px(kMargin), theme::px(kMargin), theme::px(kMargin), theme::px(kMargin));
     layout->setSpacing(theme::px(kSpacing));
 
-    const std::array<Tool, 6> tools{Tool::Console, Tool::Git, Tool::PullRequests, Tool::Activity, Tool::Board, Tool::Settings};
+    const std::array<Tool, 7> tools{Tool::Console, Tool::Git, Tool::PullRequests, Tool::Issues, Tool::Activity, Tool::Board, Tool::Settings};
     for (const Tool tool : tools) {
         const int index = static_cast<int>(tool);
         if (tool == Tool::Settings) {

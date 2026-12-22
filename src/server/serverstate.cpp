@@ -6,6 +6,7 @@
 #include "server/terminalsession.h"
 
 #include <QDateTime>
+#include <QDir>
 #include <QFileInfo>
 #include <QPointer>
 #include <QRandomGenerator>
@@ -342,13 +343,22 @@ Result<protocol::Space> ServerState::renameSpace(const QString& spaceId, const Q
     return R::success(space);
 }
 
-Result<protocol::Space> ServerState::configureSpace(const QString& spaceId, const QStringList& worktreePatterns)
+Result<protocol::Space> ServerState::configureSpace(const QString& spaceId, const QStringList& worktreePatterns,
+                                                   const std::optional<QString>& cwd)
 {
     using R = Result<protocol::Space>;
     if (!m_spaces.contains(spaceId)) {
         return R::failure(QStringLiteral("not_found"), QStringLiteral("space_not_found"), QStringLiteral("space not found"));
     }
     protocol::Space space = m_spaces.value(spaceId);
+    if (cwd) {
+        const QString folder = QDir::cleanPath(cwd->trimmed());
+        if (folder != QDir::cleanPath(space.cwd) && (!QDir::isAbsolutePath(folder) || !QFileInfo(folder).isDir())) {
+            return R::failure(QStringLiteral("bad_request"), QStringLiteral("space_folder_missing"),
+                              QStringLiteral("space folder does not exist"));
+        }
+        space.cwd = folder;
+    }
     space.worktreePatterns.clear();
     for (const QString& pattern : worktreePatterns) {
         const QString trimmed = pattern.trimmed();
