@@ -132,15 +132,6 @@
   .alert span:last-child { margin-left: auto; font-size: 18px; }
 
   /* Pareamento */
-  .cam { flex: 1; background: linear-gradient(160deg, #2a2f38, #101216 70%); position: relative; display: grid; place-items: center; }
-  .cam .aim { width: 230px; height: 230px; position: relative; }
-  .cam .aim::before, .cam .aim::after, .cam .aim i::before, .cam .aim i::after { content: ""; position: absolute; width: 44px; height: 44px; border: 4px solid var(--accent); }
-  .cam .aim::before { top: 0; left: 0; border-right: 0; border-bottom: 0; border-radius: 14px 0 0 0; }
-  .cam .aim::after { top: 0; right: 0; border-left: 0; border-bottom: 0; border-radius: 0 14px 0 0; }
-  .cam .aim i::before { bottom: 0; left: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 14px; }
-  .cam .aim i::after { bottom: 0; right: 0; border-left: 0; border-top: 0; border-radius: 0 0 14px 0; }
-  .cam .aim .qr { position: absolute; inset: 34px; width: auto; height: auto; padding: 8px; opacity: .8; transform: rotate(-4deg); }
-  .cam p { position: absolute; left: 0; right: 0; bottom: 26px; text-align: center; margin: 0; color: #fff; }
   .digits { display: flex; gap: 8px; justify-content: center; margin: 26px 0 10px; }
   .digits span { width: 46px; height: 58px; border-radius: 10px; border: 1px solid #5A5E66; background: var(--panel); display: grid; place-items: center; font: 600 26px var(--mono); }
   .digits span.cur { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -182,11 +173,6 @@
   .prompt.off .in { opacity: .55; }
   .notice { flex: none; padding: 12px 16px; background: var(--panel); border-top: 1px solid var(--line); line-height: 1.5; font-size: 13.5px; }
   .notice b { color: var(--blocked); }
-  .opts { flex: none; padding: 10px 12px 4px; background: var(--panel); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
-  .opts > small { color: var(--dim); font-size: 12px; }
-  .opt { display: flex; gap: 10px; align-items: center; text-align: left; border: 1px solid #5A5E66; background: var(--bg); color: var(--text); border-radius: 10px; padding: 10px 12px; font: 13.5px var(--sans); cursor: pointer; }
-  .opt i { font: 600 14px var(--mono); font-style: normal; width: 26px; height: 26px; border-radius: 6px; background: var(--sel); display: grid; place-items: center; flex: none; }
-  .opt.on { border-color: var(--accent); background: var(--accent-soft); }
   .shade { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
   .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--panel); border-radius: 20px 20px 0 0; padding: 20px 20px 28px; box-shadow: 0 -10px 30px rgba(0,0,0,.5); }
   .sheet h4 { margin: 0 0 6px; font-size: 18px; }
@@ -201,15 +187,56 @@
   .switch i { width: 40px; height: 24px; border-radius: 12px; background: var(--accent); position: relative; flex: none; }
   .switch i::after { content: ""; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--on-accent); }
   .switch i.off { background: #4A4E57; } .switch i.off::after { right: auto; left: 3px; background: var(--text); }
-  .lock { background: radial-gradient(circle at 70% 18%, #24305A, var(--night) 60%); }
-  .lock .clock { text-align: center; padding: 46px 0 34px; }
-  .lock .clock b { display: block; font-size: 76px; font-weight: 300; line-height: 1; color: #fff; }
-  .lock .clock span { color: #C9D0E6; }
-  .push { margin: 0 12px 10px; border-radius: 18px; background: rgba(43,45,48,.86); padding: 12px 14px; display: flex; gap: 12px; }
-  .push svg { width: 36px; height: 36px; flex: none; }
-  .push .m { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.4; }
-  .push .m div { display: flex; justify-content: space-between; color: var(--dim); font-size: 12px; }
-  .push .m b { display: block; color: #fff; }
+
+  /* Segunda rodada: Git, PRs, Issues */
+  .chips { flex: none; display: flex; gap: 8px; padding: 10px 16px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .chip { border: 1px solid #5A5E66; border-radius: 16px; padding: 5px 12px; font-size: 13px; white-space: nowrap; }
+  .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .meta { flex: none; padding: 8px 16px; font: 12px var(--mono); color: var(--dim); border-bottom: 1px solid var(--line); }
+  .file { display: flex; gap: 12px; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--line); }
+  .ck { width: 20px; height: 20px; border: 1.5px solid #6A6E76; border-radius: 5px; flex: none; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+  .ck.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .file .m { flex: 1; min-width: 0; }
+  .file .m b { display: block; font: 13px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file .m small { color: var(--dim); font-size: 12px; }
+  .file .m small em { color: var(--accent); font-style: normal; }
+  .pm { font: 12px var(--mono); white-space: nowrap; }
+  .pm .p { color: var(--done); } .pm .n { color: var(--danger); }
+  .dbar { flex: none; display: flex; align-items: center; gap: 12px; padding: 7px 12px; font-size: 12.5px; color: var(--dim); background: var(--panel); border-bottom: 1px solid var(--line); }
+  .dbar b { color: var(--accent); font-size: 16px; }
+  .dbar .sp { margin-left: auto; display: flex; gap: 8px; align-items: center; color: var(--text); }
+  .dbar .ck { width: 17px; height: 17px; }
+  .diff { flex: 1; min-height: 0; overflow: auto; background: var(--bg); font: 11.5px/1.75 var(--mono); color: #BCBEC4; scrollbar-width: none; }
+  .diff .hunk { color: var(--dim); background: var(--panel); padding: 2px 10px; }
+  .diff .l { display: flex; }
+  .diff .l i { font-style: normal; width: 28px; flex: none; text-align: right; color: #5F656F; }
+  .diff .l span { flex: 1; padding: 0 8px; white-space: pre-wrap; word-break: break-word; }
+  .diff .add { background: #294436; } .diff .del { background: #3C3E42; color: #9BA0A8; }
+  .diff mark { background: #2F5585; color: inherit; border-radius: 2px; }
+  .diff .del mark { background: #55585E; }
+  .diff .l.sel { box-shadow: inset 3px 0 0 var(--accent); background: var(--accent-soft); }
+  .diff .k { color: #CF8E6D; } .diff .f { color: #56A8F5; }
+  .diff .cmt { margin: 5px 10px 7px 56px; border: 1px solid var(--accent); border-radius: 8px; background: var(--panel); padding: 8px 10px; font: 13px/1.45 var(--sans); color: var(--text); }
+  .diff .cmt small { display: block; color: var(--accent); font-size: 11px; margin-bottom: 3px; }
+  .tip { flex: none; text-align: center; padding: 9px 12px 22px; color: var(--dim); font-size: 12.5px; background: var(--panel); border-top: 1px solid var(--line); }
+  .field { border: 1px solid var(--accent); border-radius: 10px; background: var(--bg); padding: 10px 12px; min-height: 84px; font-size: 14px; line-height: 1.45; margin-bottom: 14px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .pill { font-size: 11.5px; border: 1px solid #4A4E57; border-radius: 9px; padding: 1px 8px; color: var(--dim); white-space: nowrap; }
+  .pill.bad { color: var(--danger); border-color: var(--danger); } .pill.ok { color: var(--done); border-color: var(--done); }
+  .pill.amber { color: var(--blocked); border-color: var(--blocked); } .pill.new { color: var(--accent); border-color: var(--accent); }
+  .subtabs { flex: none; display: flex; border-bottom: 1px solid var(--line); }
+  .subtabs span { flex: 1; text-align: center; padding: 10px 0; color: var(--dim); font-size: 13.5px; }
+  .subtabs span.on { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); font-weight: 600; }
+  .item .btn { align-self: center; padding: 6px 10px; font-size: 12.5px; white-space: nowrap; }
+  .md { padding: 4px 16px 14px; line-height: 1.55; font-size: 14px; }
+  .md p { margin: 0 0 10px; } .md ol { margin: 0 0 10px; padding-left: 22px; }
+  .md code { font: 12.5px var(--mono); background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+  .md h5 { margin: 12px 0 6px; font-size: 14px; }
+  .prev { margin: 0 16px 14px; background: var(--term); border-radius: 8px; padding: 10px 12px; font: 12px/1.55 var(--mono); white-space: pre-wrap; }
+  .row-off { opacity: .5; }
+  .item.danger b { color: var(--danger); font-weight: 400; }
+  .later { width: 406px; border: 1px dashed #5A5E66; border-radius: 12px; padding: 20px 22px; color: var(--dim); line-height: 1.6; }
+  .later b { color: var(--text); display: block; margin-bottom: 8px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -232,12 +259,34 @@
     <path d="M36 44 A32 32 0 0 1 58 25" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="4.5" fill="none" stroke-linecap="round"/>
   </symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z M10 21h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
-  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
-  <symbol id="i-dev" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 18h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></g></symbol>
+  <symbol id="i-git" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="5" r="2"/><circle cx="7" cy="19" r="2"/><circle cx="17" cy="8" r="2"/><path d="M7 7v10M17 10c0 5-10 2-10 7"/></g></symbol>
+  <symbol id="i-pr" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M6 7v10M18 17v-7a3 3 0 0 0-3-3h-3M14 4l-3 3 3 3"/></g></symbol>
+  <symbol id="i-issue" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
 </svg>
 
 <template id="t-sb"><div class="sb"><span>9:41</span><span class="ic"><i class="sig"></i><i class="wifi"></i><i class="bat"></i></span></div></template>
-<template id="t-tabs-home"><div class="tabs"><span class="on"><svg><use href="#i-home"/></svg>Início</span><span><svg><use href="#i-bell"/></svg>Avisos</span><span><svg><use href="#i-dev"/></svg>Aparelho</span></div></template>
+<template id="t-diff"><div class="hunk">@@ -36,9 +36,10 @@ async function onSubmit()</div>
+<div class="l"><i>36</i><i>36</i><span>  setError(<span class="k">null</span>);</span></div>
+<div class="l"><i>37</i><i>37</i><span>  setSubmitting(<span class="k">true</span>);</span></div>
+<div class="l"><i>38</i><i>38</i><span>  <span class="k">try</span> {</span></div>
+<div class="l"><i>39</i><i>39</i><span>    <span class="k">await</span> <span class="f">login</span>(email, password);</span></div>
+<div class="l del"><i>40</i><i></i><span>-   <mark>setSubmitting(false);</mark></span></div>
+<div class="l del"><i>41</i><i></i><span>- } catch (<mark>e</mark>) {</span></div>
+<div class="l add"><i></i><i>40</i><span>+ } <span class="k">catch</span> (<mark>err</mark>) {</span></div>
+<div class="l"><i>42</i><i>41</i><span>    setError(messages.loginFailed);</span></div>
+<div class="cmt"><small>Pendente · linha 41</small>Trate também o erro de rede aqui.</div>
+<div class="l add"><i></i><i>42</i><span>+ } <mark><span class="k">finally</span> {</mark></span></div>
+<div class="l add" data-n="43"><i></i><i>43</i><span>+   <mark>setSubmitting(<span class="k">false</span>);</mark></span></div>
+<div class="l"><i>43</i><i>44</i><span>  }</span></div>
+<div class="l"><i>44</i><i>45</i><span>}</span></div>
+<div class="hunk">@@ -61,4 +62,4 @@ function LoginForm()</div>
+<div class="l"><i>61</i><i>62</i><span>  &lt;button</span></div>
+<div class="l del"><i>62</i><i></i><span>-   disabled={submitting <mark>|| error</mark>}</span></div>
+<div class="l add"><i></i><i>63</i><span>+   disabled={submitting}</span></div>
+<div class="l"><i>63</i><i>64</i><span>    type="submit"&gt;</span></div>
+</template>
 <template id="t-term">
 <span class="u">&gt; rode os testes da api e corrija o que quebrar</span>
 <span class="a">Vou rodar a suíte da API para ver o estado atual.</span>
@@ -254,7 +303,7 @@
     <svg><use href="#logo"/></svg>
     <h1>Controle remoto pelo celular</h1>
   </header>
-  <p class="lead">Protótipo estático para validar o design antes de qualquer código. A página é servida pelo próprio <code>belka-server</code> e abre no navegador do celular, sem aplicativo. O remoto vê os spaces e os agentes, lê a tela de um terminal, manda prompt e avisa quando um agente bloqueia ou conclui. Revisão de diff fica de fora.</p>
+  <p class="lead">Protótipo estático para validar o design antes de qualquer código. A página é servida pelo próprio <code>belka-server</code> e abre no navegador do celular, sem aplicativo. O remoto traz as ferramentas da janela em abas no rodapé: Console (agentes e shell), Git (revisão em diff unificado), PRs e Issues. Quadro e Atividades ficam só no desktop. Segunda rodada, com as respostas de 22/12/2026.</p>
 
   <section class="group">
     <h2><i>1</i>Desktop: parear aparelho</h2>
@@ -291,33 +340,24 @@
               <table class="devices">
                 <tr><td><b>Celular · Chrome no Android</b> <span class="tag live">conectado</span><small>Pareado em 20/12 · último acesso agora · Rede local</small></td><td><button class="btn danger">Revogar</button></td></tr>
                 <tr><td><b>Tablet · Safari no iPadOS</b><small>Pareado em 12/12 · último acesso ontem, 21:14 · Fora de casa</small></td><td><button class="btn danger">Revogar</button></td></tr>
-                <tr><td><b>Notebook · Firefox no Linux</b><small>Pareado em 02/12 · último acesso há 9 dias · Rede local · expira em 21 dias sem uso</small></td><td><button class="btn danger">Revogar</button></td></tr>
+                <tr><td><b>Notebook · Firefox no Linux</b><small>Pareado em 02/12 · último acesso há 9 dias · Rede local · vence em 21 dias sem uso (máximo 02/03)</small></td><td><button class="btn danger">Revogar</button></td></tr>
               </table>
-              <div class="warn">Aparelho pareado manda prompt para os agentes, mas não responde diálogo de permissão sozinho. Revogar derruba a sessão na hora.</div>
+              <p class="hint">O pareamento vence depois de 30 dias sem uso e, no máximo, 90 dias depois de feito.</p>
+              <div class="warn">Aparelho pareado manda prompt para os agentes e comando para o shell. Diálogo de permissão só é respondido pela pessoa, digitando. Revogar derruba a sessão na hora.</div>
             </div>
           </div>
         </div>
-        <p class="why"><b>Decisões.</b> O QR e o código só aparecem depois que a pessoa abre esta seção, e expiram em 5 minutos. O QR traz o endereço e a chave; o código de 6 dígitos serve para quando a câmera não ajuda. "Rede local" é o padrão porque não depende de terceiros; "Fora de casa" troca o QR e o endereço pelos do ponto de encontro. Cada aparelho mostra navegador, caminho e último acesso, com Revogar por linha. Aparelho sem uso expira sozinho (30 dias, valor a confirmar). O QR do protótipo é ilustrativo.</p>
+        <p class="why"><b>Decisões.</b> O QR e o código só aparecem depois que a pessoa abre esta seção, e expiram em 5 minutos. O QR é um link com o endereço e a chave, lido pela câmera do sistema do celular; o código de 6 dígitos serve para quando a câmera não ajuda. "Rede local" é o padrão porque não depende de terceiros; "Fora de casa" troca o QR e o endereço pelos do ponto de encontro. Cada aparelho mostra navegador, caminho e último acesso, com Revogar por linha. O pareamento vence com 30 dias sem uso ou 90 dias no total, o que vier primeiro. O QR do protótipo é ilustrativo.</p>
       </div>
     </div>
   </section>
 
   <section class="group">
     <h2><i>2</i>Celular: pareamento</h2>
-    <p>Quatro passos: ler o QR (ou digitar o código), conferir a máquina, confirmar e entrar.</p>
+    <p>O QR é um link: a câmera do sistema abre a página já na confirmação (2b). Quem abriu a página pelo endereço digita o código (2a). A página não usa a câmera.</p>
     <div class="row">
       <div class="frame">
-        <h3>2a · Ler o QR</h3>
-        <div class="phone" data-sb>
-          <div class="url">belka · <b>192.168.0.24:7717</b></div>
-          <div class="top"><svg class="logo"><use href="#logo"/></svg><div class="t"><b>Parear com a Belka</b><small>Aponte para o QR em Configurações → Aparelhos</small></div></div>
-          <div class="cam"><div class="aim"><i></i><div class="qr" data-qr="1"></div></div><p>Procurando o QR...</p></div>
-          <div class="foot"><button class="btn ghost big">Digitar o código</button></div>
-        </div>
-        <p class="why"><b>Decisão.</b> O caminho mais curto é a câmera do próprio sistema: o QR é um link, e abrir o link já leva à confirmação (2c). Esta tela existe para quem abriu a página pelo endereço. Ver a dúvida sobre câmera em página sem HTTPS na entrega.</p>
-      </div>
-      <div class="frame">
-        <h3>2b · Digitar o código</h3>
+        <h3>2a · Digitar o código (alternativa ao QR)</h3>
         <div class="phone" data-sb>
           <div class="url">belka · <b>192.168.0.24:7717</b></div>
           <div class="top"><span class="back">‹</span><div class="t"><b>Digitar o código</b><small>Os 6 dígitos mostrados na janela da Belka</small></div></div>
@@ -330,7 +370,7 @@
         <p class="why"><b>Decisão.</b> Seis dígitos em dois grupos, iguais aos da janela. Três tentativas erradas invalidam o código e a janela gera outro, para ninguém adivinhar por força bruta.</p>
       </div>
       <div class="frame">
-        <h3>2c · Confirmar</h3>
+        <h3>2b · Confirmar</h3>
         <div class="phone" data-sb>
           <div class="url">belka · <b>192.168.0.24:7717</b></div>
           <div class="body">
@@ -349,10 +389,10 @@
           </div>
           <div class="foot"><button class="btn big">Parear</button><button class="btn ghost big">Cancelar</button></div>
         </div>
-        <p class="why"><b>Decisão.</b> A confirmação diz o nome da máquina e o que o aparelho passa a poder fazer. As palavras de conferência saem da chave combinada (como no Magic Wormhole) e aparecem nos dois lados, para a pessoa perceber um intermediário.</p>
+        <p class="why"><b>Decisão.</b> É aqui que o link do QR cai. A confirmação diz o nome da máquina e o que o aparelho passa a poder fazer. As palavras de conferência saem da chave combinada (como no Magic Wormhole) e aparecem nos dois lados, para a pessoa perceber um intermediário.</p>
       </div>
       <div class="frame">
-        <h3>2d · Pareado</h3>
+        <h3>2c · Pareado</h3>
         <div class="phone" data-sb>
           <div class="url">belka · <b>192.168.0.24:7717</b></div>
           <div class="body">
@@ -361,26 +401,27 @@
               <h4>Aparelho pareado</h4>
               <p>Conectado ao belka-server em <b style="color:var(--text)">estacao-casa</b>. 2 spaces, 5 agentes.</p>
               <div class="card">
-                <div><span>Avisos</span><span>desligados</span></div>
+                <div><span>Vence sem uso em</span><span>30 dias</span></div>
+                <div><span>Vence de vez em</span><span>22/03</span></div>
               </div>
-              <p style="margin-top:12px; font-size:12.5px">Ligue os avisos para saber quando um agente bloquear ou concluir.</p>
+              <p style="margin-top:12px; font-size:12.5px">Os avisos de agente bloqueado e concluído aparecem no sino, com a página aberta.</p>
             </div>
           </div>
-          <div class="foot"><button class="btn big">Ver os agentes</button><button class="btn ghost big">Ligar avisos</button></div>
+          <div class="foot"><button class="btn big">Ver os agentes</button></div>
         </div>
-        <p class="why"><b>Decisão.</b> O pedido de permissão de notificação fica num botão, depois do sucesso, e não num diálogo que salta sozinho. A sessão fica guardada no navegador: reabrir a página entra direto no início.</p>
+        <p class="why"><b>Decisão.</b> A tela mostra os dois prazos (30 dias sem uso, 90 dias no total). Não há pedido de permissão de notificação: na primeira versão os avisos só existem com a página aberta. A sessão fica guardada no navegador: reabrir a página entra direto no Console.</p>
       </div>
     </div>
   </section>
 
   <section class="group">
-    <h2><i>3</i>Celular: início e agente (telas 3 e 4)</h2>
-    <p>A mesma árvore da lateral do Console: spaces e, dentro do space, os agentes.</p>
+    <h2><i>3</i>Celular: Console</h2>
+    <p>A tela de início é a aba Console: spaces e, dentro do space, os agentes e o shell. O rodapé leva às outras ferramentas.</p>
     <div class="row">
       <div class="frame">
-        <h3>3 · Início</h3>
+        <h3>3a · Console</h3>
         <div class="phone" data-sb>
-          <div class="top"><svg class="logo"><use href="#logo"/></svg><div class="t"><b>Belka</b><small>estacao-casa · Rede local · conectado</small></div><div class="bell"><svg><use href="#i-bell"/></svg><em>1</em></div></div>
+          <div class="top"><svg class="logo"><use href="#logo"/></svg><div class="t"><b>Console</b><small>estacao-casa · Rede local · conectado</small></div><div class="bell"><svg><use href="#i-bell"/></svg><em>1</em></div></div>
           <div class="body">
             <div class="alert"><div>1 agente aguardando permissão<small>agent-api · demo-app · há 2 min</small></div><span>›</span></div>
             <div class="sec">Spaces</div>
@@ -394,12 +435,12 @@
             <div class="item"><span class="dot done"></span><div class="m"><b>agent-docs</b><small>claude · concluído · 2 alterações</small><code>* Worked for 4m 12s</code></div><span class="chev">›</span></div>
             <div class="item"><span class="dot"></span><div class="m"><b>Term</b><small>shell · ocioso</small><code>$</code></div><span class="chev">›</span></div>
           </div>
-          <div data-tabs></div>
+          <div data-tabs="console"></div>
         </div>
-        <p class="why"><b>Decisões.</b> Bolinha do space segue o estado mais urgente (bloqueado vence trabalhando). Os contadores repetem os da barra superior da janela. O bloqueado aparece duas vezes: na faixa laranja do topo, que vale para qualquer space, e com fundo e borda laranja na lista. Cada agente mostra a última linha da tela, cortada em uma linha. Sem barra de endereço: a página instalada na tela inicial abre em tela cheia.</p>
+        <p class="why"><b>Decisões.</b> Bolinha do space segue o estado mais urgente (bloqueado vence trabalhando). Os contadores repetem os da barra superior da janela. O bloqueado aparece duas vezes: na faixa laranja do topo, que vale para qualquer space, e com fundo e borda laranja na lista. Cada agente mostra a última linha da tela, cortada em uma linha. O rodapé tem as ferramentas da janela (Console, Git, PRs, Issues) e o Menu; Quadro e Atividades não entram. O sino abre os avisos.</p>
       </div>
       <div class="frame">
-        <h3>4 · Agente (terminal só leitura)</h3>
+        <h3>3b · Agente</h3>
         <div class="phone" data-sb>
           <div class="top"><span class="back">‹</span><div class="t"><b>agent-web</b><small>demo-app · feat/login · 3 alterações</small></div><div class="bell"><svg><use href="#i-bell"/></svg><em>1</em></div></div>
           <div class="state"><span class="dot working"></span>trabalhando há 1m 40s<span class="ro">somente leitura</span></div>
@@ -424,17 +465,59 @@
           <div class="keys"><button class="key">Esc</button><button class="key">Ctrl+C</button><button class="key">↑</button><button class="key">↓</button><button class="key">Enter</button><button class="key cmd">/clear</button></div>
           <div class="prompt"><div class="in">Mandar prompt para agent-web</div><button class="btn">Enviar</button></div>
         </div>
-        <p class="why"><b>Decisões.</b> A tela é texto lido do servidor, não um terminal vivo: não há teclado solto escrevendo no pty. O que o remoto envia é só o prompt (texto e Enter, como o <code>agent.prompt</code>) e os atalhos da fileira. <code>/clear</code> fica separado em amarelo e pede confirmação, porque apaga a conversa. Rolar para cima pausa o acompanhamento; um botão "ir para o fim" volta.</p>
+        <p class="why"><b>Decisões.</b> A tela é texto lido do servidor, não um terminal vivo: não há teclado solto escrevendo no pty. O que o remoto envia é só o prompt (texto e Enter, como o <code>agent.prompt</code>) e os atalhos da fileira. As teclas soltas e o <code>/clear</code> foram liberados em 22/12/2026; o <code>/clear</code> fica em amarelo e pede confirmação, porque apaga a conversa. Rolar para cima pausa o acompanhamento; um botão "ir para o fim" volta.</p>
+      </div>
+      <div class="frame">
+        <h3>3c · Term (shell comum)</h3>
+        <div class="phone" data-sb>
+          <div class="top"><span class="back">‹</span><div class="t"><b>Term</b><small>demo-app · shell · ~/demo-app</small></div></div>
+          <div class="state"><span class="dot"></span>ocioso<span class="ro">shell</span></div>
+          <div class="term"><span class="u">$ git status --short</span>
+ M api/src/orders/service.ts
+ M web/src/login/LoginForm.tsx
+
+<span class="u">$ npm run build</span>
+<span class="out">&gt; demo-app@1.4.0 build
+&gt; vite build
+
+vite v5.4.2 building for production...
+✓ 148 modules transformed.
+dist/index.html          0.46 kB
+dist/assets/index.js   212.30 kB
+✓ built in 3.21s</span>
+
+<span class="u">$ <span class="cur">▌</span></span></div>
+          <div class="status">bash · 80 x 24 · rolagem livre ↑</div>
+          <div class="keys"><button class="key">Esc</button><button class="key">Ctrl+C</button><button class="key">Tab</button><button class="key">↑</button><button class="key">↓</button><button class="key">Enter</button></div>
+          <div class="prompt"><div class="in short">npm run test<span class="cur">▌</span></div><button class="btn">Enviar</button></div>
+        </div>
+        <p class="why"><b>Decisão de 22/12/2026.</b> O shell comum aceita comando pelo celular, igual ao agente: a ideia é usar a Belka sem estar na frente do computador. O comando sai como texto e Enter; <code>Tab</code> entra na fileira para completar e ↑ para o histórico. É o ponto de maior alcance do remoto (comando livre na máquina), e por isso o pareamento vence e pode ser revogado. O manager continua sem esse poder: aqui é a pessoa.</p>
+      </div>
+      <div class="frame">
+        <h3>3d · Menu</h3>
+        <div class="phone" data-sb>
+          <div class="top"><svg class="logo"><use href="#logo"/></svg><div class="t"><b>Menu</b><small>estacao-casa · Rede local</small></div><div class="bell"><svg><use href="#i-bell"/></svg><em>1</em></div></div>
+          <div class="body">
+            <div class="sec">Space</div>
+            <div class="item sel"><span class="dot blocked"></span><div class="m"><b>demo-app</b><small>feat/pedidos · 4 terminais</small></div><span class="chev" style="color:var(--accent)">✓</span></div>
+            <div class="item"><span class="dot working"></span><div class="m"><b>site</b><small>main · 1 terminal</small></div></div>
+            <div class="sec">Este aparelho</div>
+            <div class="item"><div class="m"><b>Celular · Chrome</b><small>Pareado com estacao-casa em 22/12 · vence em 22/03 ou com 30 dias sem uso</small></div></div>
+            <div class="item danger"><div class="m"><b>Sair deste aparelho</b><small>Apaga a chave daqui. Para voltar, pareie de novo pela janela.</small></div></div>
+          </div>
+          <div data-tabs="menu"></div>
+        </div>
+        <p class="why"><b>Decisão.</b> Configurações mínimas: trocar de space e sair. O space escolhido aqui é o que Git, PRs e Issues mostram; o Console continua listando todos, para o bloqueado de outro space não passar despercebido. Aparência, idioma e o resto ficam na janela. A tela "Aparelho" completa fica para outra rodada.</p>
       </div>
     </div>
   </section>
 
   <section class="group">
-    <h2><i>5</i>Celular: agente bloqueado (escolher A ou B)</h2>
-    <p>A decisão 4 diz que a IDE só avisa e que quem responde é a pessoa, digitando no terminal. As duas variantes mantêm a faixa laranja e o diálogo lido do terminal; muda como a resposta sai do celular. Em nenhuma delas o remoto responde sozinho, e prompt livre para agente bloqueado continua recusado.</p>
+    <h2><i>4</i>Celular: agente bloqueado</h2>
+    <p>A decisão 4 diz que a IDE só avisa e que quem responde é a pessoa, digitando no terminal. O remoto segue a mesma regra.</p>
     <div class="row">
       <div class="frame">
-        <h3>5A · Só aviso</h3>
+        <h3>4 · Agente bloqueado</h3>
         <div class="phone" data-sb>
           <div class="top"><span class="back">‹</span><div class="t"><b>agent-api</b><small>demo-app · feat/pedidos · 2 alterações</small></div></div>
           <div class="state blocked"><span class="dot"></span>Aguardando permissão · há 2 min</div>
@@ -451,76 +534,195 @@ Do you want to proceed?
           <div class="keys"><button class="key">Esc</button></div>
           <div class="prompt"><div class="in short">2<span class="cur">▌</span></div><button class="btn">Enviar</button></div>
         </div>
-        <p class="why"><b>Variante A, ao pé da letra da decisão 4.</b> Sem botão de opção. A caixa aceita só o número de uma opção do diálogo (1, 2 ou 3) e Esc; qualquer outro texto é recusado com <code>agent_blocked</code>. É a pessoa digitando a resposta, como faria no terminal. Custo: digitar um número no teclado do celular é um passo a mais, e fácil de errar.</p>
-      </div>
-      <div class="frame">
-        <h3>5B · Botões com as opções</h3>
-        <div class="phone" data-sb>
-          <div class="top"><span class="back">‹</span><div class="t"><b>agent-api</b><small>demo-app · feat/pedidos · 2 alterações</small></div></div>
-          <div class="state blocked"><span class="dot"></span>Aguardando permissão · há 2 min</div>
-          <div class="term" data-term><span class="box"><b>Bash command</b>
-
-  npm run test -- orders
-  Run the orders test suite
-
-Do you want to proceed?
-<span class="cur">❯ 1. Yes</span>
-  2. Yes, and don't ask again for npm run test commands in this project
-  3. No, and tell Claude what to do differently (esc)</span></div>
-          <div class="opts">
-            <small>Opções lidas do diálogo. Cada toque pede confirmação.</small>
-            <button class="opt"><i>1</i>Yes</button>
-            <button class="opt"><i>2</i>Yes, and don't ask again for npm run test commands in this project</button>
-            <button class="opt"><i>3</i>No, and tell Claude what to do differently</button>
-          </div>
-          <div class="prompt off"><div class="in">Prompt indisponível enquanto bloqueado</div><button class="btn ghost">Enviar</button></div>
-        </div>
-        <p class="why"><b>Variante B, exceção nova à decisão 4.</b> Os botões repetem o texto exato das opções do diálogo, na mesma ordem e no idioma do agente. Nenhum vem destacado como padrão. É o mesmo raciocínio do botão Confiar (19/12): a IDE manda a tecla só quando a pessoa toca. Se for a escolhida, a decisão 4 ganha mais uma exceção escrita.</p>
-      </div>
-      <div class="frame">
-        <h3>5B · Confirmação do toque</h3>
-        <div class="phone" data-sb>
-          <div class="top"><span class="back">‹</span><div class="t"><b>agent-api</b><small>demo-app · feat/pedidos · 2 alterações</small></div></div>
-          <div class="state blocked"><span class="dot"></span>Aguardando permissão · há 2 min</div>
-          <div class="term" data-term><span class="box"><b>Bash command</b>
-
-  npm run test -- orders
-  Run the orders test suite
-
-Do you want to proceed?</span></div>
-          <div class="opts">
-            <button class="opt"><i>1</i>Yes</button>
-            <button class="opt on"><i>2</i>Yes, and don't ask again for npm run test commands in this project</button>
-          </div>
-          <div class="shade"></div>
-          <div class="sheet">
-            <h4>Responder 2 a agent-api?</h4>
-            <p>Você está respondendo ao diálogo de permissão do agente. Isto vale como se fosse digitado no terminal.</p>
-<pre>Bash: npm run test -- orders
-
-2. Yes, and don't ask again for npm run test
-   commands in this project</pre>
-            <button class="btn big">Enviar resposta 2</button>
-            <button class="btn ghost big">Cancelar</button>
-          </div>
-        </div>
-        <p class="why"><b>Decisão.</b> A confirmação repete o comando e a opção inteira, para o toque nunca aprovar algo que a pessoa não leu. Se o diálogo mudar entre o toque e a confirmação (o agente pediu outra coisa), o envio é recusado e a tela recarrega. Diálogo que o servidor não souber ler cai na variante A.</p>
+        <p class="why"><b>Decisão de 22/12/2026: só aviso.</b> A tela mostra a faixa laranja e o diálogo lido do terminal, sem botão de opção. A caixa aceita só o número de uma opção do diálogo (1, 2 ou 3) e Esc; qualquer outro texto é recusado com <code>agent_blocked</code>. É a pessoa digitando a resposta, como faria no terminal, então a decisão 4 vale como está, sem exceção nova. A variante com botões foi descartada.</p>
       </div>
     </div>
   </section>
 
   <section class="group">
-    <h2><i>6</i>Celular: notificações</h2>
+    <h2><i>5</i>Celular: Git</h2>
+    <p>Revisão por worktree do agente, como na janela, em versão de uma coluna.</p>
+    <div class="row">
+      <div class="frame">
+        <h3>5a · Alterações</h3>
+        <div class="phone" data-sb>
+          <div class="top"><svg class="logo"><use href="#logo"/></svg><div class="t"><b>Git</b><small>demo-app · alterações por agente</small></div><div class="bell"><svg><use href="#i-bell"/></svg><em>1</em></div></div>
+          <div class="chips"><span class="chip on">agent-web · 3</span><span class="chip">agent-api · 2</span><span class="chip">agent-docs · 2</span></div>
+          <div class="meta">feat/login → main · worktree demo-app-login</div>
+          <div class="body">
+            <div class="sec">Alterações · 1 de 3 revisados</div>
+            <div class="file"><span class="ck on">✓</span><div class="m"><b>web/src/login/LoginForm.tsx</b><small><em>1 comentário</em></small></div><span class="pm"><span class="p">+4</span> <span class="n">−3</span></span></div>
+            <div class="file"><span class="ck"></span><div class="m"><b>web/src/login/login.test.tsx</b><small>arquivo novo</small></div><span class="pm"><span class="p">+18</span> <span class="n">−0</span></span></div>
+            <div class="file"><span class="ck"></span><div class="m"><b>web/src/login/messages.ts</b><small><em>1 comentário</em></small></div><span class="pm"><span class="p">+2</span> <span class="n">−1</span></span></div>
+            <div class="sec">Comentários pendentes (2)</div>
+            <div class="item"><div class="m"><b>Trate também o erro de rede aqui.</b><code>LoginForm.tsx:41</code></div><span class="chev">›</span></div>
+            <div class="item"><div class="m"><b>Texto sem ponto final.</b><code>messages.ts:12</code></div><span class="chev">›</span></div>
+          </div>
+          <div class="foot" style="padding-bottom:12px"><button class="btn big">Enviar revisão (2)</button></div>
+          <div data-tabs="git"></div>
+        </div>
+        <p class="why"><b>Decisões.</b> O seletor de agente vira uma fileira de botões no topo, só com os agentes do space que têm alterações. Tocar no arquivo abre o diff; tocar na caixa marca como revisado. Os comentários pendentes ficam na mesma tela, e tocar num deles leva à linha. Sem "Aprovar" nesta rodada.</p>
+      </div>
+      <div class="frame">
+        <h3>5b · Diff unificado</h3>
+        <div class="phone" data-sb>
+          <div class="top"><span class="back">‹</span><div class="t"><b>LoginForm.tsx</b><small>agent-web · arquivo 1 de 3 · +4 −3</small></div></div>
+          <div class="dbar"><b>‹</b>Diferença 1 de 2<b>›</b><span class="sp"><span class="ck on">✓</span>Revisado</span></div>
+          <div class="diff" data-diff></div>
+          <div class="tip">Toque numa linha para comentar · arraste para o lado para trocar de arquivo</div>
+        </div>
+        <p class="why"><b>Decisões.</b> Só o modo unificado: o lado a lado, com os conectores curvos, não cabe em 390 px e fica no desktop. As cores são as do diff da janela (adicionada, removida) e a palavra alterada ganha o destaque mais forte dentro da linha. Duas colunas de número (antes, depois). Linha longa quebra, sem rolagem horizontal. O comentário pendente aparece logo abaixo da linha.</p>
+      </div>
+      <div class="frame">
+        <h3>5c · Comentar uma linha</h3>
+        <div class="phone" data-sb>
+          <div class="top"><span class="back">‹</span><div class="t"><b>LoginForm.tsx</b><small>agent-web · arquivo 1 de 3 · +4 −3</small></div></div>
+          <div class="dbar"><b>‹</b>Diferença 1 de 2<b>›</b><span class="sp"><span class="ck on">✓</span>Revisado</span></div>
+          <div class="diff" data-diff="sel"></div>
+          <div class="shade"></div>
+          <div class="sheet">
+            <h4>Comentar a linha 43</h4>
+<pre>LoginForm.tsx:43
++   setSubmitting(false);</pre>
+            <div class="field">Falta reabilitar o botão quando a pessoa edita o campo.<span style="color:var(--accent)">▌</span></div>
+            <button class="btn big">Adicionar à revisão</button>
+            <button class="btn ghost big">Cancelar</button>
+          </div>
+        </div>
+        <p class="why"><b>Decisão.</b> No desktop o comentário nasce no <code>+</code> ao passar o mouse; no celular é um toque na linha, que fica marcada em amarelo. O painel repete a linha, para a pessoa conferir onde está comentando. O comentário fica pendente até o envio (decisão 6).</p>
+      </div>
+      <div class="frame">
+        <h3>5d · Enviar revisão</h3>
+        <div class="phone" data-sb>
+          <div class="top"><span class="back">‹</span><div class="t"><b>Enviar revisão</b><small>agent-web · 2 comentários</small></div></div>
+          <div class="body">
+            <div class="sec">Destino</div>
+            <div class="item sel"><span class="dot done"></span><div class="m"><b>agent-web</b><small>claude · concluído · recebe como prompt</small></div><span class="chev" style="color:var(--accent)">✓</span></div>
+            <div class="item row-off"><div class="m"><b>Comentários no PR</b><small>Só no desktop</small></div></div>
+            <div class="sec">Prévia do prompt</div>
+<div class="prev">Review of your changes in feat/login:
+
+web/src/login/LoginForm.tsx:41
+  Trate também o erro de rede aqui.
+
+web/src/login/messages.ts:12
+  Texto sem ponto final.</div>
+          </div>
+          <div class="foot"><button class="btn big">Enviar ao agente</button><button class="btn ghost big">Voltar</button></div>
+        </div>
+        <p class="why"><b>Decisões.</b> Pelo celular a revisão vai só ao agente; o envio como comentários inline no PR fica no desktop e aparece apagado, para a pessoa saber que existe. A prévia mostra o texto exato do prompt (moldura em inglês fixo, decisão 15). Depois do envio a tela vai para o terminal do agente, como na janela. Agente bloqueado recusa o envio.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="group">
+    <h2><i>6</i>Celular: PRs</h2>
+    <p>Os PRs abertos do space, consultados pelo belka-server. O celular lê e encaminha ao agente; não faz merge.</p>
+    <div class="row">
+      <div class="frame">
+        <h3>6a · PRs do space</h3>
+        <div class="phone" data-sb>
+          <div class="top"><svg class="logo"><use href="#logo"/></svg><div class="t"><b>PRs</b><small>demo-app · 3 abertos</small></div><div class="bell"><svg><use href="#i-bell"/></svg><em>1</em></div></div>
+          <div class="state">Estado de há 2 min<span class="ro">Atualizar</span></div>
+          <div class="body">
+            <div class="item"><span class="dot" style="background:var(--danger)"></span><div class="m"><b>#142 Exportar relatório em CSV</b><small>agent-api · feat/pedidos → main</small>
+              <div class="pills"><span class="pill bad">CI falhou</span><span class="pill amber">Mudanças pedidas</span><span class="pill new">2 comentários novos</span></div></div><span class="chev">›</span></div>
+            <div class="item"><span class="dot done"></span><div class="m"><b>#145 Corrigir o botão de entrar</b><small>agent-web · feat/login → main</small>
+              <div class="pills"><span class="pill ok">CI passou</span><span class="pill">Aguardando revisão</span></div></div><span class="chev">›</span></div>
+            <div class="item"><span class="dot blocked"></span><div class="m"><b>#139 Atualizar o guia de instalação</b><small>agent-docs · docs/instalacao → main</small>
+              <div class="pills"><span class="pill ok">CI passou</span><span class="pill ok">Aprovado</span><span class="pill bad">Conflito</span></div></div><span class="chev">›</span></div>
+          </div>
+          <div data-tabs="prs"></div>
+        </div>
+        <p class="why"><b>Decisões.</b> Cada PR mostra os quatro sinais da janela: CI, revisão, conflito e comentários novos. A bolinha resume o pior deles. A idade do estado fica no topo, com Atualizar (o mesmo <code>refresh</code> do <code>list_prs</code>). Adicionar PR pela URL e "Buscar PRs" ficam no desktop.</p>
+      </div>
+      <div class="frame">
+        <h3>6b · Detalhe: Resumo</h3>
+        <div class="phone" data-sb>
+          <div class="top"><span class="back">‹</span><div class="t"><b>#142 Exportar relatório em CSV</b><small>agent-api · feat/pedidos → main</small></div></div>
+          <div class="subtabs"><span class="on">Resumo</span><span>Comentários · 2</span></div>
+          <div class="body">
+            <div class="sec">Checks · 1 falhou, 2 passaram</div>
+            <div class="item"><span class="dot" style="background:var(--danger)"></span><div class="m"><b>build-linux</b><small>falhou · orders export › writes header</small></div><button class="btn">Enviar ao agente</button></div>
+            <div class="item"><span class="dot done"></span><div class="m"><b>build-macos</b><small>passou · informativo</small></div></div>
+            <div class="item"><span class="dot done"></span><div class="m"><b>lint</b><small>passou</small></div></div>
+            <div class="sec">Revisão</div>
+            <div class="item"><span class="dot blocked"></span><div class="m"><b>Mudanças pedidas</b><small>por revisor-1 · há 40 min</small></div></div>
+            <div class="sec">Conflito</div>
+            <div class="item"><span class="dot done"></span><div class="m"><b>Sem conflito com main</b></div></div>
+            <div class="sec">Descrição</div>
+            <div class="md"><p>Adiciona o botão <b>Exportar CSV</b> na lista de pedidos.</p><ol><li>Gera o arquivo no servidor, em <code>GET /orders/export</code>.</li><li>Respeita os filtros da tela.</li></ol></div>
+          </div>
+          <div class="foot"><button class="btn ghost big">Abrir no GitHub</button></div>
+        </div>
+        <p class="why"><b>Decisões.</b> Só as abas Resumo e Comentários; Arquivos e Commits ficam no desktop (o diff do agente já está na aba Git). "Enviar ao agente" aparece só no job que falhou e manda o fim do log ao agente dono, como na janela. Merge e aprovação continuam no GitHub.</p>
+      </div>
+      <div class="frame">
+        <h3>6c · Detalhe: Comentários</h3>
+        <div class="phone" data-sb>
+          <div class="top"><span class="back">‹</span><div class="t"><b>#142 Exportar relatório em CSV</b><small>agent-api · feat/pedidos → main</small></div></div>
+          <div class="subtabs"><span>Resumo</span><span class="on">Comentários · 2</span></div>
+          <div class="body">
+            <div class="item unread"><div class="m"><b>revisor-1</b><code>api/src/export/csv.ts:58</code><small style="color:var(--text); font-size:14px; margin-top:6px">O separador precisa ser escapado quando o campo tem vírgula.</small></div><span class="n-time">há 40 min</span></div>
+            <div class="item unread"><div class="m"><b>revisor-1</b><code>api/src/export/csv.ts:91</code><small style="color:var(--text); font-size:14px; margin-top:6px">Falta um teste para a lista vazia.</small></div><span class="n-time">há 38 min</span></div>
+            <div class="item"><div class="m"><b>revisor-2</b><code>conversa geral</code><small style="color:var(--text); font-size:14px; margin-top:6px">Testei com 5 mil linhas e ficou rápido.</small></div><span class="n-time">ontem</span></div>
+          </div>
+          <div class="foot"><button class="btn big">Enviar ao agente (2 novos)</button><button class="btn ghost big">Abrir no GitHub</button></div>
+        </div>
+        <p class="why"><b>Decisões.</b> Comentários do GitHub só para leitura, com arquivo e linha; os novos têm o ponto amarelo. O único envio é ao agente dono do PR. Responder no PR fica no GitHub.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="group">
+    <h2><i>7</i>Celular: Issues</h2>
+    <p>Lista e detalhe só leitura.</p>
+    <div class="row">
+      <div class="frame">
+        <h3>7a · Issues do space</h3>
+        <div class="phone" data-sb>
+          <div class="top"><svg class="logo"><use href="#logo"/></svg><div class="t"><b>Issues</b><small>demo-app · 4 abertas</small></div><div class="bell"><svg><use href="#i-bell"/></svg><em>1</em></div></div>
+          <div class="chips"><span class="chip on">Abertas · 4</span><span class="chip">Fechadas</span></div>
+          <div class="body">
+            <div class="item"><span class="dot done"></span><div class="m"><b>#87 Exportação trava com mais de 10 mil linhas</b><small>aberta há 3 dias por usuario-1 · 2 comentários</small><div class="pills"><span class="pill bad">bug</span></div></div><span class="chev">›</span></div>
+            <div class="item"><span class="dot done"></span><div class="m"><b>#91 Tema claro no painel de relatórios</b><small>aberta ontem por usuario-2</small><div class="pills"><span class="pill">melhoria</span></div></div><span class="chev">›</span></div>
+            <div class="item"><span class="dot done"></span><div class="m"><b>#79 Mensagem de erro do login sem tradução</b><small>aberta há 9 dias por usuario-1 · 1 comentário</small><div class="pills"><span class="pill bad">bug</span><span class="pill">i18n</span></div></div><span class="chev">›</span></div>
+            <div class="item"><span class="dot done"></span><div class="m"><b>#74 Documentar as variáveis de ambiente</b><small>aberta há 2 semanas por usuario-3</small><div class="pills"><span class="pill">docs</span></div></div><span class="chev">›</span></div>
+          </div>
+          <div data-tabs="issues"></div>
+        </div>
+        <p class="why"><b>Decisões.</b> Lista só leitura das issues do repositório do space, com etiquetas e contagem de comentários. Filtro mínimo: abertas ou fechadas.</p>
+      </div>
+      <div class="frame">
+        <h3>7b · Issue (só leitura)</h3>
+        <div class="phone" data-sb>
+          <div class="top"><span class="back">‹</span><div class="t"><b>#87 Exportação trava com mais de 10 mil linhas</b><small>demo-app · aberta há 3 dias por usuario-1</small></div></div>
+          <div class="state"><span class="dot done"></span>aberta<span class="ro">somente leitura</span></div>
+          <div class="body">
+            <div class="pills" style="padding:10px 16px 0; margin:0"><span class="pill bad">bug</span></div>
+            <div class="md" style="padding-top:10px"><p>Ao exportar a lista de pedidos com muitos itens, a página fica carregando e o arquivo não chega.</p><h5>Como reproduzir</h5><ol><li>Abrir <b>Pedidos</b> sem filtro.</li><li>Tocar em <b>Exportar CSV</b>.</li></ol><p>Esperado: download em poucos segundos. Acontece: <code>504</code> depois de 30 s.</p></div>
+            <div class="sec">Comentários (2)</div>
+            <div class="item"><div class="m"><b>usuario-2</b><small style="color:var(--text); font-size:14px; margin-top:4px">Acontece comigo a partir de umas 8 mil linhas.</small></div><span class="n-time">há 2 dias</span></div>
+            <div class="item"><div class="m"><b>usuario-1</b><small style="color:var(--text); font-size:14px; margin-top:4px">Com filtro de data funciona.</small></div><span class="n-time">ontem</span></div>
+          </div>
+          <div class="foot"><button class="btn big">Abrir no GitHub</button></div>
+        </div>
+        <p class="why"><b>Decisões.</b> O corpo usa o mesmo markdown da janela (sem imagem, só link http/https). A única ação é "Abrir no GitHub". Sem "Criar post-it": o Quadro não existe no celular.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="group">
+    <h2><i>8</i>Celular: avisos</h2>
     <p>Dois avisos apenas: agente bloqueou e agente concluiu.</p>
     <div class="row">
       <div class="frame">
-        <h3>6a · Lista de avisos</h3>
+        <h3>8 · Avisos (com a página aberta)</h3>
         <div class="phone" data-sb>
-          <div class="top"><svg class="logo"><use href="#logo"/></svg><div class="t"><b>Avisos</b><small>estacao-casa</small></div></div>
+          <div class="top"><span class="back">‹</span><div class="t"><b>Avisos</b><small>estacao-casa · aberto pelo sino</small></div></div>
           <div class="body">
             <div class="switch"><span>Avisar quando um agente bloquear</span><i></i></div>
             <div class="switch"><span>Avisar quando um agente concluir</span><i></i></div>
-            <div class="switch"><span>Mostrar o comando na notificação</span><i class="off"></i></div>
             <div class="sec">Hoje</div>
             <div class="item is-blocked unread"><span class="dot blocked"></span><div class="m"><b>agent-api aguardando permissão</b><small>demo-app · Bash command</small></div><span class="n-time">9:39</span></div>
             <div class="item unread"><span class="dot done"></span><div class="m"><b>agent-docs concluiu</b><small>demo-app · Worked for 4m 12s · 2 alterações</small></div><span class="n-time">9:31</span></div>
@@ -529,30 +731,23 @@ Do you want to proceed?</span></div>
             <div class="sec">Ontem</div>
             <div class="item"><span class="dot done"></span><div class="m"><b>agent-api concluiu</b><small>demo-app · Worked for 2m 47s · 1 alteração</small></div><span class="n-time">21:10</span></div>
           </div>
-          <div class="tabs"><span><svg><use href="#i-home"/></svg>Início</span><span class="on"><svg><use href="#i-bell"/></svg>Avisos</span><span><svg><use href="#i-dev"/></svg>Aparelho</span></div>
+          <div data-tabs=""></div>
         </div>
-        <p class="why"><b>Decisões.</b> Os interruptores ficam no topo da própria lista, sem tela de ajustes separada. Bloqueio já resolvido muda de texto ("respondido no computador") e perde o fundo laranja. Tocar num aviso abre o agente.</p>
+        <p class="why"><b>Decisões.</b> Na primeira versão os avisos só existem com a página aberta: o sino do topo ganha o número e esta lista guarda o histórico. Os dois interruptores valem para o sino. Bloqueio já resolvido muda de texto ("respondido no computador") e perde o fundo laranja. Tocar num aviso abre o agente.</p>
       </div>
       <div class="frame">
-        <h3>6b · Notificação do sistema</h3>
-        <div class="phone lock" data-sb>
-          <div class="body">
-            <div class="clock"><span>terça-feira, 22 de dezembro</span><b>9:41</b></div>
-            <div class="push"><svg><use href="#logo"/></svg><div class="m"><div><span>Belka</span><span>agora</span></div><b>agent-api aguardando permissão</b>demo-app · toque para ver o pedido</div></div>
-            <div class="push"><svg><use href="#logo"/></svg><div class="m"><div><span>Belka</span><span>há 10 min</span></div><b>agent-docs concluiu</b>demo-app · 2 alterações</div></div>
-          </div>
-        </div>
-        <p class="why"><b>Decisões.</b> A notificação não traz o comando nem botão de resposta: na tela bloqueada só aparecem o agente, o space e o tipo do aviso (o comando é opcional, desligado por padrão). Responder exige abrir a página e passar pela tela 5. Notificação do sistema numa página web depende de Web Push; ver a dúvida na entrega.</p>
+        <h3>Fica para depois · notificação do sistema</h3>
+        <div class="later"><b>Notificação com a página fechada: fora da primeira versão</b>Decidido em 22/12/2026. Avisar com a página fechada depende de Web Push, que pede HTTPS, um serviço de push de terceiros e, no iPhone, a página instalada na tela inicial. Nada disso combina com o caminho "Rede local", que é HTTP direto no belka-server.<br><br>Quando voltar à pauta: a notificação mostra só o agente, o space e o tipo do aviso, sem o comando e sem botão de resposta.</div>
       </div>
     </div>
   </section>
 
   <section class="group">
-    <h2><i>7</i>Celular: aparelho revogado e sessão expirada</h2>
+    <h2><i>9</i>Celular: aparelho revogado e sessão expirada</h2>
     <p>Os dois casos levam ao mesmo lugar: parear de novo pela janela.</p>
     <div class="row">
       <div class="frame">
-        <h3>7a · Aparelho revogado</h3>
+        <h3>9a · Aparelho revogado</h3>
         <div class="phone" data-sb>
           <div class="url">belka · <b>192.168.0.24:7717</b></div>
           <div class="body">
@@ -572,14 +767,14 @@ Do you want to proceed?</span></div>
         <p class="why"><b>Decisão.</b> A revogação derruba a sessão na hora e apaga a chave do aparelho. A tela diz que os agentes continuam vivos, para a pessoa não achar que perdeu trabalho. Não há como pedir acesso daqui: o caminho passa sempre pela janela.</p>
       </div>
       <div class="frame">
-        <h3>7b · Sessão expirada</h3>
+        <h3>9b · Sessão expirada</h3>
         <div class="phone" data-sb>
           <div class="url">belka · <b>192.168.0.24:7717</b></div>
           <div class="body">
             <div class="center" style="padding-top:80px">
               <div class="badge wait"><svg viewBox="0 0 24 24" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
               <h4>Sessão expirada</h4>
-              <p>Este aparelho ficou 30 dias sem uso e o pareamento venceu. Os agentes de <b style="color:var(--text)">estacao-casa</b> continuam rodando.</p>
+              <p>Este aparelho ficou 30 dias sem uso e o pareamento venceu. Todo pareamento também vence 90 dias depois de feito. Os agentes de <b style="color:var(--text)">estacao-casa</b> continuam rodando.</p>
               <div class="card">
                 <div><span>Último acesso</span><span>22/11, 18:05</span></div>
                 <div><span>Venceu em</span><span>22/12, 18:05</span></div>
@@ -589,7 +784,7 @@ Do you want to proceed?</span></div>
           </div>
           <div class="foot"><button class="btn big">Parear de novo</button><button class="btn ghost big">Tentar reconectar</button></div>
         </div>
-        <p class="why"><b>Decisão.</b> Expirar é diferente de revogar: o tom é neutro (laranja, não vermelho) e a tela mostra as datas. "Tentar reconectar" cobre o caso parecido de servidor fora do ar, que não é erro de pareamento.</p>
+        <p class="why"><b>Decisão.</b> Dois prazos: 30 dias sem uso e 90 dias no total. Expirar é diferente de revogar: o tom é neutro (laranja, não vermelho) e a tela mostra as datas. "Tentar reconectar" cobre o caso parecido de servidor fora do ar, que não é erro de pareamento.</p>
       </div>
     </div>
   </section>
@@ -597,7 +792,15 @@ Do you want to proceed?</span></div>
 
 <script>
   document.querySelectorAll('[data-sb]').forEach(p => p.prepend(document.getElementById('t-sb').content.cloneNode(true)));
-  document.querySelectorAll('[data-tabs]').forEach(d => d.replaceWith(document.getElementById('t-tabs-home').content.cloneNode(true)));
+  const TABS = [['console', 'Console', 'i-term'], ['git', 'Git', 'i-git'], ['prs', 'PRs', 'i-pr'], ['issues', 'Issues', 'i-issue'], ['menu', 'Menu', 'i-menu']];
+  document.querySelectorAll('[data-tabs]').forEach(d => {
+    d.className = 'tabs';
+    d.innerHTML = TABS.map(([k, l, i]) => `<span class="${d.dataset.tabs === k ? 'on' : ''}"><svg><use href="#${i}"/></svg>${l}</span>`).join('');
+  });
+  document.querySelectorAll('[data-diff]').forEach(d => {
+    d.append(document.getElementById('t-diff').content.cloneNode(true));
+    if (d.dataset.diff === 'sel') d.querySelector('[data-n="43"]').classList.add('sel');
+  });
   document.querySelectorAll('[data-term]').forEach(t => {
     const pre = document.getElementById('t-term').content.cloneNode(true);
     t.prepend(...[...pre.childNodes].slice(1));
