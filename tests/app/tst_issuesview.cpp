@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QFileDevice>
 #include <QLabel>
+#include <QPointer>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -160,6 +161,9 @@ private slots:
     void createsPostItFromIssue();
     void reloadsWhenTheFolderChanges_data();
     void reloadsWhenTheFolderChanges();
+    void showsThirdPartyTextAsPlainText();
+    void keepsTheIssueOnRefresh_data();
+    void keepsTheIssueOnRefresh();
     void reportsMissingGh();
 
 private:
@@ -285,6 +289,74 @@ void TstIssuesView::reloadsWhenTheFolderChanges()
         QTest::qWait(300);
         QVERIFY(showsNewRepository());
     }
+}
+
+void TstIssuesView::showsThirdPartyTextAsPlainText()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    installFolderGh(dir.path());
+    qputenv("PATH", (dir.path() + QLatin1Char(':') + qgetenv("PATH")).toUtf8());
+    const QString repo = dir.path() + QStringLiteral("/repo");
+    writeRepo(repo, "<img src='x.png'><b>name</b>");
+
+    FakeNotesBackend backend;
+    IssuesView view;
+    view.setBackend(&backend);
+    view.setSnapshot(spaceSnapshot(repo));
+    view.selectSpace(QStringLiteral("ws1"));
+    view.setActive(true);
+
+    QTRY_COMPARE_WITH_TIMEOUT(visibleLabels(view, "prDetailTitle").size(), 1, 5000);
+    for (const char* name : {"prTitle", "prMeta", "prDetailTitle"}) {
+        for (QLabel* label : visibleLabels(view, name)) {
+            if (label->text().contains(QLatin1Char('<')) || label->text().contains(QStringLiteral("octo")))
+                QCOMPARE(label->textFormat(), Qt::PlainText);
+        }
+    }
+}
+
+void TstIssuesView::keepsTheIssueOnRefresh_data()
+{
+    QTest::addColumn<bool>("fails");
+    QTest::newRow("same content") << false;
+    QTest::newRow("gh fails") << true;
+}
+
+void TstIssuesView::keepsTheIssueOnRefresh()
+{
+    QFETCH(bool, fails);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    writeScript(dir.path(), QStringLiteral("gh"),
+                QStringLiteral("echo \"$2\" >> calls\n[ -f fail ] && exit 1\ncat \"$2.json\"\n"));
+    qputenv("PATH", (dir.path() + QLatin1Char(':') + qgetenv("PATH")).toUtf8());
+    const QString repo = dir.path() + QStringLiteral("/repo");
+    writeRepo(repo, "Long issue");
+    const auto calls = [&repo] {
+        QFile file(repo + QStringLiteral("/calls"));
+        return file.open(QIODevice::ReadOnly) ? file.readAll().count('\n') : 0;
+    };
+
+    FakeNotesBackend backend;
+    IssuesView view;
+    view.setBackend(&backend);
+    view.setSnapshot(spaceSnapshot(repo));
+    view.selectSpace(QStringLiteral("ws1"));
+    view.setActive(true);
+    QTRY_COMPARE_WITH_TIMEOUT(visibleLabels(view, "prDetailTitle").size(), 1, 5000);
+    const QPointer<QLabel> title = visibleLabels(view, "prDetailTitle").first();
+
+    if (fails)
+        writeFile(repo + QStringLiteral("/fail"), "x");
+    view.setActive(true);
+    QTRY_COMPARE_WITH_TIMEOUT(calls(), 4, 5000);
+    if (fails)
+        QTRY_COMPARE_WITH_TIMEOUT(visibleLabels(view, "prsNotice").size(), 1, 5000);
+    else
+        QTest::qWait(300);
+    QVERIFY(title && !title->isHidden());
+    QCOMPARE(visibleLabels(view, "prTitle").size(), 1);
 }
 
 void TstIssuesView::reportsMissingGh()

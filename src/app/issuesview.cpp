@@ -23,6 +23,7 @@
 #include <QProcessEnvironment>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSet>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -190,10 +191,18 @@ QLabel* markdownLabel(const QString& text, const QString& objectName)
     return label;
 }
 
+QLabel* plainLabel(const QString& text, const QString& objectName)
+{
+    auto* label = new QLabel;
+    label->setObjectName(objectName);
+    label->setTextFormat(Qt::PlainText);
+    label->setText(text);
+    return label;
+}
+
 QLabel* tagLabel(const QString& text)
 {
-    auto* tag = new QLabel(text);
-    tag->setObjectName(QStringLiteral("issueTag"));
+    auto* tag = plainLabel(text, QStringLiteral("issueTag"));
     return tag;
 }
 
@@ -241,6 +250,7 @@ struct IssuesView::Private {
     QString syncedAt;
     int selectedNumber = 0;
     IssueEntry current;
+    QByteArray currentJson;
     bool currentLoaded = false;
     QString detailError;
     QSet<QString> openNoteLinks;
@@ -249,6 +259,7 @@ struct IssuesView::Private {
     QLabel* updated = nullptr;
     QVBoxLayout* listLayout = nullptr;
     QVBoxLayout* detailLayout = nullptr;
+    QScrollArea* detailScroll = nullptr;
     QPointer<QPushButton> noteButton;
     QTimer* refreshTimer = nullptr;
     QTimer* ageTimer = nullptr;
@@ -331,6 +342,7 @@ void IssuesView::buildUi()
     d->detailLayout->setContentsMargins(0, 0, 0, 0);
     d->detailLayout->setSpacing(0);
     auto* detailScroll = new QScrollArea;
+    d->detailScroll = detailScroll;
     detailScroll->setObjectName(QStringLiteral("prsScroll"));
     detailScroll->setWidgetResizable(true);
     detailScroll->setFrameShape(QFrame::NoFrame);
@@ -437,21 +449,27 @@ void IssuesView::loadIssues()
           cwd, [self, cwd, generation](const GhReply& reply) {
               if (!self || self->d->generation != generation)
                   return;
-              self->d->listing = false;
-              const bool again = self->d->listAgain;
-              if (reply.ok)
-                  self->applyIssues(parseIssues(reply.output));
-              else
+              if (!reply.ok) {
                   self->reportListFailure(cwd, reply.missing, reply.message);
-              if (again)
-                  self->loadIssues();
+                  return;
+              }
+              self->applyIssues(parseIssues(reply.output));
+              self->finishListing();
           });
+}
+
+void IssuesView::finishListing()
+{
+    d->listing = false;
+    if (d->listAgain)
+        loadIssues();
 }
 
 void IssuesView::reportListFailure(const QString& cwd, bool missing, const QString& message)
 {
     if (missing) {
         showListError(tr("The GitHub CLI (gh) was not found. Install it to see the issues."));
+        finishListing();
         return;
     }
     const int generation = d->generation;
@@ -460,26 +478,20 @@ void IssuesView::reportListFailure(const QString& cwd, bool missing, const QStri
           [self, generation, message](const GhReply& auth) {
               if (!self || self->d->generation != generation)
                   return;
-              if (!auth.ok) {
+              if (!auth.ok)
                   self->showListError(tr("gh is not logged in. Run: gh auth login"));
-                  return;
-              }
-              self->showListError(message.isEmpty() ? tr("Could not read the issues of this folder.")
-                                                    : tr("Could not read the issues: %1").arg(message));
+              else
+                  self->showListError(message.isEmpty() ? tr("Could not read the issues of this folder.")
+                                                        : tr("Could not read the issues: %1").arg(message));
+              self->finishListing();
           });
 }
 
 void IssuesView::showListError(const QString& text)
 {
     d->listError = text;
-    d->issues.clear();
-    d->selectedNumber = 0;
-    d->current = {};
-    d->currentLoaded = false;
-    d->detailError.clear();
     rebuildList();
     updateHeader();
-    rebuildDetail();
 }
 
 void IssuesView::applyIssues(const QList<IssueEntry>& issues)
@@ -510,19 +522,30 @@ void IssuesView::selectIssue(int number)
 
 void IssuesView::loadDetail(int number)
 {
-    d->current = {};
-    d->currentLoaded = false;
-    d->detailError.clear();
-    rebuildDetail();
+    const bool background = d->currentLoaded && d->current.number == number;
+    if (!background) {
+        d->current = {};
+        d->currentLoaded = false;
+        d->detailError.clear();
+        rebuildDetail();
+    }
 
     const int generation = d->generation;
     QPointer<IssuesView> self(this);
     runGh({QStringLiteral("issue"), QStringLiteral("view"), QString::number(number), QStringLiteral("--json"), kViewFields},
-          workspaceCwd(), [self, generation, number](const GhReply& reply) {
+          workspaceCwd(), [self, generation, number, background](const GhReply& reply) {
               if (!self || self->d->generation != generation || self->d->selectedNumber != number)
                   return;
+              if (background && !reply.ok)
+                  return;
+              if (background && reply.output == self->d->currentJson) {
+                  self->refreshNoteState();
+                  return;
+              }
+              const int scroll = background ? self->d->detailScroll->verticalScrollBar()->value() : 0;
               if (reply.ok) {
                   self->d->current = parseIssue(reply.output);
+                  self->d->currentJson = reply.output;
                   self->d->currentLoaded = true;
               }
               else if (reply.missing) {
@@ -532,6 +555,9 @@ void IssuesView::loadDetail(int number)
                   self->d->detailError = reply.message.isEmpty() ? tr("Could not read this issue.") : reply.message;
               }
               self->rebuildDetail();
+              QTimer::singleShot(0, self->d->detailScroll, [area = self->d->detailScroll, scroll] {
+                  area->verticalScrollBar()->setValue(scroll);
+              });
               if (reply.ok)
                   self->refreshNoteState();
           });
@@ -541,27 +567,26 @@ void IssuesView::rebuildList()
 {
     clearLayout(d->listLayout);
     if (!d->listError.isEmpty()) {
-        auto* error = new QLabel(d->listError);
-        error->setObjectName(QStringLiteral("prsNotice"));
+        auto* error = plainLabel(d->listError, QStringLiteral("prsNotice"));
         error->setWordWrap(true);
         d->listLayout->addWidget(error);
     }
-    else if (d->workspaceId.isEmpty()) {
+    if (!d->issues.isEmpty()) {
+        for (const IssueEntry& issue : std::as_const(d->issues))
+            d->listLayout->addWidget(makeRow(issue, issue.number == d->selectedNumber));
+    }
+    else if (d->listError.isEmpty() && d->workspaceId.isEmpty()) {
         auto* empty = new QLabel(tr("Select a space to see its issues."));
         empty->setObjectName(QStringLiteral("prEmpty"));
         empty->setWordWrap(true);
         d->listLayout->addWidget(empty);
     }
-    else if (d->issues.isEmpty()) {
+    else if (d->listError.isEmpty()) {
         auto* empty = new QLabel(d->syncedAt.isEmpty() ? tr("Loading issues...")
                                                        : tr("No open issues in this repository."));
         empty->setObjectName(QStringLiteral("prEmpty"));
         empty->setWordWrap(true);
         d->listLayout->addWidget(empty);
-    }
-    else {
-        for (const IssueEntry& issue : std::as_const(d->issues))
-            d->listLayout->addWidget(makeRow(issue, issue.number == d->selectedNumber));
     }
     d->listLayout->addStretch(1);
 }
@@ -581,8 +606,7 @@ void IssuesView::rebuildDetail()
         return;
     }
     if (!d->detailError.isEmpty()) {
-        auto* error = new QLabel(d->detailError);
-        error->setObjectName(QStringLiteral("prsNotice"));
+        auto* error = plainLabel(d->detailError, QStringLiteral("prsNotice"));
         error->setWordWrap(true);
         d->detailLayout->addWidget(error);
         d->detailLayout->addStretch(1);
@@ -616,9 +640,8 @@ void IssuesView::rebuildDetail()
             auto* cardLayout = new QVBoxLayout(card);
             cardLayout->setContentsMargins(theme::px(10), theme::px(8), theme::px(10), theme::px(8));
             cardLayout->setSpacing(theme::px(4));
-            auto* who = new QLabel(comment.author + QStringLiteral(" · ") + agoText(comment.createdAt));
-            who->setObjectName(QStringLiteral("prFile"));
-            cardLayout->addWidget(who);
+            cardLayout->addWidget(plainLabel(comment.author + QStringLiteral(" · ") + agoText(comment.createdAt),
+                                             QStringLiteral("prFile")));
             cardLayout->addWidget(markdownLabel(comment.body, QStringLiteral("prCommentBody")));
             boxLayout->addWidget(card);
         }
@@ -630,7 +653,7 @@ void IssuesView::rebuildDetail()
 
 void IssuesView::updateHeader()
 {
-    d->count->setText(d->listError.isEmpty() ? tr("%1 open").arg(d->issues.size()) : QString());
+    d->count->setText(d->listError.isEmpty() || !d->issues.isEmpty() ? tr("%1 open").arg(d->issues.size()) : QString());
     const QString ago = agoText(d->syncedAt);
     d->updated->setText(ago.isEmpty() ? QString() : tr("updated %1").arg(ago));
     d->updated->setVisible(!ago.isEmpty());
@@ -746,16 +769,13 @@ QWidget* IssuesView::makeRow(const IssueEntry& issue, bool selected)
     layout->setSpacing(theme::px(3));
 
     auto* top = new QHBoxLayout;
-    auto* titleLabel = new QLabel(issue.title);
-    titleLabel->setObjectName(QStringLiteral("prTitle"));
+    auto* titleLabel = plainLabel(issue.title, QStringLiteral("prTitle"));
     titleLabel->setWordWrap(true);
     top->addWidget(titleLabel, 1);
     top->addWidget(makeAgo(issue.createdAt), 0, Qt::AlignTop);
     layout->addLayout(top);
 
-    auto* meta = new QLabel(QStringLiteral("#%1 · %2").arg(issue.number).arg(issue.author));
-    meta->setObjectName(QStringLiteral("prMeta"));
-    layout->addWidget(meta);
+    layout->addWidget(plainLabel(QStringLiteral("#%1 · %2").arg(issue.number).arg(issue.author), QStringLiteral("prMeta")));
 
     auto* tags = new QHBoxLayout;
     tags->setContentsMargins(0, theme::px(3), 0, 0);
@@ -782,15 +802,13 @@ QWidget* IssuesView::makeDetailHead(const IssueEntry& issue)
     layout->setContentsMargins(theme::px(18), theme::px(14), theme::px(18), theme::px(12));
     layout->setSpacing(theme::px(6));
 
-    auto* title = new QLabel(issue.title);
-    title->setObjectName(QStringLiteral("prDetailTitle"));
+    auto* title = plainLabel(issue.title, QStringLiteral("prDetailTitle"));
     title->setWordWrap(true);
     title->setTextInteractionFlags(Qt::TextSelectableByMouse);
     layout->addWidget(title);
 
-    auto* meta = new QLabel(QStringLiteral("#%1 · %2 · %3").arg(issue.number).arg(issue.author, agoText(issue.createdAt)));
-    meta->setObjectName(QStringLiteral("prMeta"));
-    layout->addWidget(meta);
+    layout->addWidget(plainLabel(QStringLiteral("#%1 · %2 · %3").arg(issue.number).arg(issue.author, agoText(issue.createdAt)),
+                                 QStringLiteral("prMeta")));
 
     if (!issue.labels.isEmpty()) {
         auto* tags = new QHBoxLayout;
