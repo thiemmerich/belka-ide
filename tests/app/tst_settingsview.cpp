@@ -153,14 +153,26 @@ void confirmNextDialog()
 }
 
 struct PortugueseScope {
-    PortugueseScope() { app::language::install(QCoreApplication::instance(), QStringLiteral("pt_BR")); }
+    PortugueseScope()
+        : m_before(QCoreApplication::instance()->findChildren<QTranslator*>())
+    {
+        app::language::install(QCoreApplication::instance(), QStringLiteral("pt_BR"));
+        for (QTranslator* translator : QCoreApplication::instance()->findChildren<QTranslator*>()) {
+            if (!m_before.contains(translator))
+                m_installed.append(translator);
+        }
+    }
     ~PortugueseScope()
     {
-        for (QTranslator* translator : QCoreApplication::instance()->findChildren<QTranslator*>()) {
+        for (QTranslator* translator : m_installed) {
             QCoreApplication::removeTranslator(translator);
             delete translator;
         }
     }
+
+private:
+    QList<QTranslator*> m_before;
+    QList<QTranslator*> m_installed;
 };
 
 void verifyChoiceButtonsFit(app::SettingsView& view)

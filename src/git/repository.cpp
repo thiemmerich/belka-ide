@@ -5,6 +5,7 @@
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QIODevice>
@@ -319,8 +320,15 @@ QString treeText(git_repository* repo, git_tree* tree, const QString& path)
 QString symlinkText(const QString& link)
 {
 #ifdef _WIN32
-    Q_UNUSED(link);
-    return {};
+    const QFileInfo info(link);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+    return QDir::fromNativeSeparators(info.readSymLink());
+#else
+    const QString target = info.symLinkTarget();
+    if (target.isEmpty())
+        return {};
+    return QDir::fromNativeSeparators(QDir(info.absolutePath()).relativeFilePath(target));
+#endif
 #else
     const QByteArray encoded = QFile::encodeName(link);
     std::array<char, 4096> buffer{};

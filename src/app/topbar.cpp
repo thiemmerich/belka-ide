@@ -47,6 +47,11 @@ QIcon themedIcon(icons::Icon which, const char* color, int size)
     return icons::icon(which, QColor(color), size);
 }
 
+QIcon serverNoticeIcon(bool busy)
+{
+    return themedIcon(icons::Icon::Restart, busy ? kTextDim : "#F0C27A", theme::px(13));
+}
+
 QString serverNoticeStyle(bool busy)
 {
     if (busy) {
@@ -192,6 +197,7 @@ TopBar::TopBar(QWidget* parent) : QWidget(parent), d(std::make_unique<Private>()
         d->spaceButton->setIcon(themedIcon(icons::Icon::ChevronDown, kIconColor, theme::px(12)));
         d->spaceButton->setIconSize(QSize(theme::px(12), theme::px(12)));
         d->branchIcon->setPixmap(themedIcon(icons::Icon::Branch, kIconColor, theme::px(14)).pixmap(theme::px(14), theme::px(14)));
+        d->serverNotice->setIcon(serverNoticeIcon(d->serverNoticeBusy));
         d->serverNotice->setIconSize(QSize(theme::px(13), theme::px(13)));
         for (QToolButton* counter : d->counters)
             counter->setIconSize(QSize(theme::px(10), theme::px(10)));
@@ -286,7 +292,7 @@ void TopBar::setServerNotice(const QString& text, bool busy)
     d->serverNoticeBusy = busy;
     QToolButton* notice = d->serverNotice;
     notice->setText(text);
-    notice->setIcon(themedIcon(icons::Icon::Restart, busy ? kTextDim : "#F0C27A", theme::px(13)));
+    notice->setIcon(serverNoticeIcon(busy));
     notice->setStyleSheet(serverNoticeStyle(busy));
     notice->setCursor(busy ? Qt::ArrowCursor : Qt::PointingHandCursor);
     notice->setToolTip(busy ? QString() : tr("Restart the server"));

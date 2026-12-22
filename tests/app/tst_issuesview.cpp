@@ -1,0 +1,241 @@
+#include "app/issuesview.h"
+#include "backend/agentbackend.h"
+#include "model/modeltypes.h"
+#include "protocol/protocol.h"
+
+#include <QFile>
+#include <QFileDevice>
+#include <QLabel>
+#include <QPushButton>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+using belka::app::IssuesView;
+using belka::protocol::Note;
+
+namespace {
+
+const QString kIssueUrl = QStringLiteral("https://github.com/acme/demo-app/issues/7");
+
+QString writeFile(const QString& path, const QByteArray& body)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return {};
+    file.write(body);
+    file.close();
+    return path;
+}
+
+QString writeScript(const QString& dir, const QString& name, const QString& body)
+{
+    const QString path = dir + QLatin1Char('/') + name;
+    if (writeFile(path, "#!/bin/sh\n" + body.toUtf8()).isEmpty())
+        return {};
+    QFile(path).setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    return path;
+}
+
+// Fake gh: lists two issues, shows issue 7 and answers auth status with success.
+void installFakeGh(const QString& dir)
+{
+    writeFile(dir + QStringLiteral("/list.json"),
+              R"([{"number":7,"title":"Login falha","author":{"login":"octo"},
+                   "labels":[{"name":"bug"}],"createdAt":"2026-12-20T10:00:00Z",
+                   "updatedAt":"2026-12-20T10:00:00Z","url":"https://github.com/acme/demo-app/issues/7",
+                   "comments":[]},
+                  {"number":9,"title":"Tema claro","author":{"login":"octo"},"labels":[],
+                   "createdAt":"2026-12-21T10:00:00Z","updatedAt":"2026-12-21T10:00:00Z",
+                   "url":"https://github.com/acme/demo-app/issues/9",
+                   "comments":[{"author":{"login":"hubot"},"body":"Vou olhar","createdAt":"2026-12-21T11:00:00Z"}]}])");
+    writeFile(dir + QStringLiteral("/view.json"),
+              R"({"number":7,"title":"Login falha","body":"Passos **para** reproduzir",
+                  "author":{"login":"octo"},"labels":[],"createdAt":"2026-12-20T10:00:00Z",
+                  "url":"https://github.com/acme/demo-app/issues/7","comments":[]})");
+    writeScript(dir, QStringLiteral("gh"),
+                QStringLiteral("if [ \"$1\" = \"issue\" ] && [ \"$2\" = \"list\" ]; then\n  cat '%1'\n  exit 0\nfi\n"
+                               "if [ \"$1\" = \"issue\" ] && [ \"$2\" = \"view\" ]; then\n  cat '%2'\n  exit 0\nfi\n"
+                               "if [ \"$1\" = \"auth\" ]; then\n  exit 0\nfi\nexit 1\n")
+                    .arg(dir + QStringLiteral("/list.json"), dir + QStringLiteral("/view.json")));
+}
+
+class FakeNotesBackend : public belka::backend::AgentBackend {
+public:
+    explicit FakeNotesBackend(QObject* parent = nullptr) : AgentBackend(parent) {}
+
+    QString name() const override { return QStringLiteral("fake"); }
+    void start() override {}
+    bool isConnected() const override { return true; }
+    const belka::model::Snapshot& snapshot() const override { return m_snapshot; }
+    QStringList attachCommand(const QString&) const override { return {}; }
+    void createSpace(const QString&, const QString&, belka::backend::Done) override {}
+    void renameSpace(const QString&, const QString&, belka::backend::Done) override {}
+    void createTerminal(const QString&, const QString&, const QString&, const QString&,
+                        belka::backend::Done) override {}
+    void renameTerminal(const QString&, const QString&, belka::backend::Done) override {}
+    void prompt(const QString&, const QString&, belka::backend::Done) override {}
+
+    bool supportsNotes() const override { return true; }
+
+    void listNotes(const QString& boardId, belka::backend::NotesDone done) override
+    {
+        QList<Note> result;
+        for (const Note& note : std::as_const(notes)) {
+            if (note.boardId == boardId)
+                result.append(note);
+        }
+        done(true, result, {});
+    }
+
+    void createNote(const Note& note, belka::backend::NoteDone done) override
+    {
+        Note created = note;
+        created.id = QStringLiteral("n%1").arg(notes.size() + 1);
+        notes.append(created);
+        done(true, created, {});
+    }
+
+    QList<Note> notes;
+
+private:
+    belka::model::Snapshot m_snapshot;
+};
+
+belka::model::Snapshot spaceSnapshot(const QString& cwd)
+{
+    belka::model::Snapshot snapshot;
+    belka::model::Workspace workspace;
+    workspace.id = QStringLiteral("ws1");
+    workspace.label = QStringLiteral("demo");
+    workspace.cwd = cwd;
+    snapshot.workspaces.append(workspace);
+    return snapshot;
+}
+
+QList<QLabel*> visibleLabels(IssuesView& view, const char* objectName)
+{
+    QList<QLabel*> result;
+    for (QLabel* label : view.findChildren<QLabel*>(QString::fromLatin1(objectName))) {
+        if (!label->isHidden())
+            result.append(label);
+    }
+    return result;
+}
+
+QPushButton* buttonWithText(IssuesView& view, const QString& text)
+{
+    for (QPushButton* button : view.findChildren<QPushButton*>()) {
+        if (button->text() == text)
+            return button;
+    }
+    return nullptr;
+}
+
+}
+
+class TstIssuesView : public QObject {
+    Q_OBJECT
+
+private slots:
+    void listsOpenIssues();
+    void showsFirstIssueDetail();
+    void createsPostItFromIssue();
+    void reportsMissingGh();
+
+private:
+    QString m_originalPath;
+};
+
+void TstIssuesView::listsOpenIssues()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    installFakeGh(dir.path());
+    qputenv("PATH", (dir.path() + QLatin1Char(':') + qgetenv("PATH")).toUtf8());
+
+    FakeNotesBackend backend;
+    IssuesView view;
+    view.setBackend(&backend);
+    view.setSnapshot(spaceSnapshot(dir.path()));
+    view.selectSpace(QStringLiteral("ws1"));
+    view.setActive(true);
+
+    QTRY_COMPARE_WITH_TIMEOUT(visibleLabels(view, "prTitle").size(), 2, 5000);
+    const QList<QLabel*> titles = visibleLabels(view, "prTitle");
+    QCOMPARE(titles.at(0)->text(), QStringLiteral("Login falha"));
+    QCOMPARE(titles.at(1)->text(), QStringLiteral("Tema claro"));
+}
+
+void TstIssuesView::showsFirstIssueDetail()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    installFakeGh(dir.path());
+    qputenv("PATH", (dir.path() + QLatin1Char(':') + qgetenv("PATH")).toUtf8());
+
+    FakeNotesBackend backend;
+    IssuesView view;
+    view.setBackend(&backend);
+    view.setSnapshot(spaceSnapshot(dir.path()));
+    view.selectSpace(QStringLiteral("ws1"));
+    view.setActive(true);
+
+    QTRY_COMPARE_WITH_TIMEOUT(visibleLabels(view, "prDetailTitle").size(), 1, 5000);
+    QCOMPARE(visibleLabels(view, "prDetailTitle").first()->text(), QStringLiteral("Login falha"));
+    QVERIFY(buttonWithText(view, QStringLiteral("Create post-it")) != nullptr);
+}
+
+void TstIssuesView::createsPostItFromIssue()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    installFakeGh(dir.path());
+    qputenv("PATH", (dir.path() + QLatin1Char(':') + qgetenv("PATH")).toUtf8());
+
+    FakeNotesBackend backend;
+    IssuesView view;
+    view.setBackend(&backend);
+    view.setSnapshot(spaceSnapshot(dir.path()));
+    view.selectSpace(QStringLiteral("ws1"));
+    QSignalSpy status(&view, &IssuesView::statusMessage);
+    view.setActive(true);
+
+    QTRY_COMPARE_WITH_TIMEOUT(visibleLabels(view, "prDetailTitle").size(), 1, 5000);
+    QPushButton* button = buttonWithText(view, QStringLiteral("Create post-it"));
+    QVERIFY(button != nullptr);
+    QVERIFY(button->isEnabled());
+    button->click();
+
+    QCOMPARE(backend.notes.size(), 1);
+    const Note& note = backend.notes.first();
+    QCOMPARE(note.boardId, QStringLiteral("ws1"));
+    QCOMPARE(note.title, QStringLiteral("#7 Login falha"));
+    QCOMPARE(note.links, QStringList{kIssueUrl});
+    QCOMPARE(note.tags, QStringList{QStringLiteral("issue")});
+    QVERIFY(note.body.contains(QStringLiteral("Passos")));
+    QCOMPARE(status.count(), 1);
+    QCOMPARE(status.first().first().toString(), QStringLiteral("Post-it created"));
+    QCOMPARE(buttonWithText(view, QStringLiteral("Post-it already created"))->isEnabled(), false);
+}
+
+void TstIssuesView::reportsMissingGh()
+{
+    QTemporaryDir empty;
+    QVERIFY(empty.isValid());
+    qputenv("PATH", empty.path().toUtf8());
+
+    FakeNotesBackend backend;
+    IssuesView view;
+    view.setBackend(&backend);
+    view.setSnapshot(spaceSnapshot(empty.path()));
+    view.selectSpace(QStringLiteral("ws1"));
+    view.setActive(true);
+
+    QTRY_COMPARE_WITH_TIMEOUT(visibleLabels(view, "prsNotice").size(), 1, 5000);
+    QVERIFY(visibleLabels(view, "prsNotice").first()->text().contains(QStringLiteral("gh")));
+    QCOMPARE(visibleLabels(view, "prTitle").size(), 0);
+}
+
+QTEST_MAIN(TstIssuesView)
+#include "tst_issuesview.moc"
