@@ -32,6 +32,7 @@ public:
     void feed(const QByteArray& bytes);
     void typeText(const QString& text);
     void pressEnter();
+    void pressDown();
 
 signals:
     void finished(int exitCode);

@@ -32,8 +32,60 @@ private slots:
     void fixtureBlocked() { QCOMPARE(claudeStatusFromScreen(fixtureLines("claude-blocked.txt"), Status::Unknown), Status::Blocked); }
     void fixtureIdle() { QCOMPARE(claudeStatusFromScreen(fixtureLines("claude-idle.txt"), Status::Unknown), Status::Idle); }
     void fixtureTrust() { QCOMPARE(claudeStatusFromScreen(fixtureLines("claude-trust.txt"), Status::Idle), Status::Blocked); }
+    void fixtureTrustMenu() { QCOMPARE(claudeStatusFromScreen(fixtureLines("claude-trust-menu.txt"), Status::Idle), Status::Blocked); }
+    void trustQuestionAloneIsNotADialog()
+    {
+        QCOMPARE(blockedReasonFromScreen({QStringLiteral("Trust this folder?"), QStringLiteral("> ")}), QString());
+    }
+    void dialogAboveBlankRowsIsFound()
+    {
+        QStringList screen = fixtureLines("claude-trust-menu.txt");
+        for (int i = 0; i < 30; ++i)
+            screen.append(QString());
+        QCOMPARE(blockedReasonFromScreen(screen), QStringLiteral("trust"));
+    }
+    void questionInAgentOutputIsNotADialog()
+    {
+        const QStringList question {QStringLiteral("● Would you like to:"), QStringLiteral("  1. refactor now"), QStringLiteral("  2. leave it"), QString()};
+        for (const char* screen : {"claude-idle.txt", "claude-working.txt"}) {
+            const QStringList below = fixtureLines(screen);
+            QCOMPARE(blockedReasonFromScreen(question + below.mid(below.size() - 6)), QString());
+        }
+    }
+    void quotedTrustDialogIsNotADialog()
+    {
+        for (const char* dialog : {"claude-trust.txt", "claude-trust-menu.txt"}) {
+            const QStringList quoted = fixtureLines(dialog).mid(1);
+            const QStringList idle = fixtureLines("claude-idle.txt");
+            QCOMPARE(blockedReasonFromScreen(quoted + idle.mid(idle.size() - 5)), QString());
+        }
+    }
+    void permissionDialogQuotingTheTrustQuestionIsPermission()
+    {
+        const QStringList screen {
+            QStringLiteral(" Bash command"),
+            QStringLiteral("   grep -rn \"Do you trust the files in this folder?\" src"),
+            QStringLiteral(" Do you want to proceed?"),
+            QStringLiteral(" ❯ 1. Yes"),
+            QStringLiteral("   2. No"),
+            QString(),
+            QStringLiteral(" Esc to cancel · Tab to amend"),
+        };
+        QCOMPARE(blockedReasonFromScreen(screen), QStringLiteral("permission"));
+    }
+    void dialogOnScreenWinsOverFreshReport()
+    {
+        AgentTracker tracker;
+        tracker.observe(QStringLiteral("claude"), fixtureLines("claude-working.txt"), kStart);
+        tracker.report(Status::Working, kStart);
+        const auto dialog = tracker.observe(QStringLiteral("claude"), fixtureLines("claude-blocked.txt"), kStart.addSecs(1));
+        QCOMPARE(dialog.status, Status::Blocked);
+        QCOMPARE(dialog.blockedReason, QStringLiteral("permission"));
+        QCOMPARE(tracker.observe(QStringLiteral("claude"), fixtureLines("claude-working.txt"), kStart.addSecs(2)).status, Status::Working);
+    }
     void blockedReasonReadsTheDialog()
     {
+        QCOMPARE(blockedReasonFromScreen(fixtureLines("claude-trust-menu.txt")), QStringLiteral("trust"));
         QCOMPARE(blockedReasonFromScreen(fixtureLines("claude-trust.txt")), QStringLiteral("trust"));
         QCOMPARE(blockedReasonFromScreen(fixtureLines("claude-blocked.txt")), QStringLiteral("permission"));
         QCOMPARE(blockedReasonFromScreen(fixtureLines("claude-idle.txt")), QString());

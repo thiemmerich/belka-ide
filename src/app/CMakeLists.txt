@@ -10,6 +10,7 @@ add_library(belka_app STATIC
     settingsview.h settingsview.cpp
     ${CMAKE_SOURCE_DIR}/resources/belka.qrc
     consoleview.h consoleview.cpp
+    foldertrust.h foldertrust.cpp
     gittoolview.h gittoolview.cpp
     mainwindow.h mainwindow.cpp
     newagentdialog.h newagentdialog.cpp

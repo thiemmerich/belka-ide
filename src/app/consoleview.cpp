@@ -4,6 +4,7 @@
 #include "model/modeltypes.h"
 #include "perf/perflog.h"
 #include "icons.h"
+#include "foldertrust.h"
 #include "island.h"
 #include "app/mcpsetup.h"
 #include "messagedialog.h"
@@ -83,6 +84,7 @@ constexpr int kCloseSlot = 22;
 constexpr int kCloseIconSize = 14;
 constexpr int kRowPadding = 10;
 constexpr int kTabStripHeight = 32;
+constexpr int kTrustStepMs = 700;
 constexpr int kIdRole = Qt::UserRole;
 constexpr int kLeadRole = Qt::UserRole + 1;
 constexpr int kRestRole = Qt::UserRole + 2;
@@ -823,6 +825,7 @@ struct ConsoleView::Private {
     QWidget* trustBanner = nullptr;
     QPushButton* trustButton = nullptr;
     QString trustPane;
+    QSet<QString> trustInProgress;
     QWidget* shellBanner = nullptr;
     QToolButton* shellBannerClose = nullptr;
     bool shellNoticeDismissed = false;
@@ -1264,18 +1267,41 @@ struct ConsoleView::Private {
         return view ? view->findChild<terminal::TerminalWidget*>() : nullptr;
     }
 
+    TrustStep trustStep(const QString& pane) const
+    {
+        const model::Agent* a = agent(pane);
+        terminal::TerminalWidget* term = agentTerminal(pane);
+        if (!a || !term || a->blockedReason != QLatin1String("trust"))
+            return TrustStep::None;
+        return nextTrustStep(term->screenText());
+    }
+
+    void pressTrustEnter(const QString& pane)
+    {
+        agentTerminal(pane)->pressEnter();
+        QTimer::singleShot(kTrustStepMs, q, [this, pane] { trustInProgress.remove(pane); });
+    }
+
     void confirmFolderTrust(const QString& pane)
     {
-        terminal::TerminalWidget* term = agentTerminal(pane);
-        if (!term)
+        const TrustStep step = trustStep(pane);
+        if (step == TrustStep::None || trustInProgress.contains(pane))
             return;
-        term->typeText(QStringLiteral("1"));
-        QTimer::singleShot(700, q, [this, pane] {
-            const model::Agent* a = agent(pane);
-            if (!a || a->blockedReason != QLatin1String("trust"))
-                return;
-            if (terminal::TerminalWidget* t = agentTerminal(pane))
-                t->pressEnter();
+        trustInProgress.insert(pane);
+        if (step == TrustStep::Confirm) {
+            pressTrustEnter(pane);
+            return;
+        }
+        if (step == TrustStep::MoveDown)
+            agentTerminal(pane)->pressDown();
+        else
+            agentTerminal(pane)->typeText(QStringLiteral("1"));
+        const TrustStep expected = step == TrustStep::MoveDown ? TrustStep::Confirm : TrustStep::TypeOne;
+        QTimer::singleShot(kTrustStepMs, q, [this, pane, expected] {
+            if (trustStep(pane) == expected)
+                pressTrustEnter(pane);
+            else
+                trustInProgress.remove(pane);
         });
     }
 

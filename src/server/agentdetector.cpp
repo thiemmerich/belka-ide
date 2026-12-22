@@ -85,6 +85,23 @@ int optionNumber(const QString& line)
     return match.hasMatch() ? match.captured(1).toInt() : 0;
 }
 
+bool agentMovedOn(const QStringList& lines, qsizetype from)
+{
+    bool afterRule = false;
+    for (qsizetype i = from; i < lines.size(); ++i) {
+        const QString text = lines.at(i).simplified();
+        if (text.contains(QLatin1String("esc to interrupt")))
+            return true;
+        if (text.isEmpty())
+            continue;
+        const bool prompt = text.startsWith(QChar(0x276F)) || text.startsWith(QLatin1Char('>'));
+        if (afterRule && prompt && optionNumber(text) == 0)
+            return true;
+        afterRule = text.startsWith(QString(3, QChar(0x2500)));
+    }
+    return false;
+}
+
 bool hasPermissionDialog(const QStringList& lines)
 {
     for (qsizetype i = 0; i < lines.size(); ++i) {
@@ -96,17 +113,33 @@ bool hasPermissionDialog(const QStringList& lines)
             const int number = optionNumber(lines.at(j));
             if (!sawFirstOption && number == 1)
                 sawFirstOption = true;
-            else if (sawFirstOption && number == 2)
+            else if (sawFirstOption && number == 2 && !agentMovedOn(lines, j + 1))
                 return true;
         }
     }
     return false;
 }
 
+bool endsWithConfirmFooter(const QStringList& lines)
+{
+    for (const QString& line : lines.mid(qMax<qsizetype>(0, lines.size() - 2))) {
+        if (line.trimmed().startsWith(QLatin1String("enter to confirm"), Qt::CaseInsensitive))
+            return true;
+    }
+    return false;
+}
+
 bool hasTrustDialog(const QStringList& lines)
 {
+    if (!endsWithConfirmFooter(lines))
+        return false;
+    bool sawQuestion = false;
     for (const QString& line : lines) {
         if (line.contains(QLatin1String("Do you trust the files in this folder?")))
+            return true;
+        if (line.trimmed() == QLatin1String("Trust this folder?"))
+            sawQuestion = true;
+        else if (sawQuestion && line.contains(QLatin1String("Yes, I trust this folder")))
             return true;
     }
     return false;
@@ -302,16 +335,20 @@ bool bypassFlagIn(const QStringList& command)
 
 QStringList screenTail(const QStringList& screenLines)
 {
-    return screenLines.mid(qMax<qsizetype>(0, screenLines.size() - 15));
+    qsizetype end = screenLines.size();
+    while (end > 0 && screenLines.at(end - 1).trimmed().isEmpty())
+        --end;
+    const qsizetype first = qMax<qsizetype>(0, end - 15);
+    return screenLines.mid(first, end - first);
 }
 
 QString blockedReasonFromScreen(const QStringList& screenLines)
 {
     const QStringList tail = screenTail(screenLines);
-    if (hasTrustDialog(tail))
-        return QStringLiteral("trust");
     if (hasPermissionDialog(tail))
         return QStringLiteral("permission");
+    if (hasTrustDialog(tail))
+        return QStringLiteral("trust");
     return {};
 }
 
@@ -345,7 +382,7 @@ AgentTracker::Update AgentTracker::observe(const QString& processName, const QSt
 
     const protocol::Status fromScreen = statusFromScreen(screenLines, now);
     const bool reportIsFresh = m_reported != protocol::Status::Unknown && m_reportedAt.secsTo(now) < kReportWindowSeconds;
-    m_status = reportIsFresh ? m_reported : fromScreen;
+    m_status = reportIsFresh && fromScreen != protocol::Status::Blocked ? m_reported : fromScreen;
     m_blockedReason = m_status == protocol::Status::Blocked ? blockedReasonFromScreen(screenLines) : QString();
 
     return {m_agent, m_status, m_blockedReason};
