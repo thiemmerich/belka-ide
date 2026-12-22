@@ -25,6 +25,7 @@
         <file>icons/list.svg</file>
         <file>icons/restart.svg</file>
         <file>icons/pull-request.svg</file>
+        <file>icons/issue.svg</file>
         <file>fonts/OFL-JetBrainsMono.txt</file>
         <file>fonts/OFL-Inter.txt</file>
     </qresource>

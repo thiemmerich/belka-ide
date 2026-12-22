@@ -22,6 +22,8 @@ add_library(belka_app STATIC
     boardview.h boardview.cpp
     activityview.h activityview.cpp
     prsview.h prsview.cpp
+    prsstyle.h
+    issuesview.h issuesview.cpp
     prsfilesview.h prsfilesview.cpp
     prsthreadsview.h prsthreadsview.cpp
     prscommitsview.h prscommitsview.cpp

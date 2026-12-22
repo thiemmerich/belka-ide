@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 
 #include "activityview.h"
+#include "issuesview.h"
 #include "prsview.h"
 #include "agentinstructions.h"
 #include "closespacedialog.h"
@@ -193,6 +194,10 @@ MainWindow::MainWindow(backend::AgentBackend* backend, QWidget* parent) : QMainW
     m_prs->setBackend(m_backend);
     m_prs->setSnapshot(m_backend->snapshot());
     m_tools->addWidget(m_prs);
+    m_issues = new IssuesView;
+    m_issues->setBackend(m_backend);
+    m_issues->setSnapshot(m_backend->snapshot());
+    m_tools->addWidget(m_issues);
     body->addWidget(m_tools, 1);
     body->setContentsMargins(0, 0, theme::islandGap, 0);
     outer->addLayout(body, 1);
@@ -228,6 +233,7 @@ void MainWindow::showTool(Tool tool)
     m_activity->setActive(tool == Tool::Activity);
     m_board->setActive(tool == Tool::Board);
     m_prs->setActive(tool == Tool::PullRequests);
+    m_issues->setActive(tool == Tool::Issues);
     if (gitOpened) {
         m_scannedAt.clear();
         scanWorktrees();
@@ -324,6 +330,10 @@ void MainWindow::connectBackend()
         m_board->selectSpace(m_console->currentWorkspaceId());
         m_activity->selectSpace(m_console->currentWorkspaceId());
         m_prs->selectSpace(m_console->currentWorkspaceId());
+        m_issues->selectSpace(m_console->currentWorkspaceId());
+    });
+    connect(m_issues, &IssuesView::statusMessage, this, [this](const QString& message) {
+        showStatus(message);
     });
     connect(m_prs, &PrsView::countChanged, this, [this](int count) {
         m_rail->setBadge(ToolRail::Tool::PullRequests, count, theme::accent());
@@ -438,6 +448,7 @@ void MainWindow::onSnapshotChanged()
     m_board->setSnapshot(m_backend->snapshot());
     m_activity->setSnapshot(m_backend->snapshot());
     m_prs->setSnapshot(m_backend->snapshot());
+    m_issues->setSnapshot(m_backend->snapshot());
     m_activity->selectSpace(m_console->currentWorkspaceId());
     updateTopBar();
     syncAgentWorktrees();

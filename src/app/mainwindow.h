@@ -30,6 +30,7 @@ class ActivityView;
 class BoardView;
 class ConsoleView;
 class GitToolView;
+class IssuesView;
 class PrsView;
 class SettingsView;
 class ToolRail;
@@ -39,7 +40,7 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 
 public:
-    enum class Tool { Console, Git, Activity, Board, Settings, PullRequests };
+    enum class Tool { Console, Git, Activity, Board, Settings, PullRequests, Issues };
 
     explicit MainWindow(QWidget* parent = nullptr);
     MainWindow(backend::AgentBackend* backend, QWidget* parent);
@@ -117,6 +118,7 @@ private:
     ActivityView* m_activity = nullptr;
     BoardView* m_board = nullptr;
     PrsView* m_prs = nullptr;
+    IssuesView* m_issues = nullptr;
     GitToolView* m_git = nullptr;
     SettingsView* m_settings = nullptr;
     Tool m_tool = Tool::Console;
