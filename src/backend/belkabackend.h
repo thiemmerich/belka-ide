@@ -24,7 +24,8 @@ class BelkaBackend : public AgentBackend {
     Q_OBJECT
 
 public:
-    explicit BelkaBackend(QObject* parent = nullptr);
+    explicit BelkaBackend(QObject* parent = nullptr,
+                          const QString& legacySocketPath = protocol::legacySocketPath());
     ~BelkaBackend() override;
 
     QString name() const override;
@@ -135,6 +136,8 @@ private:
     int m_nextId = 0;
     bool m_connected = false;
     bool m_warned = false;
+    bool m_onLegacySocket = false;
+    QString m_legacySocketPath;
     bool m_installWarned = false;
 };
 

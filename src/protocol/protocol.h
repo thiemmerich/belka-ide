@@ -196,6 +196,7 @@ QJsonObject toJson(const PullRequestCandidate& candidate);
 std::optional<PullRequestCandidate> pullRequestCandidateFromJson(const QJsonObject& object);
 
 QString defaultSocketPath();
+QString legacySocketPath();
 QString defaultDataDir();
 
 QByteArray encodeLine(const QJsonObject& message);

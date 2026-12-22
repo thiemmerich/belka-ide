@@ -198,6 +198,7 @@ private slots:
     void outdatedServerIsReportedOnceAndHintsUnknownMethods();
     void restartServerReconnectsAfterShutdown();
     void restartSurvivesShutdownWithoutReply();
+    void reachesTheServerOnTheLegacySocket();
     void titleOnlyUpdateEmitsTerminalChanged();
     void layoutUpdateEmitsSnapshotChanged();
     void statusChangeEmitsTerminalChanged();
@@ -684,6 +685,27 @@ void TstBelkaBackend::restartSurvivesShutdownWithoutReply()
 
     QTRY_VERIFY(agentBackend.isConnected());
     QVERIFY(!agentBackend.isRestarting());
+}
+
+void TstBelkaBackend::reachesTheServerOnTheLegacySocket()
+{
+    QTemporaryDir dir;
+    const QString legacyPath = dir.path() + QStringLiteral("/legacy.sock");
+    qputenv("BELKA_SOCKET_PATH", (dir.path() + QStringLiteral("/missing.sock")).toLocal8Bit());
+    FakeServer fake(legacyPath, QJsonObject {{QStringLiteral("version"), QStringLiteral("0.1.0")}});
+
+    backend::BelkaBackend agentBackend(nullptr, legacyPath);
+    agentBackend.start();
+    QTRY_VERIFY(agentBackend.isConnected());
+    QTRY_VERIFY(agentBackend.outdated());
+    QCOMPARE(protocol::defaultSocketPath(), legacyPath);
+
+    bool overrideCleared = false;
+    QObject::connect(&agentBackend, &backend::AgentBackend::connectedChanged, &agentBackend,
+                     [&](bool) { overrideCleared = qEnvironmentVariableIsEmpty("BELKA_SOCKET_PATH"); });
+    agentBackend.restartServer();
+    QTRY_VERIFY(!agentBackend.isConnected());
+    QVERIFY(overrideCleared);
 }
 
 void TstBelkaBackend::titleOnlyUpdateEmitsTerminalChanged()
