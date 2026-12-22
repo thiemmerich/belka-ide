@@ -2,6 +2,7 @@
 
 #include "app/markdown.h"
 #include "app/noteitem.h"
+#include "app/splashscreen.h"
 #include "theme/theme.h"
 
 #include <QFrame>
@@ -14,6 +15,7 @@
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -113,7 +115,7 @@ void NoteReadView::applyStyleSheet()
         "#noteReadScroll, #noteReadContent { background: transparent; }"
         "#noteReadTitle { font-weight: bold; color: #1E1F22; }"
         "#noteReadBody { color: #1E1F22; }"
-        "#noteReadFooter { background: #2B2D30; }"
+        "#noteReadFooter { background: #2B2D30; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }"
         "QPushButton { border-radius: 4px; padding: 6px 14px; font-weight: bold; }"
         "#noteReadEdit { background: %1; color: %3; border: none; }"
         "#noteReadEdit:hover { background: %2; }"
@@ -127,6 +129,8 @@ void NoteReadView::applyStyleSheet()
 void NoteReadView::showNote(const protocol::Note& note)
 {
     updateNote(note);
+    m_scroll->verticalScrollBar()->setValue(0);
+    m_scroll->horizontalScrollBar()->setValue(0);
     show();
     raise();
     setFocus(Qt::OtherFocusReason);
@@ -184,17 +188,18 @@ void NoteReadView::keyPressEvent(QKeyEvent* event)
 
 void NoteReadView::layoutCard()
 {
-    const int cardWidth = qMin(theme::px(640), width() - 2 * theme::px(24));
+    const int margin = theme::px(24);
+    const int cardWidth = qMin(SplashScreen::kWidth, width() - 2 * margin);
+    const int cardHeight = qMin(SplashScreen::kHeight, height() - 2 * margin);
     const int textWidth = cardWidth - 2 * theme::px(20) - theme::px(10);
     const int contentHeight = 2 * theme::px(20) + m_title->heightForWidth(textWidth) + theme::px(12)
                               + m_body->heightForWidth(textWidth);
-    const int footerHeight = m_footer->sizeHint().height();
-    const int scrollHeight = qMin(contentHeight, height() * 4 / 5 - footerHeight);
+    const int scrollHeight = qMax(0, cardHeight - m_footer->sizeHint().height());
 
-    m_scroll->widget()->setFixedHeight(contentHeight);
+    m_scroll->widget()->setFixedHeight(qMax(contentHeight, scrollHeight));
     m_scroll->setFixedHeight(scrollHeight);
-    m_card->setFixedSize(cardWidth, scrollHeight + footerHeight);
-    m_card->move((width() - cardWidth) / 2, (height() - m_card->height()) / 2);
+    m_card->setFixedSize(cardWidth, cardHeight);
+    m_card->move((width() - cardWidth) / 2, (height() - cardHeight) / 2);
 }
 
 }

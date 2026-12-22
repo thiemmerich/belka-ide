@@ -16,8 +16,6 @@ namespace belka::app {
 
 namespace {
 
-constexpr int kWidth = 640;
-constexpr int kHeight = 400;
 constexpr int kRadius = 10;
 constexpr int kBarHeight = 3;
 constexpr int kLogoSize = 200;
