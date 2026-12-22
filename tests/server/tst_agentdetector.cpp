@@ -44,6 +44,35 @@ private slots:
             screen.append(QString());
         QCOMPARE(blockedReasonFromScreen(screen), QStringLiteral("trust"));
     }
+    void questionInAgentOutputIsNotADialog()
+    {
+        const QStringList question {QStringLiteral("● Would you like to:"), QStringLiteral("  1. refactor now"), QStringLiteral("  2. leave it"), QString()};
+        for (const char* screen : {"claude-idle.txt", "claude-working.txt"}) {
+            const QStringList below = fixtureLines(screen);
+            QCOMPARE(blockedReasonFromScreen(question + below.mid(below.size() - 6)), QString());
+        }
+    }
+    void quotedTrustDialogIsNotADialog()
+    {
+        for (const char* dialog : {"claude-trust.txt", "claude-trust-menu.txt"}) {
+            const QStringList quoted = fixtureLines(dialog).mid(1);
+            const QStringList idle = fixtureLines("claude-idle.txt");
+            QCOMPARE(blockedReasonFromScreen(quoted + idle.mid(idle.size() - 5)), QString());
+        }
+    }
+    void permissionDialogQuotingTheTrustQuestionIsPermission()
+    {
+        const QStringList screen {
+            QStringLiteral(" Bash command"),
+            QStringLiteral("   grep -rn \"Do you trust the files in this folder?\" src"),
+            QStringLiteral(" Do you want to proceed?"),
+            QStringLiteral(" ❯ 1. Yes"),
+            QStringLiteral("   2. No"),
+            QString(),
+            QStringLiteral(" Esc to cancel · Tab to amend"),
+        };
+        QCOMPARE(blockedReasonFromScreen(screen), QStringLiteral("permission"));
+    }
     void dialogOnScreenWinsOverFreshReport()
     {
         AgentTracker tracker;

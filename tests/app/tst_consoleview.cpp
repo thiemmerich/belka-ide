@@ -12,6 +12,7 @@
 #include <QMouseEvent>
 #include <QDialog>
 #include <QDir>
+#include <QFile>
 #include <QTimer>
 #include <QLabel>
 #include <QPushButton>
@@ -224,6 +225,7 @@ private slots:
     void activityButtonSnapshot111();
     void blockedBannerFollowsStatus();
     void folderTrustBannerReplacesPermissionLine();
+    void folderTrustDoubleClickSendsOneEnter();
     void shellBannerFollowsSelection();
     void shellSnapshot();
     void snapshotWithoutCurrentPane();
@@ -631,6 +633,62 @@ void TestConsoleView::folderTrustBannerReplacesPermissionLine()
     view.setSnapshot(snapshot);
     QVERIFY(!trustBanner->isVisibleTo(&view));
     QVERIFY(permission->isVisibleTo(&view));
+}
+
+void TestConsoleView::folderTrustDoubleClickSendsOneEnter()
+{
+#ifdef Q_OS_WIN
+    QSKIP("uses /bin/sh");
+#endif
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString script = QStringLiteral(
+        "stty raw -echo\n"
+        "menu() { printf '\\033[2J\\033[HTrust this folder?\\r\\n%s No, exit\\r\\n%s Yes, I trust this folder\\r\\n\\r\\nenter to confirm' \"$1\" \"$2\"; }\n"
+        "menu '❯' ' '\n"
+        "dd bs=1 count=3 of=down 2>/dev/null\n"
+        "menu ' ' '❯'\n"
+        "exec cat > rest\n");
+    const QString command = QStringLiteral("cd '%1' && ").arg(dir.path()) + script;
+
+    ConsoleView view;
+    view.setAttachCommand([command](const QString&) {
+        return QStringList {QStringLiteral("/bin/sh"), QStringLiteral("-c"), command};
+    });
+    model::Snapshot snapshot = makeSnapshot();
+    for (model::Agent& a : snapshot.agents) {
+        if (a.paneId == QStringLiteral("w1:p2")) {
+            a.status = model::AgentStatus::Blocked;
+            a.blockedReason = QStringLiteral("trust");
+        }
+    }
+    view.resize(1200, 700);
+    view.setSnapshot(snapshot);
+    view.selectAgent(QStringLiteral("w1:p2"));
+    view.show();
+
+    auto* button = view.findChild<QPushButton*>(QStringLiteral("trustButton"));
+    QVERIFY(button);
+    const auto screenHas = [&view](const QString& text) {
+        for (terminal::TerminalWidget* term : view.findChildren<terminal::TerminalWidget*>()) {
+            if (term->screenText().contains(text))
+                return true;
+        }
+        return false;
+    };
+    QTRY_VERIFY(screenHas(QStringLiteral("❯ No, exit")));
+    button->click();
+    QTRY_VERIFY(screenHas(QStringLiteral("❯ Yes, I trust this folder")));
+    button->click();
+
+    const auto received = [&dir](const QString& name) {
+        QFile file(dir.filePath(name));
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    QTRY_VERIFY(!received(QStringLiteral("rest")).isEmpty());
+    QTest::qWait(900);
+    QCOMPARE(received(QStringLiteral("down")), QByteArray("\x1b[B"));
+    QCOMPARE(received(QStringLiteral("rest")), QByteArray("\r"));
 }
 
 void TestConsoleView::snapshotWithoutCurrentPane()
