@@ -235,6 +235,7 @@ struct IssuesView::Private {
     bool active = false;
     bool listing = false;
     bool listAgain = false;
+    int generation = 0;
     QList<IssueEntry> issues;
     QString listError;
     QString syncedAt;
@@ -363,7 +364,12 @@ void IssuesView::setBackend(backend::AgentBackend* agentBackend)
 
 void IssuesView::setSnapshot(const model::Snapshot& snapshot)
 {
+    const QString before = workspaceCwd();
     d->snapshot = snapshot;
+    if (workspaceCwd() == before)
+        return;
+    resetContents();
+    loadIssues();
 }
 
 void IssuesView::selectSpace(const QString& workspaceId)
@@ -371,6 +377,16 @@ void IssuesView::selectSpace(const QString& workspaceId)
     if (workspaceId == d->workspaceId)
         return;
     d->workspaceId = workspaceId;
+    resetContents();
+    if (d->active)
+        loadIssues();
+}
+
+void IssuesView::resetContents()
+{
+    ++d->generation;
+    d->listing = false;
+    d->listAgain = false;
     d->issues.clear();
     d->listError.clear();
     d->syncedAt.clear();
@@ -382,8 +398,6 @@ void IssuesView::selectSpace(const QString& workspaceId)
     rebuildList();
     updateHeader();
     rebuildDetail();
-    if (d->active)
-        loadIssues();
 }
 
 void IssuesView::setActive(bool active)
@@ -416,36 +430,35 @@ void IssuesView::loadIssues()
 
     d->listing = true;
     d->listAgain = false;
-    const QString space = d->workspaceId;
+    const int generation = d->generation;
     QPointer<IssuesView> self(this);
     runGh({QStringLiteral("issue"), QStringLiteral("list"), QStringLiteral("--state"), QStringLiteral("open"),
            QStringLiteral("--limit"), QStringLiteral("100"), QStringLiteral("--json"), kListFields},
-          cwd, [self, space, cwd](const GhReply& reply) {
-              if (!self)
+          cwd, [self, cwd, generation](const GhReply& reply) {
+              if (!self || self->d->generation != generation)
                   return;
               self->d->listing = false;
               const bool again = self->d->listAgain;
-              if (self->d->workspaceId == space) {
-                  if (reply.ok)
-                      self->applyIssues(parseIssues(reply.output));
-                  else
-                      self->reportListFailure(space, cwd, reply.missing, reply.message);
-              }
+              if (reply.ok)
+                  self->applyIssues(parseIssues(reply.output));
+              else
+                  self->reportListFailure(cwd, reply.missing, reply.message);
               if (again)
                   self->loadIssues();
           });
 }
 
-void IssuesView::reportListFailure(const QString& space, const QString& cwd, bool missing, const QString& message)
+void IssuesView::reportListFailure(const QString& cwd, bool missing, const QString& message)
 {
     if (missing) {
         showListError(tr("The GitHub CLI (gh) was not found. Install it to see the issues."));
         return;
     }
+    const int generation = d->generation;
     QPointer<IssuesView> self(this);
     runGh({QStringLiteral("auth"), QStringLiteral("status")}, cwd,
-          [self, space, message](const GhReply& auth) {
-              if (!self || self->d->workspaceId != space)
+          [self, generation, message](const GhReply& auth) {
+              if (!self || self->d->generation != generation)
                   return;
               if (!auth.ok) {
                   self->showListError(tr("gh is not logged in. Run: gh auth login"));
@@ -502,11 +515,11 @@ void IssuesView::loadDetail(int number)
     d->detailError.clear();
     rebuildDetail();
 
-    const QString space = d->workspaceId;
+    const int generation = d->generation;
     QPointer<IssuesView> self(this);
     runGh({QStringLiteral("issue"), QStringLiteral("view"), QString::number(number), QStringLiteral("--json"), kViewFields},
-          workspaceCwd(), [self, space, number](const GhReply& reply) {
-              if (!self || self->d->workspaceId != space || self->d->selectedNumber != number)
+          workspaceCwd(), [self, generation, number](const GhReply& reply) {
+              if (!self || self->d->generation != generation || self->d->selectedNumber != number)
                   return;
               if (reply.ok) {
                   self->d->current = parseIssue(reply.output);
