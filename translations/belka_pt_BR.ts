@@ -65,6 +65,10 @@
         <source>the terminal server is outdated; restart it to change the folder</source>
         <translation>o servidor de terminais está desatualizado; reinicie-o para trocar a pasta</translation>
     </message>
+    <message>
+        <source>The terminal server is outdated. Restart it to lock post-its.</source>
+        <translation>O servidor de terminais está desatualizado. Reinicie-o para trancar post-its.</translation>
+    </message>
 </context>
 <context>
     <name>BelkaErrors</name>
@@ -860,6 +864,14 @@
     <message>
         <source>%1 completed: %2</source>
         <translation>%1 concluiu: %2</translation>
+    </message>
+    <message>
+        <source>Lock for agents</source>
+        <translation>Trancar para agentes</translation>
+    </message>
+    <message>
+        <source>Agents cannot read or change this post-it. Do not use it to store passwords.</source>
+        <translation>Os agentes não podem ler nem alterar este post-it. Não use para guardar senhas.</translation>
     </message>
 </context>
 <context>
@@ -1793,6 +1805,10 @@ Licença MIT.</translation>
     <message>
         <source>(no title)</source>
         <translation>(sem título)</translation>
+    </message>
+    <message>
+        <source>Locked for agents</source>
+        <translation>Trancado para agentes</translation>
     </message>
 </context>
 <context>
