@@ -315,15 +315,20 @@ PrsFilesView::PrsFilesView(QWidget* parent)
     d->reviewFooter->hide();
 
     auto* listScroll = new QScrollArea;
+    listScroll->setObjectName(QStringLiteral("prsFilesList"));
     listScroll->setWidgetResizable(true);
     listScroll->setFrameShape(QFrame::NoFrame);
     d->listBody = new QWidget;
+    d->listBody->setObjectName(QStringLiteral("prsFilesListBody"));
+    d->listBody->setAttribute(Qt::WA_StyledBackground);
     d->listLayout = new QVBoxLayout(d->listBody);
     d->listLayout->setContentsMargins(0, 0, 0, 0);
     d->listLayout->setSpacing(0);
     listScroll->setWidget(d->listBody);
 
     auto* listColumn = new QWidget;
+    listColumn->setObjectName(QStringLiteral("prsFilesColumn"));
+    listColumn->setAttribute(Qt::WA_StyledBackground);
     listColumn->setFixedWidth(theme::px(224));
     auto* listColumnLayout = new QVBoxLayout(listColumn);
     listColumnLayout->setContentsMargins(0, 0, 0, 0);
@@ -910,13 +915,19 @@ void PrsFilesView::rebuildList()
         auto* layout = new QHBoxLayout(row);
         layout->setContentsMargins(theme::px(14), theme::px(4), theme::px(8), theme::px(4));
         layout->setSpacing(theme::px(6));
-        auto* kind = new QLabel(kindLetter(file.kind));
+        const QString letter = kindLetter(file.kind);
+        auto* kind = new QLabel(letter);
         kind->setObjectName(QStringLiteral("prsFileKind"));
+        kind->setProperty("kind", letter);
         auto* name = new QLabel(baseNameOf(file.path));
         name->setObjectName(QStringLiteral("prsFileName"));
         name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-        auto* counts = new QLabel(file.binary ? tr("binary")
-                                              : QStringLiteral("+%1 -%2").arg(file.additions).arg(file.deletions));
+        auto* counts = new QLabel(file.binary
+                                      ? tr("binary")
+                                      : QStringLiteral("<span style=\"color:#73BD79\">+%1</span> "
+                                                       "<span style=\"color:#E06C75\">-%2</span>")
+                                            .arg(file.additions)
+                                            .arg(file.deletions));
         counts->setObjectName(QStringLiteral("prsFileCounts"));
         layout->addWidget(kind);
         layout->addWidget(name, 1);
