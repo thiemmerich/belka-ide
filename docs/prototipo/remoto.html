@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Belka IDE: Controle remoto pelo celular (protótipo)</title>
+<style>
+  :root {
+    --board: #17181B; --bg: #1E1F22; --panel: #2B2D30; --term: #1E2127; --sel: #343B47;
+    --text: #C8CCD4; --dim: #7F8691; --line: #393B40; --dot: #24262B;
+    --accent: #F2C14E; --accent-hover: #F5CE6E; --on-accent: #1E1F22; --accent-soft: rgba(242,193,78,.18);
+    --working: #3574F0; --blocked: #E5A23B; --done: #73BD79; --idle: #8A919C; --danger: #E06C6C;
+    --night: #141A2E;
+    --mono: "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+    --sans: Inter, "Noto Sans", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--board); color: var(--text); font: 13px var(--sans);
+         background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 22px 22px; }
+  .board { padding: 36px 48px 80px; width: max-content; }
+  .board > header { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+  .board > header svg { width: 40px; height: 40px; }
+  .board > header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  .board > .lead { margin: 0 0 8px; max-width: 860px; color: var(--dim); line-height: 1.55; }
+  .group { margin-top: 48px; }
+  .group > h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .group > h2 i { font-style: normal; background: var(--accent); color: var(--on-accent); border-radius: 50%;
+                  width: 24px; height: 24px; display: grid; place-items: center; font-size: 13px; }
+  .group > p { margin: 0 0 20px 34px; color: var(--dim); max-width: 820px; line-height: 1.5; }
+  .row { display: flex; gap: 44px; align-items: flex-start; }
+  .frame h3 { margin: 0 0 10px; font-size: 12.5px; font-weight: 600; color: var(--text); text-transform: uppercase; letter-spacing: .05em; }
+  .frame .why { margin: 14px 0 0; max-width: 406px; background: var(--panel); border: 1px solid var(--line);
+                border-left: 3px solid var(--accent); border-radius: 4px; padding: 10px 12px; color: var(--dim); line-height: 1.5; font-size: 12px; }
+  .frame .why b { color: var(--text); }
+  .frame.wide .why { max-width: 900px; }
+
+  .btn { border: 1px solid transparent; border-radius: 6px; padding: 7px 14px; font: inherit; font-weight: 600; cursor: pointer;
+         background: var(--accent); color: var(--on-accent); }
+  .btn:hover { background: var(--accent-hover); }
+  .btn.ghost { background: transparent; color: var(--text); border-color: #5A5E66; font-weight: 400; }
+  .btn.ghost:hover { background: var(--sel); }
+  .btn.danger { background: transparent; color: var(--danger); border-color: var(--danger); font-weight: 400; }
+  .btn.big { padding: 13px 16px; font-size: 15px; width: 100%; border-radius: 10px; }
+  .btn:focus-visible, .key:focus-visible, .opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; background: var(--idle); }
+  .dot.working { background: var(--working); } .dot.blocked { background: var(--blocked); } .dot.done { background: var(--done); }
+
+  /* Janela desktop */
+  .window { width: 900px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+            box-shadow: 0 14px 40px rgba(0,0,0,.5); }
+  .titlebar { height: 34px; background: var(--panel); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+  .titlebar svg { width: 18px; height: 18px; }
+  .titlebar span { color: var(--dim); }
+  .settings { display: grid; grid-template-columns: 190px 1fr; min-height: 560px; }
+  .settings nav { background: var(--panel); border-right: 1px solid var(--line); padding: 14px 8px; }
+  .settings nav b { display: block; padding: 0 10px 10px; font-size: 15px; }
+  .settings nav a { display: block; padding: 7px 10px; border-radius: 4px; color: var(--text); }
+  .settings nav a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .pane { padding: 22px 26px; }
+  .pane h4 { margin: 0 0 4px; font-size: 15px; }
+  .pane .sub { margin: 0 0 16px; color: var(--dim); line-height: 1.5; }
+  .pair { display: grid; grid-template-columns: 216px 1fr; gap: 24px; border: 1px solid var(--line); border-radius: 8px; padding: 18px; background: var(--panel); }
+  .qr { width: 216px; height: 216px; background: #F4EDE1; border-radius: 8px; padding: 12px; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .seg { display: inline-flex; border: 1px solid #5A5E66; border-radius: 6px; overflow: hidden; }
+  .seg span { padding: 6px 14px; cursor: pointer; }
+  .seg span.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .pair label { display: block; color: var(--dim); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; margin: 14px 0 6px; }
+  .pair label:first-child { margin-top: 0; }
+  .code { font: 600 30px var(--mono); letter-spacing: .12em; color: var(--text); }
+  .expire { color: var(--blocked); margin-left: 12px; font-size: 12.5px; }
+  .addr { font: 12.5px var(--mono); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; display: inline-block; }
+  .hint { color: var(--dim); line-height: 1.5; margin: 8px 0 0; font-size: 12px; }
+  .devices { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .devices td { padding: 10px 8px; border-top: 1px solid var(--line); vertical-align: middle; }
+  .devices td small { display: block; color: var(--dim); margin-top: 2px; }
+  .devices td:last-child { text-align: right; }
+  .tag { font-size: 11px; border: 1px solid var(--line); border-radius: 9px; padding: 1px 8px; color: var(--dim); }
+  .tag.live { color: var(--done); border-color: var(--done); }
+  .warn { margin-top: 16px; border: 1px solid var(--blocked); border-radius: 6px; padding: 9px 12px; color: var(--text); background: rgba(229,162,59,.1); line-height: 1.5; }
+
+  /* Celular */
+  .phone { box-sizing: content-box; width: 390px; height: 844px; border: 8px solid #0B0C0E; border-radius: 46px; overflow: hidden;
+           background: var(--bg); position: relative; display: flex; flex-direction: column; font-size: 15px;
+           box-shadow: 0 14px 40px rgba(0,0,0,.55), 0 0 0 1px #33363B; }
+  .sb { flex: none; height: 44px; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 14px; }
+  .sb .ic { display: flex; gap: 6px; align-items: center; }
+  .sb .ic i { display: block; background: var(--text); border-radius: 2px; }
+  .sb .sig { width: 16px; height: 10px; clip-path: polygon(0 100%, 100% 0, 100% 100%); }
+  .sb .wifi { width: 14px; height: 10px; border-radius: 10px 10px 2px 2px !important; }
+  .sb .bat { width: 24px; height: 11px; border-radius: 3px !important; }
+  .url { flex: none; margin: 0 12px 8px; height: 30px; border-radius: 15px; background: var(--panel); color: var(--dim);
+         display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; }
+  .url b { color: var(--text); font-weight: 400; }
+  .top { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 16px 12px; border-bottom: 1px solid var(--line); }
+  .top svg.logo { width: 30px; height: 30px; flex: none; }
+  .top .t { flex: 1; min-width: 0; }
+  .top .t b { display: block; font-size: 16px; }
+  .top .t small { color: var(--dim); font-size: 12px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top .back { font-size: 22px; color: var(--accent); width: 24px; }
+  .bell { position: relative; width: 36px; height: 36px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; }
+  .bell svg { width: 18px; height: 18px; }
+  .bell em { position: absolute; top: -2px; right: -2px; background: var(--blocked); color: #1E1F22; font: 700 10.5px var(--sans); min-width: 17px; height: 17px;
+             border-radius: 9px; display: grid; place-items: center; }
+  .body { flex: 1; min-height: 0; overflow-y: auto; }
+  .body, .term, .keys { scrollbar-width: none; }
+  .pad { padding: 18px 20px; }
+  .center { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 28px 28px 20px; }
+  .center h4 { margin: 18px 0 8px; font-size: 21px; }
+  .center p { margin: 0; color: var(--dim); line-height: 1.5; }
+  .foot { flex: none; padding: 12px 20px 26px; display: flex; flex-direction: column; gap: 10px; }
+  .tabs { flex: none; display: flex; border-top: 1px solid var(--line); background: var(--panel); padding-bottom: 14px; }
+  .tabs span { flex: 1; text-align: center; padding: 10px 0 6px; font-size: 11.5px; color: var(--dim); }
+  .tabs span svg { display: block; width: 20px; height: 20px; margin: 0 auto 3px; }
+  .tabs span.on { color: var(--accent); }
+  .sec { padding: 14px 16px 6px; color: var(--dim); font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; }
+  .item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .item .dot { margin-top: 6px; }
+  .item .m { flex: 1; min-width: 0; }
+  .item .m b { display: block; font-weight: 600; }
+  .item .m small { display: block; color: var(--dim); font-size: 12.5px; margin-top: 2px; }
+  .item .m code { display: block; font: 12px var(--mono); color: var(--dim); margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .chev { color: var(--dim); font-size: 18px; align-self: center; }
+  .item.sel { background: var(--sel); }
+  .item.is-blocked { background: rgba(229,162,59,.1); box-shadow: inset 3px 0 0 var(--blocked); }
+  .item.is-blocked small { color: var(--blocked); }
+  .counts { display: flex; gap: 10px; margin-top: 5px; font-size: 12px; color: var(--dim); }
+  .counts span { display: inline-flex; align-items: center; gap: 5px; }
+  .counts .dot { width: 7px; height: 7px; }
+  .alert { margin: 12px 16px 2px; border-radius: 10px; background: var(--blocked); color: #1E1F22; padding: 11px 14px; display: flex; gap: 10px; align-items: center; font-weight: 600; }
+  .alert small { display: block; font-weight: 400; font-size: 12.5px; }
+  .alert span:last-child { margin-left: auto; font-size: 18px; }
+
+  /* Pareamento */
+  .cam { flex: 1; background: linear-gradient(160deg, #2a2f38, #101216 70%); position: relative; display: grid; place-items: center; }
+  .cam .aim { width: 230px; height: 230px; position: relative; }
+  .cam .aim::before, .cam .aim::after, .cam .aim i::before, .cam .aim i::after { content: ""; position: absolute; width: 44px; height: 44px; border: 4px solid var(--accent); }
+  .cam .aim::before { top: 0; left: 0; border-right: 0; border-bottom: 0; border-radius: 14px 0 0 0; }
+  .cam .aim::after { top: 0; right: 0; border-left: 0; border-bottom: 0; border-radius: 0 14px 0 0; }
+  .cam .aim i::before { bottom: 0; left: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 14px; }
+  .cam .aim i::after { bottom: 0; right: 0; border-left: 0; border-top: 0; border-radius: 0 0 14px 0; }
+  .cam .aim .qr { position: absolute; inset: 34px; width: auto; height: auto; padding: 8px; opacity: .8; transform: rotate(-4deg); }
+  .cam p { position: absolute; left: 0; right: 0; bottom: 26px; text-align: center; margin: 0; color: #fff; }
+  .digits { display: flex; gap: 8px; justify-content: center; margin: 26px 0 10px; }
+  .digits span { width: 46px; height: 58px; border-radius: 10px; border: 1px solid #5A5E66; background: var(--panel); display: grid; place-items: center; font: 600 26px var(--mono); }
+  .digits span.cur { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .digits em { width: 6px; }
+  .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border-top: 1px solid var(--line); flex: none; padding-bottom: 18px; }
+  .numpad span { background: var(--panel); padding: 13px 0; text-align: center; font-size: 22px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 14px 16px; width: 100%; text-align: left; margin-top: 20px; }
+  .card div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13.5px; }
+  .card div span:first-child { color: var(--dim); }
+  .card div span:last-child { font-family: var(--mono); font-size: 12.5px; text-align: right; }
+  .badge { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; font-size: 40px; font-weight: 700; }
+  .badge.ok { background: rgba(115,189,121,.16); color: var(--done); }
+  .badge.err { background: rgba(224,108,108,.14); color: var(--danger); }
+  .badge.wait { background: rgba(229,162,59,.14); color: var(--blocked); }
+  .bigdog { width: 96px; height: 96px; }
+
+  /* Terminal */
+  .state { flex: none; display: flex; align-items: center; gap: 8px; padding: 7px 16px; font-size: 12.5px; color: var(--dim); background: var(--panel); border-bottom: 1px solid var(--line); }
+  .state .ro { margin-left: auto; border: 1px solid var(--line); border-radius: 9px; padding: 1px 8px; font-size: 11px; }
+  .state.blocked { background: var(--blocked); color: #1E1F22; font-weight: 600; border-bottom-color: var(--blocked); }
+  .state.blocked .dot { background: #1E1F22; }
+  .term { flex: 1; min-height: 0; overflow-y: auto; background: var(--term); font: 12px/1.6 var(--mono); padding: 10px 12px; white-space: pre-wrap; word-break: break-word; }
+  .term .u { display: block; background: #2C313A; border-radius: 4px; padding: 2px 8px; margin: 6px -4px; color: #E6E8EC; }
+  .term .a::before { content: "● "; color: var(--text); }
+  .term .tool::before { content: "● "; color: var(--done); }
+  .term .out { color: var(--dim); }
+  .term .w { color: var(--dim); }
+  .term .box { display: block; border: 1px solid var(--blocked); border-radius: 6px; padding: 8px 10px; margin-top: 8px; }
+  .term .box b { color: var(--blocked); }
+  .term .cur { color: var(--accent); }
+  .status { flex: none; background: var(--term); border-top: 1px solid #2C3038; font: 11px var(--mono); color: var(--dim); padding: 5px 12px; }
+  .keys { flex: none; display: flex; gap: 6px; padding: 8px 10px 0; background: var(--panel); overflow-x: auto; }
+  .key { border: 1px solid #5A5E66; background: var(--bg); color: var(--text); border-radius: 6px; padding: 6px 11px; font: 12.5px var(--mono); cursor: pointer; white-space: nowrap; }
+  .key.cmd { color: var(--accent); border-color: var(--accent); }
+  .prompt { flex: none; display: flex; gap: 8px; align-items: flex-end; padding: 8px 10px 22px; background: var(--panel); }
+  .prompt .in { flex: 1; min-height: 42px; border: 1px solid #5A5E66; border-radius: 10px; background: var(--bg); padding: 10px 12px; color: var(--dim); font-size: 14px; }
+  .prompt .in.short { color: var(--text); font-family: var(--mono); }
+  .prompt .btn { height: 42px; border-radius: 10px; }
+  .prompt.off .in { opacity: .55; }
+  .notice { flex: none; padding: 12px 16px; background: var(--panel); border-top: 1px solid var(--line); line-height: 1.5; font-size: 13.5px; }
+  .notice b { color: var(--blocked); }
+  .opts { flex: none; padding: 10px 12px 4px; background: var(--panel); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .opts > small { color: var(--dim); font-size: 12px; }
+  .opt { display: flex; gap: 10px; align-items: center; text-align: left; border: 1px solid #5A5E66; background: var(--bg); color: var(--text); border-radius: 10px; padding: 10px 12px; font: 13.5px var(--sans); cursor: pointer; }
+  .opt i { font: 600 14px var(--mono); font-style: normal; width: 26px; height: 26px; border-radius: 6px; background: var(--sel); display: grid; place-items: center; flex: none; }
+  .opt.on { border-color: var(--accent); background: var(--accent-soft); }
+  .shade { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--panel); border-radius: 20px 20px 0 0; padding: 20px 20px 28px; box-shadow: 0 -10px 30px rgba(0,0,0,.5); }
+  .sheet h4 { margin: 0 0 6px; font-size: 18px; }
+  .sheet p { margin: 0 0 12px; color: var(--dim); line-height: 1.5; font-size: 13.5px; }
+  .sheet pre { margin: 0 0 14px; background: var(--term); border-radius: 8px; padding: 10px 12px; font: 12px/1.55 var(--mono); white-space: pre-wrap; }
+  .sheet .btn + .btn { margin-top: 8px; }
+
+  /* Avisos */
+  .n-time { color: var(--dim); font-size: 12px; white-space: nowrap; align-self: flex-start; }
+  .item.unread .m b::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 8px; vertical-align: 1px; }
+  .switch { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .switch i { width: 40px; height: 24px; border-radius: 12px; background: var(--accent); position: relative; flex: none; }
+  .switch i::after { content: ""; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--on-accent); }
+  .switch i.off { background: #4A4E57; } .switch i.off::after { right: auto; left: 3px; background: var(--text); }
+  .lock { background: radial-gradient(circle at 70% 18%, #24305A, var(--night) 60%); }
+  .lock .clock { text-align: center; padding: 46px 0 34px; }
+  .lock .clock b { display: block; font-size: 76px; font-weight: 300; line-height: 1; color: #fff; }
+  .lock .clock span { color: #C9D0E6; }
+  .push { margin: 0 12px 10px; border-radius: 18px; background: rgba(43,45,48,.86); padding: 12px 14px; display: flex; gap: 12px; }
+  .push svg { width: 36px; height: 36px; flex: none; }
+  .push .m { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.4; }
+  .push .m div { display: flex; justify-content: space-between; color: var(--dim); font-size: 12px; }
+  .push .m b { display: block; color: #fff; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="12 11 104 104">
+    <g fill="#15171A" stroke="#15171A" stroke-width="3.6" stroke-linejoin="round"><circle cx="64" cy="60" r="44.5"/><path d="M32 92 Q64 110 96 92 L96 102 Q64 120 32 102 Z"/></g>
+    <circle cx="64" cy="60" r="42" fill="#23324A"/>
+    <path d="M43 52 C36 40 39 28 48 32 C53 36 53 46 51 54 Z" fill="#C98A55"/>
+    <path d="M85 52 C92 40 89 28 80 32 C75 36 75 46 77 54 Z" fill="#C98A55"/>
+    <ellipse cx="64" cy="63" rx="23" ry="21" fill="#F4EDE1"/>
+    <ellipse cx="55" cy="59" rx="8" ry="7" fill="#C98A55"/>
+    <circle cx="56" cy="60" r="3.2" fill="#2A2522"/><circle cx="72" cy="60" r="3.2" fill="#2A2522"/>
+    <circle cx="57" cy="59" r="1" fill="#FFFFFF"/><circle cx="73" cy="59" r="1" fill="#FFFFFF"/>
+    <ellipse cx="64" cy="72" rx="11" ry="8" fill="#FFFFFF"/>
+    <ellipse cx="64" cy="68.5" rx="4.2" ry="3" fill="#2A2522"/>
+    <path d="M64 71 V74 M59.5 75 Q64 78.5 68.5 75" stroke="#2A2522" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <path d="M32 92 Q64 110 96 92 L96 102 Q64 120 32 102 Z" fill="#3574F0"/>
+    <circle cx="64" cy="60" r="42" fill="#BEE3FF" fill-opacity="0.12" stroke="#E8EEF5" stroke-width="5"/>
+    <path d="M36 44 A32 32 0 0 1 58 25" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z M10 21h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-dev" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 18h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+</svg>
+
+<template id="t-sb"><div class="sb"><span>9:41</span><span class="ic"><i class="sig"></i><i class="wifi"></i><i class="bat"></i></span></div></template>
+<template id="t-tabs-home"><div class="tabs"><span class="on"><svg><use href="#i-home"/></svg>Início</span><span><svg><use href="#i-bell"/></svg>Avisos</span><span><svg><use href="#i-dev"/></svg>Aparelho</span></div></template>
+<template id="t-term">
+<span class="u">&gt; rode os testes da api e corrija o que quebrar</span>
+<span class="a">Vou rodar a suíte da API para ver o estado atual.</span>
+
+<span class="tool">Read(api/src/orders/service.ts)</span>
+<span class="out">  ⎿  Read 142 lines</span>
+
+<span class="tool">Update(api/src/orders/service.ts)</span>
+<span class="out">  ⎿  Updated with 6 additions and 2 removals</span>
+</template>
+
+<div class="board">
+  <header>
+    <svg><use href="#logo"/></svg>
+    <h1>Controle remoto pelo celular</h1>
+  </header>
+  <p class="lead">Protótipo estático para validar o design antes de qualquer código. A página é servida pelo próprio <code>belka-server</code> e abre no navegador do celular, sem aplicativo. O remoto vê os spaces e os agentes, lê a tela de um terminal, manda prompt e avisa quando um agente bloqueia ou conclui. Revisão de diff fica de fora.</p>
+
+  <section class="group">
+    <h2><i>1</i>Desktop: parear aparelho</h2>
+    <p>Configurações ganha a seção "Aparelhos". O pareamento nasce na janela, nunca no celular.</p>
+    <div class="row">
+      <div class="frame wide">
+        <h3>Configurações → Aparelhos</h3>
+        <div class="window">
+          <div class="titlebar"><svg><use href="#logo"/></svg>Belka IDE <span>· Configurações</span></div>
+          <div class="settings">
+            <nav>
+              <b>Configurações</b>
+              <a>Aparência</a><a>Terminal</a><a>Agentes</a><a>Servidor de terminais</a><a class="on">Aparelhos</a><a>Sobre</a>
+            </nav>
+            <div class="pane">
+              <h4>Parear um aparelho</h4>
+              <p class="sub">Leia o QR com a câmera do celular, ou abra o endereço e digite o código. Quem pareia vê e comanda os terminais desta máquina.</p>
+              <div class="pair">
+                <div class="qr" data-qr="1"></div>
+                <div>
+                  <label>Caminho</label>
+                  <div class="seg"><span class="on">Rede local</span><span>Fora de casa</span></div>
+                  <p class="hint"><b style="color:var(--text)">Rede local:</b> o celular conecta direto no belka-server, sem nada de terceiros. Só funciona na mesma rede ou numa VPN.<br><b style="color:var(--text)">Fora de casa:</b> um ponto de encontro público só apresenta os dois lados; o conteúdo passa cifrado de ponta a ponta.</p>
+                  <label>Endereço</label>
+                  <span class="addr">http://192.168.0.24:7717</span>
+                  <label>Código (alternativa ao QR)</label>
+                  <span class="code">482 913</span><span class="expire">expira em 4:59</span>
+                  <p class="hint">O código vale para um aparelho só e some depois de usado.</p>
+                  <div style="margin-top:14px; display:flex; gap:8px"><button class="btn ghost">Gerar novo código</button><button class="btn ghost">Cancelar pareamento</button></div>
+                </div>
+              </div>
+
+              <h4 style="margin-top:26px">Aparelhos pareados</h4>
+              <table class="devices">
+                <tr><td><b>Celular · Chrome no Android</b> <span class="tag live">conectado</span><small>Pareado em 20/12 · último acesso agora · Rede local</small></td><td><button class="btn danger">Revogar</button></td></tr>
+                <tr><td><b>Tablet · Safari no iPadOS</b><small>Pareado em 12/12 · último acesso ontem, 21:14 · Fora de casa</small></td><td><button class="btn danger">Revogar</button></td></tr>
+                <tr><td><b>Notebook · Firefox no Linux</b><small>Pareado em 02/12 · último acesso há 9 dias · Rede local · expira em 21 dias sem uso</small></td><td><button class="btn danger">Revogar</button></td></tr>
+              </table>
+              <div class="warn">Aparelho pareado manda prompt para os agentes, mas não responde diálogo de permissão sozinho. Revogar derruba a sessão na hora.</div>
+            </div>
+          </div>
+        </div>
+        <p class="why"><b>Decisões.</b> O QR e o código só aparecem depois que a pessoa abre esta seção, e expiram em 5 minutos. O QR traz o endereço e a chave; o código de 6 dígitos serve para quando a câmera não ajuda. "Rede local" é o padrão porque não depende de terceiros; "Fora de casa" troca o QR e o endereço pelos do ponto de encontro. Cada aparelho mostra navegador, caminho e último acesso, com Revogar por linha. Aparelho sem uso expira sozinho (30 dias, valor a confirmar). O QR do protótipo é ilustrativo.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="group">
+    <h2><i>2</i>Celular: pareamento</h2>
+    <p>Quatro passos: ler o QR (ou digitar o código), conferir a máquina, confirmar e entrar.</p>
+    <div class="row">
+      <div class="frame">
+        <h3>2a · Ler o QR</h3>
+        <div class="phone" data-sb>
+          <div class="url">belka · <b>192.168.0.24:7717</b></div>
+          <div class="top"><svg class="logo"><use href="#logo"/></svg><div class="t"><b>Parear com a Belka</b><small>Aponte para o QR em Configurações → Aparelhos</small></div></div>
+          <div class="cam"><div class="aim"><i></i><div class="qr" data-qr="1"></div></div><p>Procurando o QR...</p></div>
+          <div class="foot"><button class="btn ghost big">Digitar o código</button></div>
+        </div>
+        <p class="why"><b>Decisão.</b> O caminho mais curto é a câmera do próprio sistema: o QR é um link, e abrir o link já leva à confirmação (2c). Esta tela existe para quem abriu a página pelo endereço. Ver a dúvida sobre câmera em página sem HTTPS na entrega.</p>
+      </div>
+      <div class="frame">
+        <h3>2b · Digitar o código</h3>
+        <div class="phone" data-sb>
+          <div class="url">belka · <b>192.168.0.24:7717</b></div>
+          <div class="top"><span class="back">‹</span><div class="t"><b>Digitar o código</b><small>Os 6 dígitos mostrados na janela da Belka</small></div></div>
+          <div class="body">
+            <div class="digits"><span>4</span><span>8</span><span>2</span><em></em><span>9</span><span class="cur"></span><span></span></div>
+            <p style="text-align:center; color:var(--dim); margin:0">O código expira em 5 minutos.</p>
+          </div>
+          <div class="numpad"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span></span><span>0</span><span>⌫</span></div>
+        </div>
+        <p class="why"><b>Decisão.</b> Seis dígitos em dois grupos, iguais aos da janela. Três tentativas erradas invalidam o código e a janela gera outro, para ninguém adivinhar por força bruta.</p>
+      </div>
+      <div class="frame">
+        <h3>2c · Confirmar</h3>
+        <div class="phone" data-sb>
+          <div class="url">belka · <b>192.168.0.24:7717</b></div>
+          <div class="body">
+            <div class="center">
+              <svg class="bigdog"><use href="#logo"/></svg>
+              <h4>Parear com belka-server em estacao-casa?</h4>
+              <p>Este aparelho vai ver os agentes e mandar prompts para os terminais dessa máquina.</p>
+              <div class="card">
+                <div><span>Máquina</span><span>estacao-casa</span></div>
+                <div><span>Caminho</span><span>Rede local</span></div>
+                <div><span>Este aparelho</span><span>Celular · Chrome</span></div>
+                <div><span>Conferência</span><span>lua · farol · 27</span></div>
+              </div>
+              <p style="margin-top:12px; font-size:12.5px">A janela da Belka mostra as mesmas palavras de conferência. Se forem diferentes, cancele.</p>
+            </div>
+          </div>
+          <div class="foot"><button class="btn big">Parear</button><button class="btn ghost big">Cancelar</button></div>
+        </div>
+        <p class="why"><b>Decisão.</b> A confirmação diz o nome da máquina e o que o aparelho passa a poder fazer. As palavras de conferência saem da chave combinada (como no Magic Wormhole) e aparecem nos dois lados, para a pessoa perceber um intermediário.</p>
+      </div>
+      <div class="frame">
+        <h3>2d · Pareado</h3>
+        <div class="phone" data-sb>
+          <div class="url">belka · <b>192.168.0.24:7717</b></div>
+          <div class="body">
+            <div class="center" style="padding-top:90px">
+              <div class="badge ok">✓</div>
+              <h4>Aparelho pareado</h4>
+              <p>Conectado ao belka-server em <b style="color:var(--text)">estacao-casa</b>. 2 spaces, 5 agentes.</p>
+              <div class="card">
+                <div><span>Avisos</span><span>desligados</span></div>
+              </div>
+              <p style="margin-top:12px; font-size:12.5px">Ligue os avisos para saber quando um agente bloquear ou concluir.</p>
+            </div>
+          </div>
+          <div class="foot"><button class="btn big">Ver os agentes</button><button class="btn ghost big">Ligar avisos</button></div>
+        </div>
+        <p class="why"><b>Decisão.</b> O pedido de permissão de notificação fica num botão, depois do sucesso, e não num diálogo que salta sozinho. A sessão fica guardada no navegador: reabrir a página entra direto no início.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="group">
+    <h2><i>3</i>Celular: início e agente (telas 3 e 4)</h2>
+    <p>A mesma árvore da lateral do Console: spaces e, dentro do space, os agentes.</p>
+    <div class="row">
+      <div class="frame">
+        <h3>3 · Início</h3>
+        <div class="phone" data-sb>
+          <div class="top"><svg class="logo"><use href="#logo"/></svg><div class="t"><b>Belka</b><small>estacao-casa · Rede local · conectado</small></div><div class="bell"><svg><use href="#i-bell"/></svg><em>1</em></div></div>
+          <div class="body">
+            <div class="alert"><div>1 agente aguardando permissão<small>agent-api · demo-app · há 2 min</small></div><span>›</span></div>
+            <div class="sec">Spaces</div>
+            <div class="item sel"><span class="dot blocked"></span><div class="m"><b>demo-app</b><small>feat/pedidos</small>
+              <div class="counts"><span><i class="dot working"></i>1 trabalhando</span><span><i class="dot blocked"></i>1 bloqueado</span><span><i class="dot done"></i>1 concluído</span></div></div></div>
+            <div class="item"><span class="dot working"></span><div class="m"><b>site</b><small>main</small>
+              <div class="counts"><span><i class="dot working"></i>1 trabalhando</span><span><i class="dot blocked"></i>0 bloqueados</span><span><i class="dot done"></i>0 concluídos</span></div></div><span class="chev">›</span></div>
+            <div class="sec">Agentes de demo-app</div>
+            <div class="item is-blocked"><span class="dot blocked"></span><div class="m"><b>agent-api</b><small>claude · bloqueado · aguardando permissão</small><code>Do you want to proceed?</code></div><span class="chev">›</span></div>
+            <div class="item"><span class="dot working"></span><div class="m"><b>agent-web</b><small>claude · trabalhando · 3 alterações</small><code>● Ajustando o formulário de login...</code></div><span class="chev">›</span></div>
+            <div class="item"><span class="dot done"></span><div class="m"><b>agent-docs</b><small>claude · concluído · 2 alterações</small><code>* Worked for 4m 12s</code></div><span class="chev">›</span></div>
+            <div class="item"><span class="dot"></span><div class="m"><b>Term</b><small>shell · ocioso</small><code>$</code></div><span class="chev">›</span></div>
+          </div>
+          <div data-tabs></div>
+        </div>
+        <p class="why"><b>Decisões.</b> Bolinha do space segue o estado mais urgente (bloqueado vence trabalhando). Os contadores repetem os da barra superior da janela. O bloqueado aparece duas vezes: na faixa laranja do topo, que vale para qualquer space, e com fundo e borda laranja na lista. Cada agente mostra a última linha da tela, cortada em uma linha. Sem barra de endereço: a página instalada na tela inicial abre em tela cheia.</p>
+      </div>
+      <div class="frame">
+        <h3>4 · Agente (terminal só leitura)</h3>
+        <div class="phone" data-sb>
+          <div class="top"><span class="back">‹</span><div class="t"><b>agent-web</b><small>demo-app · feat/login · 3 alterações</small></div><div class="bell"><svg><use href="#i-bell"/></svg><em>1</em></div></div>
+          <div class="state"><span class="dot working"></span>trabalhando há 1m 40s<span class="ro">somente leitura</span></div>
+          <div class="term"><span class="u">&gt; o botão de entrar fica desabilitado depois de um erro, corrija</span>
+<span class="a">Vou olhar o formulário de login e o estado do botão.</span>
+
+<span class="tool">Read(web/src/login/LoginForm.tsx)</span>
+<span class="out">  ⎿  Read 96 lines</span>
+
+<span class="a">O estado `submitting` não volta para false quando a chamada falha. Vou mover para um finally.</span>
+
+<span class="tool">Update(web/src/login/LoginForm.tsx)</span>
+<span class="out">  ⎿  Updated with 4 additions and 3 removals</span>
+
+<span class="tool">Bash(npm run test -- login)</span>
+<span class="out">  ⎿  Tests: 12 passed, 12 total</span>
+
+<span class="w">* Ajustando o formulário de login... (1m 40s · esc to interrupt)</span>
+
+<span class="u">&gt; <span class="cur">▌</span></span></div>
+          <div class="status">feat/login · 3 arquivos alterados · rolagem livre ↑</div>
+          <div class="keys"><button class="key">Esc</button><button class="key">Ctrl+C</button><button class="key">↑</button><button class="key">↓</button><button class="key">Enter</button><button class="key cmd">/clear</button></div>
+          <div class="prompt"><div class="in">Mandar prompt para agent-web</div><button class="btn">Enviar</button></div>
+        </div>
+        <p class="why"><b>Decisões.</b> A tela é texto lido do servidor, não um terminal vivo: não há teclado solto escrevendo no pty. O que o remoto envia é só o prompt (texto e Enter, como o <code>agent.prompt</code>) e os atalhos da fileira. <code>/clear</code> fica separado em amarelo e pede confirmação, porque apaga a conversa. Rolar para cima pausa o acompanhamento; um botão "ir para o fim" volta.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="group">
+    <h2><i>5</i>Celular: agente bloqueado (escolher A ou B)</h2>
+    <p>A decisão 4 diz que a IDE só avisa e que quem responde é a pessoa, digitando no terminal. As duas variantes mantêm a faixa laranja e o diálogo lido do terminal; muda como a resposta sai do celular. Em nenhuma delas o remoto responde sozinho, e prompt livre para agente bloqueado continua recusado.</p>
+    <div class="row">
+      <div class="frame">
+        <h3>5A · Só aviso</h3>
+        <div class="phone" data-sb>
+          <div class="top"><span class="back">‹</span><div class="t"><b>agent-api</b><small>demo-app · feat/pedidos · 2 alterações</small></div></div>
+          <div class="state blocked"><span class="dot"></span>Aguardando permissão · há 2 min</div>
+          <div class="term" data-term><span class="box"><b>Bash command</b>
+
+  npm run test -- orders
+  Run the orders test suite
+
+Do you want to proceed?
+<span class="cur">❯ 1. Yes</span>
+  2. Yes, and don't ask again for npm run test commands in this project
+  3. No, and tell Claude what to do differently (esc)</span></div>
+          <div class="notice"><b>O agente espera uma resposta sua.</b><br>Responda no computador, ou digite abaixo o número da opção. O remoto não escolhe por você.</div>
+          <div class="keys"><button class="key">Esc</button></div>
+          <div class="prompt"><div class="in short">2<span class="cur">▌</span></div><button class="btn">Enviar</button></div>
+        </div>
+        <p class="why"><b>Variante A, ao pé da letra da decisão 4.</b> Sem botão de opção. A caixa aceita só o número de uma opção do diálogo (1, 2 ou 3) e Esc; qualquer outro texto é recusado com <code>agent_blocked</code>. É a pessoa digitando a resposta, como faria no terminal. Custo: digitar um número no teclado do celular é um passo a mais, e fácil de errar.</p>
+      </div>
+      <div class="frame">
+        <h3>5B · Botões com as opções</h3>
+        <div class="phone" data-sb>
+          <div class="top"><span class="back">‹</span><div class="t"><b>agent-api</b><small>demo-app · feat/pedidos · 2 alterações</small></div></div>
+          <div class="state blocked"><span class="dot"></span>Aguardando permissão · há 2 min</div>
+          <div class="term" data-term><span class="box"><b>Bash command</b>
+
+  npm run test -- orders
+  Run the orders test suite
+
+Do you want to proceed?
+<span class="cur">❯ 1. Yes</span>
+  2. Yes, and don't ask again for npm run test commands in this project
+  3. No, and tell Claude what to do differently (esc)</span></div>
+          <div class="opts">
+            <small>Opções lidas do diálogo. Cada toque pede confirmação.</small>
+            <button class="opt"><i>1</i>Yes</button>
+            <button class="opt"><i>2</i>Yes, and don't ask again for npm run test commands in this project</button>
+            <button class="opt"><i>3</i>No, and tell Claude what to do differently</button>
+          </div>
+          <div class="prompt off"><div class="in">Prompt indisponível enquanto bloqueado</div><button class="btn ghost">Enviar</button></div>
+        </div>
+        <p class="why"><b>Variante B, exceção nova à decisão 4.</b> Os botões repetem o texto exato das opções do diálogo, na mesma ordem e no idioma do agente. Nenhum vem destacado como padrão. É o mesmo raciocínio do botão Confiar (19/12): a IDE manda a tecla só quando a pessoa toca. Se for a escolhida, a decisão 4 ganha mais uma exceção escrita.</p>
+      </div>
+      <div class="frame">
+        <h3>5B · Confirmação do toque</h3>
+        <div class="phone" data-sb>
+          <div class="top"><span class="back">‹</span><div class="t"><b>agent-api</b><small>demo-app · feat/pedidos · 2 alterações</small></div></div>
+          <div class="state blocked"><span class="dot"></span>Aguardando permissão · há 2 min</div>
+          <div class="term" data-term><span class="box"><b>Bash command</b>
+
+  npm run test -- orders
+  Run the orders test suite
+
+Do you want to proceed?</span></div>
+          <div class="opts">
+            <button class="opt"><i>1</i>Yes</button>
+            <button class="opt on"><i>2</i>Yes, and don't ask again for npm run test commands in this project</button>
+          </div>
+          <div class="shade"></div>
+          <div class="sheet">
+            <h4>Responder 2 a agent-api?</h4>
+            <p>Você está respondendo ao diálogo de permissão do agente. Isto vale como se fosse digitado no terminal.</p>
+<pre>Bash: npm run test -- orders
+
+2. Yes, and don't ask again for npm run test
+   commands in this project</pre>
+            <button class="btn big">Enviar resposta 2</button>
+            <button class="btn ghost big">Cancelar</button>
+          </div>
+        </div>
+        <p class="why"><b>Decisão.</b> A confirmação repete o comando e a opção inteira, para o toque nunca aprovar algo que a pessoa não leu. Se o diálogo mudar entre o toque e a confirmação (o agente pediu outra coisa), o envio é recusado e a tela recarrega. Diálogo que o servidor não souber ler cai na variante A.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="group">
+    <h2><i>6</i>Celular: notificações</h2>
+    <p>Dois avisos apenas: agente bloqueou e agente concluiu.</p>
+    <div class="row">
+      <div class="frame">
+        <h3>6a · Lista de avisos</h3>
+        <div class="phone" data-sb>
+          <div class="top"><svg class="logo"><use href="#logo"/></svg><div class="t"><b>Avisos</b><small>estacao-casa</small></div></div>
+          <div class="body">
+            <div class="switch"><span>Avisar quando um agente bloquear</span><i></i></div>
+            <div class="switch"><span>Avisar quando um agente concluir</span><i></i></div>
+            <div class="switch"><span>Mostrar o comando na notificação</span><i class="off"></i></div>
+            <div class="sec">Hoje</div>
+            <div class="item is-blocked unread"><span class="dot blocked"></span><div class="m"><b>agent-api aguardando permissão</b><small>demo-app · Bash command</small></div><span class="n-time">9:39</span></div>
+            <div class="item unread"><span class="dot done"></span><div class="m"><b>agent-docs concluiu</b><small>demo-app · Worked for 4m 12s · 2 alterações</small></div><span class="n-time">9:31</span></div>
+            <div class="item"><span class="dot done"></span><div class="m"><b>agent-web concluiu</b><small>site · Worked for 11m 03s · 5 alterações</small></div><span class="n-time">8:52</span></div>
+            <div class="item"><span class="dot blocked"></span><div class="m"><b>agent-web aguardou permissão</b><small>site · respondido no computador às 8:40</small></div><span class="n-time">8:38</span></div>
+            <div class="sec">Ontem</div>
+            <div class="item"><span class="dot done"></span><div class="m"><b>agent-api concluiu</b><small>demo-app · Worked for 2m 47s · 1 alteração</small></div><span class="n-time">21:10</span></div>
+          </div>
+          <div class="tabs"><span><svg><use href="#i-home"/></svg>Início</span><span class="on"><svg><use href="#i-bell"/></svg>Avisos</span><span><svg><use href="#i-dev"/></svg>Aparelho</span></div>
+        </div>
+        <p class="why"><b>Decisões.</b> Os interruptores ficam no topo da própria lista, sem tela de ajustes separada. Bloqueio já resolvido muda de texto ("respondido no computador") e perde o fundo laranja. Tocar num aviso abre o agente.</p>
+      </div>
+      <div class="frame">
+        <h3>6b · Notificação do sistema</h3>
+        <div class="phone lock" data-sb>
+          <div class="body">
+            <div class="clock"><span>terça-feira, 22 de dezembro</span><b>9:41</b></div>
+            <div class="push"><svg><use href="#logo"/></svg><div class="m"><div><span>Belka</span><span>agora</span></div><b>agent-api aguardando permissão</b>demo-app · toque para ver o pedido</div></div>
+            <div class="push"><svg><use href="#logo"/></svg><div class="m"><div><span>Belka</span><span>há 10 min</span></div><b>agent-docs concluiu</b>demo-app · 2 alterações</div></div>
+          </div>
+        </div>
+        <p class="why"><b>Decisões.</b> A notificação não traz o comando nem botão de resposta: na tela bloqueada só aparecem o agente, o space e o tipo do aviso (o comando é opcional, desligado por padrão). Responder exige abrir a página e passar pela tela 5. Notificação do sistema numa página web depende de Web Push; ver a dúvida na entrega.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="group">
+    <h2><i>7</i>Celular: aparelho revogado e sessão expirada</h2>
+    <p>Os dois casos levam ao mesmo lugar: parear de novo pela janela.</p>
+    <div class="row">
+      <div class="frame">
+        <h3>7a · Aparelho revogado</h3>
+        <div class="phone" data-sb>
+          <div class="url">belka · <b>192.168.0.24:7717</b></div>
+          <div class="body">
+            <div class="center" style="padding-top:80px">
+              <div class="badge err">!</div>
+              <h4>Este aparelho foi revogado</h4>
+              <p>O acesso a <b style="color:var(--text)">estacao-casa</b> foi retirado na janela da Belka. Nenhum agente foi encerrado.</p>
+              <div class="card">
+                <div><span>1</span><span style="font-family:var(--sans)">Abra a Belka no computador</span></div>
+                <div><span>2</span><span style="font-family:var(--sans)">Configurações → Aparelhos</span></div>
+                <div><span>3</span><span style="font-family:var(--sans)">Leia o QR novo com este aparelho</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="foot"><button class="btn big">Parear de novo</button><button class="btn ghost big">Esquecer esta máquina</button></div>
+        </div>
+        <p class="why"><b>Decisão.</b> A revogação derruba a sessão na hora e apaga a chave do aparelho. A tela diz que os agentes continuam vivos, para a pessoa não achar que perdeu trabalho. Não há como pedir acesso daqui: o caminho passa sempre pela janela.</p>
+      </div>
+      <div class="frame">
+        <h3>7b · Sessão expirada</h3>
+        <div class="phone" data-sb>
+          <div class="url">belka · <b>192.168.0.24:7717</b></div>
+          <div class="body">
+            <div class="center" style="padding-top:80px">
+              <div class="badge wait"><svg viewBox="0 0 24 24" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+              <h4>Sessão expirada</h4>
+              <p>Este aparelho ficou 30 dias sem uso e o pareamento venceu. Os agentes de <b style="color:var(--text)">estacao-casa</b> continuam rodando.</p>
+              <div class="card">
+                <div><span>Último acesso</span><span>22/11, 18:05</span></div>
+                <div><span>Venceu em</span><span>22/12, 18:05</span></div>
+              </div>
+              <p style="margin-top:12px; font-size:12.5px">Se o servidor não responde, confira se o computador está ligado e na mesma rede.</p>
+            </div>
+          </div>
+          <div class="foot"><button class="btn big">Parear de novo</button><button class="btn ghost big">Tentar reconectar</button></div>
+        </div>
+        <p class="why"><b>Decisão.</b> Expirar é diferente de revogar: o tom é neutro (laranja, não vermelho) e a tela mostra as datas. "Tentar reconectar" cobre o caso parecido de servidor fora do ar, que não é erro de pareamento.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  document.querySelectorAll('[data-sb]').forEach(p => p.prepend(document.getElementById('t-sb').content.cloneNode(true)));
+  document.querySelectorAll('[data-tabs]').forEach(d => d.replaceWith(document.getElementById('t-tabs-home').content.cloneNode(true)));
+  document.querySelectorAll('[data-term]').forEach(t => {
+    const pre = document.getElementById('t-term').content.cloneNode(true);
+    t.prepend(...[...pre.childNodes].slice(1));
+  });
+
+  function fakeQr(el) {
+    const n = 29, cells = [];
+    let s = 20261222;
+    const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const finder = (x, y) => [[0, 0], [n - 7, 0], [0, n - 7]].some(([fx, fy]) => x >= fx - 1 && x < fx + 8 && y >= fy - 1 && y < fy + 8);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
+      if (!finder(x, y) && rnd() > 0.52) cells.push(`<rect x="${x}" y="${y}" width="1.03" height="1.03"/>`);
+    const eye = (x, y) => `<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#F4EDE1"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3"/>`;
+    el.innerHTML = `<svg viewBox="0 0 ${n} ${n}" fill="#15171A" shape-rendering="crispEdges" role="img" aria-label="QR ilustrativo">${cells.join('')}${eye(0, 0)}${eye(n - 7, 0)}${eye(0, n - 7)}</svg>`;
+  }
+  document.querySelectorAll('[data-qr]').forEach(fakeQr);
+  document.querySelectorAll('.term').forEach(t => { t.scrollTop = t.scrollHeight; });
+</script>
+</body>
+</html>
