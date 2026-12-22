@@ -593,7 +593,7 @@ void TstBelkaBackend::lockedNoteKeepsLockWhenTitleIsSaved()
 
     bool lockOk = false;
     bool locked = false;
-    fixture.agentBackend->setNoteLocked(created.id, true, [&](bool ok, const protocol::Note& note, const QString&) {
+    fixture.agentBackend->setNoteLocked(created, true, [&](bool ok, const protocol::Note& note, const QString&) {
         lockOk = ok;
         locked = note.locked;
     });
@@ -628,7 +628,9 @@ void TstBelkaBackend::setNoteLockedRejectsOutdatedServer()
     bool done = false;
     bool ok = true;
     QString error;
-    agentBackend.setNoteLocked(QStringLiteral("n1"), true, [&](bool result, const protocol::Note&, const QString& text) {
+    protocol::Note target;
+    target.id = QStringLiteral("n1");
+    agentBackend.setNoteLocked(target, true, [&](bool result, const protocol::Note&, const QString& text) {
         done = true;
         ok = result;
         error = text;

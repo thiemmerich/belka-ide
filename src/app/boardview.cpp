@@ -1325,50 +1325,34 @@ void BoardView::refreshPanel()
     d->doneButton->setVisible(note->id != d->freshNoteId);
 }
 
-void BoardView::commitPanel()
+std::optional<protocol::Note> BoardView::panelNote() const
 {
-    d->saveTimer->stop();
     const protocol::Note* note = findNote(d->selectedId);
     if (!note)
-        return;
+        return std::nullopt;
     protocol::Note edited = *note;
     const QString title = d->titleEdit->text().trimmed();
     if (!title.isEmpty())
         edited.title = title;
     edited.body = d->bodyEdit->toPlainText();
-    saveNote(edited);
+    return edited;
+}
+
+void BoardView::commitPanel()
+{
+    d->saveTimer->stop();
+    if (const std::optional<protocol::Note> edited = panelNote())
+        saveNote(*edited);
 }
 
 void BoardView::setNoteLocked(bool locked)
 {
-    const QString noteId = d->selectedId;
-    if (noteId.isEmpty() || !d->backend)
+    d->saveTimer->stop();
+    const std::optional<protocol::Note> edited = panelNote();
+    if (!edited || !d->backend)
         return;
-    d->lockPendingId = noteId;
-    commitPanel();
-    QPointer<BoardView> self(this);
-    d->backend->setNoteLocked(noteId, locked, [self, noteId](bool ok, const protocol::Note& saved, const QString& error) {
-        if (!self)
-            return;
-        if (self->d->lockPendingId == noteId)
-            self->d->lockPendingId.clear();
-        const bool shown = self->d->selectedId == noteId;
-        if (!ok) {
-            emit self->statusMessage(error);
-            if (shown) {
-                const protocol::Note* current = self->findNote(noteId);
-                const QSignalBlocker blocker(self->d->noteLocked);
-                self->d->noteLocked->setChecked(current && current->locked);
-                self->setSaveStatus(tr("Not saved: %1").arg(error), true);
-            }
-            return;
-        }
-        self->upsertNote(saved);
-        if (shown) {
-            const QSignalBlocker blocker(self->d->noteLocked);
-            self->d->noteLocked->setChecked(saved.locked);
-        }
-    });
+    d->lockPendingId = edited->id;
+    saveNote(*edited, locked);
 }
 
 void BoardView::flushEdits()
@@ -1394,12 +1378,12 @@ void BoardView::setSaveStatus(const QString& text, bool error)
     d->saveStatus->setVisible(!text.isEmpty());
 }
 
-void BoardView::saveNote(protocol::Note edited)
+void BoardView::saveNote(protocol::Note edited, std::optional<bool> locked)
 {
     const protocol::Note* current = findNote(edited.id);
     if (!current || !d->backend)
         return;
-    if (sameContent(*current, edited) && !d->unsavedIds.contains(edited.id)) {
+    if (!locked && sameContent(*current, edited) && !d->unsavedIds.contains(edited.id)) {
         if (d->savesInFlight == 0 && edited.id == d->selectedId)
             setSaveStatus(d->lastSaved);
         return;
@@ -1411,12 +1395,19 @@ void BoardView::saveNote(protocol::Note edited)
 
     QPointer<BoardView> self(this);
     const QString noteId = edited.id;
-    d->backend->updateNote(edited, [self, noteId](bool ok, const protocol::Note& saved, const QString& error) {
+    const auto reply = [self, noteId, locked](bool ok, const protocol::Note& saved, const QString& error) {
         if (!self)
             return;
         --self->d->savesInFlight;
         const bool shown = self->d->selectedId == noteId;
+        if (locked && self->d->lockPendingId == noteId)
+            self->d->lockPendingId.clear();
         if (!ok) {
+            if (locked && shown) {
+                const protocol::Note* kept = self->findNote(noteId);
+                const QSignalBlocker blocker(self->d->noteLocked);
+                self->d->noteLocked->setChecked(kept && kept->locked);
+            }
             self->d->unsavedIds.insert(noteId);
             emit self->statusMessage(error);
             if (shown)
@@ -1430,7 +1421,11 @@ void BoardView::saveNote(protocol::Note edited)
         self->d->lastSaved = tr("Changes saved at %1")
                                  .arg(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm")));
         self->setSaveStatus(self->d->lastSaved);
-    });
+    };
+    if (locked)
+        d->backend->setNoteLocked(edited, *locked, reply);
+    else
+        d->backend->updateNote(edited, reply);
 }
 
 void BoardView::setTags(const QStringList& tags)

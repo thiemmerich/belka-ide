@@ -756,9 +756,12 @@ void BelkaBackend::updateNote(const protocol::Note& note, NoteDone done)
             [done](const QJsonObject& response) { finishNote(response, done); });
 }
 
-void BelkaBackend::setNoteLocked(const QString& noteId, bool locked, NoteDone done)
+void BelkaBackend::setNoteLocked(const protocol::Note& note, bool locked, NoteDone done)
 {
-    request(QStringLiteral("note.update"), {{QStringLiteral("noteId"), noteId}, {QStringLiteral("locked"), locked}},
+    QJsonObject params = noteFields(note);
+    params.insert(QStringLiteral("noteId"), note.id);
+    params.insert(QStringLiteral("locked"), locked);
+    request(QStringLiteral("note.update"), params,
             [locked, done](const QJsonObject& response) {
                 finishNote(response, [locked, done](bool ok, const protocol::Note& note, const QString& error) {
                     if (ok && note.locked != locked) {
