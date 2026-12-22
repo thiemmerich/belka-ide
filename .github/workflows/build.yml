@@ -3,6 +3,8 @@ name: build
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: ['release/v*'] # PR aberto pelo CI não dispara pull_request
   workflow_dispatch:
 
 jobs:
@@ -16,6 +18,11 @@ jobs:
       QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge main, as the pull request build does
+        if: github.event_name == 'push'
+        run: git -c user.name=ci -c user.email=ci@localhost merge --no-edit origin/main
       - name: Install dependencies
         run: scripts/install-deps.sh --yes
       - name: Build
