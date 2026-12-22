@@ -1,6 +1,7 @@
 #include "backend/belkabackend.h"
 
 #include "backend/installedtools.h"
+#include "protocol/winsecurity.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -932,6 +933,11 @@ void BelkaBackend::connectSocket()
 
 void BelkaBackend::handleConnected()
 {
+    if (!protocol::serverOwnedByCurrentUser(*m_socket)) {
+        m_socket->abort();
+        emit errorOccurred(QCoreApplication::translate("BelkaBackend", "belka-server pipe is owned by another user"));
+        return;
+    }
     m_connected = true;
     m_warned = false;
     m_outdatedDetail.clear();

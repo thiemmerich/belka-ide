@@ -1,6 +1,7 @@
 #include "server/attach.h"
 
 #include "protocol/protocol.h"
+#include "protocol/winsecurity.h"
 
 #include <QByteArray>
 #include <QCoreApplication>
@@ -91,10 +92,19 @@ void enterConsoleMode()
     }
 }
 
-bool connectSocket(QLocalSocket& socket, const QString& path)
+bool connectSocket(QLocalSocket& socket, const QString& path, QString& error)
 {
     socket.connectToServer(path);
-    return socket.waitForConnected(kConnectTimeoutMs);
+    if (!socket.waitForConnected(kConnectTimeoutMs)) {
+        error = QCoreApplication::translate("CLI", "server does not respond");
+        return false;
+    }
+    if (!protocol::serverOwnedByCurrentUser(socket)) {
+        socket.abort();
+        error = QCoreApplication::translate("CLI", "belka-server pipe is owned by another user");
+        return false;
+    }
+    return true;
 }
 
 bool readLine(QLocalSocket& socket, QByteArray& pending, QByteArray& line)
@@ -143,7 +153,8 @@ bool currentWindowSize(int& cols, int& rows)
 void sendSize(const QString& socketPath, const QString& terminalId, int cols, int rows)
 {
     QLocalSocket socket;
-    if (!connectSocket(socket, socketPath)) {
+    QString error;
+    if (!connectSocket(socket, socketPath, error)) {
         return;
     }
     const QJsonObject params {{QStringLiteral("terminalId"), terminalId},
@@ -191,8 +202,9 @@ int runAttach(const QStringList& arguments)
     const QString socketPath = protocol::defaultSocketPath();
 
     QLocalSocket socket;
-    if (!connectSocket(socket, socketPath)) {
-        return printAttachError(QCoreApplication::translate("CLI", "server does not respond"));
+    QString error;
+    if (!connectSocket(socket, socketPath, error)) {
+        return printAttachError(error);
     }
 
     const QJsonObject params {{QStringLiteral("terminalId"), terminalId}};
