@@ -29,7 +29,10 @@ jobs:
           BRANCH: ${{ steps.prepare.outputs.branch }}
           CONFLICT: ${{ steps.prepare.outputs.conflict }}
         run: |
-          git push origin "$BRANCH"
+          if ! git ls-remote --exit-code --heads origin "refs/heads/$BRANCH" > /dev/null; then
+            # O GITHUB_TOKEN não envia merge que altera workflow; nesse caso o PR sai direto da main
+            git push origin "$BRANCH" || git push origin "origin/main:refs/heads/$BRANCH"
+          fi
           body="Back-merge automático da \`main\` na \`dev\`. Use merge commit, nunca squash."
           if [ "$CONFLICT" = true ]; then
             body="$body

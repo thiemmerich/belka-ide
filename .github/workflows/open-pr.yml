@@ -2,7 +2,7 @@ name: open-pr
 
 on:
   push:
-    branches: ['release/v*', 'feat/**', 'fix/**', 'docs/**', 'chore/**']
+    branches: ['release/v*', 'feat/**', 'fix/**', 'docs/**', 'chore/**', 'prereview/**']
 
 jobs:
   open-pr:
@@ -21,6 +21,11 @@ jobs:
         run: |
           case "$BRANCH" in
             release/*) base=main; title="Release ${BRANCH#release/}" ;;
+            prereview/*)
+              version=${BRANCH#prereview/}
+              base="release/v${version%%-*}"
+              title=$(printf '%s' "$SUBJECT" | head -n 1)
+              ;;
             *) base=dev; title=$(printf '%s' "$SUBJECT" | head -n 1) ;;
           esac
           if [ "$(gh api "repos/$GH_REPO/compare/$base...$BRANCH" --jq .ahead_by)" = 0 ]; then
