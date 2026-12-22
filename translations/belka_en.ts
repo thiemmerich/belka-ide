@@ -280,6 +280,10 @@
         <source>gh is not logged in: run gh auth login</source>
         <translation>gh is not logged in: run gh auth login</translation>
     </message>
+    <message>
+        <source>the person locked this post-it; agents cannot read or change it</source>
+        <translation>the person locked this post-it; agents cannot read or change it</translation>
+    </message>
 </context>
 <context>
     <name>CLI</name>

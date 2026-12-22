@@ -131,6 +131,7 @@ constexpr ErrorText kErrorTexts[] = {
     {"window_only", QT_TRANSLATE_NOOP("BelkaErrors", "only the window can do this")},
     {"outside_board", QT_TRANSLATE_NOOP("BelkaErrors", "outside this terminal's board")},
     {"outside_activities", QT_TRANSLATE_NOOP("BelkaErrors", "outside this terminal's activities")},
+    {"note_locked", QT_TRANSLATE_NOOP("BelkaErrors", "the person locked this post-it; agents cannot read or change it")},
 };
 
 QString translatedError(const char* english, const QString& message)
