@@ -467,6 +467,7 @@ void saveBrief167Shots();
     void readViewCloses();
     void readViewCompleteConcludesNote();
     void readViewFollowsServerChanges();
+    void readViewStartsAtTopForEachNote();
     void doubleClickOnCheckboxConcludesOnce();
     void cardCheckboxShowsHandCursor();
     void queuedCardCheckboxConcludesNote();
@@ -2126,6 +2127,31 @@ void tst_BoardView::readViewFollowsServerChanges()
 
     emit backend.noteDone(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Depois"), QStringLiteral("t1"));
     QVERIFY(!readView->isVisible());
+}
+
+void tst_BoardView::readViewStartsAtTopForEachNote()
+{
+    FakeNotesBackend backend;
+    backend.notes = {makeNote(QStringLiteral("g1"), QStringLiteral("general"), QStringLiteral("Um")),
+                     makeNote(QStringLiteral("g2"), QStringLiteral("general"), QStringLiteral("Dois"))};
+    for (auto& note : backend.notes)
+        note.body = QStringLiteral("linha\n\n").repeated(80);
+    BoardView view;
+    view.resize(1000, 700);
+    view.show();
+    view.setBackend(&backend);
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g1"))->readRequested(QStringLiteral("g1"));
+    auto* bar = view.findChild<QScrollArea*>(QStringLiteral("noteReadScroll"))->verticalScrollBar();
+    QTRY_VERIFY(bar->maximum() > 0);
+    bar->setValue(bar->maximum());
+    const int scrolled = bar->value();
+
+    emit backend.noteChanged(backend.notes.first());
+    QCOMPARE(bar->value(), scrolled);
+
+    view.findChild<QPushButton*>(QStringLiteral("noteReadClose"))->click();
+    emit view.findChild<NoteItem*>(QStringLiteral("note-g2"))->readRequested(QStringLiteral("g2"));
+    QCOMPARE(bar->value(), 0);
 }
 
 void tst_BoardView::doubleClickOnCheckboxConcludesOnce()

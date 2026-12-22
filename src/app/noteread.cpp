@@ -15,6 +15,7 @@
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -128,6 +129,8 @@ void NoteReadView::applyStyleSheet()
 void NoteReadView::showNote(const protocol::Note& note)
 {
     updateNote(note);
+    m_scroll->verticalScrollBar()->setValue(0);
+    m_scroll->horizontalScrollBar()->setValue(0);
     show();
     raise();
     setFocus(Qt::OtherFocusReason);
