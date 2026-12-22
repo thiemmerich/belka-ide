@@ -215,6 +215,18 @@ QString prsStyleSheet()
         QLabel#prCommentBody { color: #C8CCD4; }
         QLabel#prLog { color: #BCBEC4; background: #1E2127; border-radius: 5px; padding: 8px 10px; }
         QWidget#prCode { background: #1E1F22; }
+        QFrame#prsFilesBand { background: #2B2D30; border-bottom: 1px solid #393B40; }
+        QLabel#prsFilesBandTitle { color: #C8CCD4; font-size: 11.5px; font-weight: 600; }
+        QLabel#prsFilesRange, QLabel#prsFilesAhead { color: #7F8691; font-size: 11.5px; }
+        QWidget#prsFilesColumn { background: #2B2D30; border-right: 1px solid #393B40; }
+        QWidget#prsFilesListBody { background: #2B2D30; }
+        QScrollArea#prsFilesList, QScrollArea#prsFilesList > QWidget#qt_scrollarea_viewport { background: #2B2D30; border: none; }
+        QLabel#prsFileFolder { color: #7F8691; font-size: 12px; padding: 6px 8px 2px 8px; }
+        QLabel#prsFileName { color: #DFE1E5; font-size: 12.5px; }
+        QLabel#prsFileKind { color: #7F8691; font-size: 11px; font-weight: 600; }
+        QLabel#prsFileKind[kind="M"], QLabel#prsFileKind[kind="R"] { color: #6F9FF5; }
+        QLabel#prsFileKind[kind="A"], QLabel#prsFileKind[kind="?"] { color: #73BD79; }
+        QLabel#prsFileCounts { color: #7F8691; font-size: 11px; }
         QScrollArea#prsScroll, QScrollArea#prsScroll > QWidget#qt_scrollarea_viewport,
         QWidget#prsListHost, QWidget#prDetail { background: transparent; border: none; }
     )")
