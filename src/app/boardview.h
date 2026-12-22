@@ -82,6 +82,7 @@ private:
     void setSaveStatus(const QString& text, bool error = false);
     void saveNote(protocol::Note edited);
     void setTags(const QStringList& tags);
+    void setNoteLocked(bool locked);
     void setLinks(const QStringList& links);
     void openLink(const QString& link);
     void addNote();

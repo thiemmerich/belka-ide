@@ -218,7 +218,7 @@ QString boardStyleSheet()
         #undoButton { color: %1; font-weight: bold; background: transparent; border: none; padding: 0 2px; }
         #notePanel { background: #2B2D30; border-left: 1px solid #393B40; }
         #notePanelScroll, #notePanelScroll > QWidget, #notePanelContent { background: transparent; }
-        QLabel#fieldLabel, QLabel#noteAuthor, QLabel#noteDates { color: #7F8691; font-size: 11.5px; }
+        QLabel#fieldLabel, QLabel#fieldHint, QLabel#noteAuthor, QLabel#noteDates { color: #7F8691; font-size: 11.5px; }
         #noteTitle { font-weight: bold; font-size: 14px; }
         #noteDoneButton { background: #2E5B3A; color: #FFFFFF; border: none; border-radius: 4px; padding: 6px 14px;
                           font-weight: bold; }
@@ -290,6 +290,8 @@ struct BoardView::Private {
     QLineEdit* titleEdit = nullptr;
     QPlainTextEdit* bodyEdit = nullptr;
     QButtonGroup* colorGroup = nullptr;
+    QCheckBox* noteLocked = nullptr;
+    QString lockPendingId;
     QPushButton* doneButton = nullptr;
     QWidget* tagChips = nullptr;
     QLineEdit* tagInput = nullptr;
@@ -657,6 +659,15 @@ void BoardView::buildPanel()
     }
     colorRow->addStretch(1);
     layout->addLayout(colorRow);
+
+    d->noteLocked = new QCheckBox(tr("Lock for agents"));
+    d->noteLocked->setObjectName(QStringLiteral("noteLocked"));
+    layout->addWidget(d->noteLocked);
+    auto* lockHint = new QLabel(tr("Agents cannot read or change this post-it. Do not use it to store passwords."));
+    lockHint->setObjectName(QStringLiteral("fieldHint"));
+    lockHint->setWordWrap(true);
+    layout->addWidget(lockHint);
+    connect(d->noteLocked, &QCheckBox::clicked, this, [this](bool checked) { setNoteLocked(checked); });
 
     d->queueLabel = new QLabel;
     d->queueLabel->setObjectName(QStringLiteral("queueLabel"));
@@ -1242,6 +1253,10 @@ void BoardView::refreshPanel()
         for (QAbstractButton* button : d->colorGroup->buttons())
             button->setChecked(button->objectName() == QStringLiteral("color-%1").arg(note->color));
     }
+    if (d->lockPendingId != note->id) {
+        const QSignalBlocker blocker(d->noteLocked);
+        d->noteLocked->setChecked(note->locked);
+    }
 
     clearLayout(d->tagChips->layout());
     auto* tagLayout = qobject_cast<QHBoxLayout*>(d->tagChips->layout());
@@ -1322,6 +1337,38 @@ void BoardView::commitPanel()
         edited.title = title;
     edited.body = d->bodyEdit->toPlainText();
     saveNote(edited);
+}
+
+void BoardView::setNoteLocked(bool locked)
+{
+    const QString noteId = d->selectedId;
+    if (noteId.isEmpty() || !d->backend)
+        return;
+    d->lockPendingId = noteId;
+    commitPanel();
+    QPointer<BoardView> self(this);
+    d->backend->setNoteLocked(noteId, locked, [self, noteId](bool ok, const protocol::Note& saved, const QString& error) {
+        if (!self)
+            return;
+        if (self->d->lockPendingId == noteId)
+            self->d->lockPendingId.clear();
+        const bool shown = self->d->selectedId == noteId;
+        if (!ok) {
+            emit self->statusMessage(error);
+            if (shown) {
+                const protocol::Note* current = self->findNote(noteId);
+                const QSignalBlocker blocker(self->d->noteLocked);
+                self->d->noteLocked->setChecked(current && current->locked);
+                self->setSaveStatus(tr("Not saved: %1").arg(error), true);
+            }
+            return;
+        }
+        self->upsertNote(saved);
+        if (shown) {
+            const QSignalBlocker blocker(self->d->noteLocked);
+            self->d->noteLocked->setChecked(saved.locked);
+        }
+    });
 }
 
 void BoardView::flushEdits()
