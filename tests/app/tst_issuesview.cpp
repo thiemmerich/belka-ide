@@ -60,6 +60,23 @@ void installFakeGh(const QString& dir)
                     .arg(dir + QStringLiteral("/list.json"), dir + QStringLiteral("/view.json")));
 }
 
+// Fake gh that answers from the files of the folder it runs in; a "slow-<verb>" file delays that reply.
+void installFolderGh(const QString& dir)
+{
+    writeScript(dir, QStringLiteral("gh"),
+                QStringLiteral("if [ -f \"slow-$2\" ]; then\n  touch started\n  sleep 1\n  cat \"$2.json\"\n"
+                               "  touch finished\nelse\n  cat \"$2.json\"\nfi\n"));
+}
+
+void writeRepo(const QString& folder, const QByteArray& title)
+{
+    const QByteArray issue = "{\"number\":1,\"title\":\"" + title
+        + "\",\"author\":{\"login\":\"octo\"},\"labels\":[],\"createdAt\":\"2026-12-20T10:00:00Z\",\"comments\":[]}";
+    QDir().mkpath(folder);
+    writeFile(folder + QStringLiteral("/list.json"), "[" + issue + "]");
+    writeFile(folder + QStringLiteral("/view.json"), issue);
+}
+
 class FakeNotesBackend : public belka::backend::AgentBackend {
 public:
     explicit FakeNotesBackend(QObject* parent = nullptr) : AgentBackend(parent) {}
@@ -141,6 +158,8 @@ private slots:
     void listsOpenIssues();
     void showsFirstIssueDetail();
     void createsPostItFromIssue();
+    void reloadsWhenTheFolderChanges_data();
+    void reloadsWhenTheFolderChanges();
     void reportsMissingGh();
 
 private:
@@ -217,6 +236,55 @@ void TstIssuesView::createsPostItFromIssue()
     QCOMPARE(status.count(), 1);
     QCOMPARE(status.first().first().toString(), QStringLiteral("Post-it created"));
     QCOMPARE(buttonWithText(view, QStringLiteral("Post-it already created"))->isEnabled(), false);
+}
+
+void TstIssuesView::reloadsWhenTheFolderChanges_data()
+{
+    QTest::addColumn<QString>("slow");
+    QTest::newRow("loaded") << QString();
+    QTest::newRow("late list") << QStringLiteral("list");
+    QTest::newRow("late detail") << QStringLiteral("view");
+}
+
+void TstIssuesView::reloadsWhenTheFolderChanges()
+{
+    QFETCH(QString, slow);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    installFolderGh(dir.path());
+    qputenv("PATH", (dir.path() + QLatin1Char(':') + qgetenv("PATH")).toUtf8());
+    const QString before = dir.path() + QStringLiteral("/before");
+    const QString after = dir.path() + QStringLiteral("/after");
+    writeRepo(before, "Old repository");
+    writeRepo(after, "New repository");
+    if (!slow.isEmpty())
+        writeFile(before + QStringLiteral("/slow-") + slow, "x");
+
+    FakeNotesBackend backend;
+    IssuesView view;
+    view.setBackend(&backend);
+    view.setSnapshot(spaceSnapshot(before));
+    view.selectSpace(QStringLiteral("ws1"));
+    view.setActive(true);
+    if (slow.isEmpty())
+        QTRY_COMPARE_WITH_TIMEOUT(visibleLabels(view, "prDetailTitle").size(), 1, 5000);
+    else
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(before + QStringLiteral("/started")), 5000);
+
+    view.setSnapshot(spaceSnapshot(after));
+    const auto showsNewRepository = [&view] {
+        const QList<QLabel*> titles = visibleLabels(view, "prTitle");
+        const QList<QLabel*> details = visibleLabels(view, "prDetailTitle");
+        return titles.size() == 1 && details.size() == 1 && titles.first()->text() == QStringLiteral("New repository")
+            && details.first()->text() == QStringLiteral("New repository");
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(showsNewRepository(), 5000);
+    if (!slow.isEmpty()) {
+        QVERIFY(!QFile::exists(before + QStringLiteral("/finished")));
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(before + QStringLiteral("/finished")), 5000);
+        QTest::qWait(300);
+        QVERIFY(showsNewRepository());
+    }
 }
 
 void TstIssuesView::reportsMissingGh()

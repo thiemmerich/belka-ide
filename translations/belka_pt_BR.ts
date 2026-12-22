@@ -61,6 +61,10 @@
         <source>belka-server pipe is owned by another user</source>
         <translation>o pipe do belka-server pertence a outro usuário</translation>
     </message>
+    <message>
+        <source>the terminal server is outdated; restart it to change the folder</source>
+        <translation>o servidor de terminais está desatualizado; reinicie-o para trocar a pasta</translation>
+    </message>
 </context>
 <context>
     <name>BelkaErrors</name>
@@ -1637,14 +1641,6 @@
         <translation>Falha ao criar %1: %2</translation>
     </message>
     <message>
-        <source>Space patterns saved</source>
-        <translation>Padrões do space salvos</translation>
-    </message>
-    <message>
-        <source>Failed to save the patterns: %1</source>
-        <translation>Falha ao salvar os padrões: %1</translation>
-    </message>
-    <message>
         <source>No space</source>
         <translation>Nenhum space</translation>
     </message>
@@ -1669,6 +1665,14 @@ Licença MIT.</translation>
     <message>
         <source>The agent of this PR is no longer open</source>
         <translation>O agente deste PR não está mais aberto</translation>
+    </message>
+    <message>
+        <source>Space settings saved</source>
+        <translation>Configurações do space salvas</translation>
+    </message>
+    <message>
+        <source>Failed to save the space settings: %1</source>
+        <translation>Falha ao salvar as configurações do space: %1</translation>
     </message>
 </context>
 <context>
@@ -2598,6 +2602,22 @@ Licença MIT.</translation>
     <message>
         <source>No worktree found</source>
         <translation>Nenhuma worktree encontrada</translation>
+    </message>
+    <message>
+        <source>Space folder</source>
+        <translation>Pasta do space</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Escolher…</translation>
+    </message>
+    <message>
+        <source>Issues and new terminals use this folder. Terminals already open stay where they are.</source>
+        <translation>Issues e terminais novos usam esta pasta. Os terminais já abertos continuam onde estão.</translation>
+    </message>
+    <message>
+        <source>This folder does not exist</source>
+        <translation>Esta pasta não existe</translation>
     </message>
 </context>
 <context>

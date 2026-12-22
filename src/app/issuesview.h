@@ -54,8 +54,9 @@ private:
     struct Private;
 
     void buildUi();
+    void resetContents();
     void loadIssues();
-    void reportListFailure(const QString& space, const QString& cwd, bool missing, const QString& message);
+    void reportListFailure(const QString& cwd, bool missing, const QString& message);
     void showListError(const QString& text);
     void applyIssues(const QList<IssueEntry>& issues);
     void selectIssue(int number);

@@ -490,12 +490,25 @@ bool BelkaBackend::supportsSpaceConfig() const
     return true;
 }
 
-void BelkaBackend::configureSpace(const QString& workspaceId, const QStringList& worktreePatterns, Done done)
+void BelkaBackend::configureSpace(const QString& workspaceId, const QStringList& worktreePatterns, const QString& cwd,
+                                  Done done)
 {
-    request(QStringLiteral("space.configure"),
-            {{QStringLiteral("spaceId"), workspaceId},
-             {QStringLiteral("worktreePatterns"), QJsonArray::fromStringList(worktreePatterns)}},
-            [done, workspaceId](const QJsonObject& response) { finish(response, done, workspaceId); });
+    QJsonObject params {{QStringLiteral("spaceId"), workspaceId},
+                        {QStringLiteral("worktreePatterns"), QJsonArray::fromStringList(worktreePatterns)}};
+    if (!cwd.isEmpty()) {
+        params.insert(QStringLiteral("cwd"), cwd);
+    }
+    request(QStringLiteral("space.configure"), params,
+            [done, workspaceId, cwd](const QJsonObject& response) {
+                if (!cwd.isEmpty() && !response.contains(QStringLiteral("error"))
+                    && resultString(response, QStringLiteral("cwd")) != cwd) {
+                    done(false, workspaceId,
+                         QCoreApplication::translate(
+                             "BelkaBackend", "the terminal server is outdated; restart it to change the folder"));
+                    return;
+                }
+                finish(response, done, workspaceId);
+            });
 }
 
 void BelkaBackend::createTerminal(const QString& workspaceId, const QString& name, const QString& cwd,

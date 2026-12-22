@@ -80,7 +80,7 @@ Terminal { "id": "t3", "spaceId": "s1", "name": "claude", "cwd": "/home/user/src
 | `events.subscribe` | — | `{}`; a partir daí a conexão recebe eventos |
 | `space.create` | `{ "name", "cwd" }` | `Space` |
 | `space.rename` | `{ "spaceId", "name" }` | `Space` |
-| `space.configure` | `{ "spaceId", "worktreePatterns": [string] }` | `Space` |
+| `space.configure` | `{ "spaceId", "worktreePatterns": [string], "cwd"? }` | `Space`; só a janela; sem `cwd`, a pasta não muda; com `cwd`, precisa ser o caminho absoluto de uma pasta existente (`space_folder_missing`, e nada é gravado), validado só quando a pasta muda; os terminais existentes mantêm a pasta deles |
 | `space.close` | `{ "spaceId" }` | `{}`; encerra os terminais dele e apaga os post-its do quadro dele |
 | `terminal.create` | `{ "spaceId", "name"?, "cwd"?, "command"?: ["claude"], "cols"?: 120, "rows"?: 40 }` | `Terminal`; o terminal sempre roda o shell do usuário (`$SHELL`); com `command`, a linha é digitada nesse shell interativo logo depois de subir, e o programa sai de volta ao prompt; sem `cwd`, a do space; conexão identificada sem `command` usa `["claude"]`; só a janela e o manager do space (ver *Manager do space*) |
 | `terminal.rename` | `{ "terminalId", "name" }` | `Terminal` |

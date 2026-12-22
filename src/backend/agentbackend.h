@@ -41,9 +41,11 @@ public:
     virtual void createSpace(const QString& name, const QString& cwd, Done done) = 0;
     virtual void renameSpace(const QString& workspaceId, const QString& name, Done done) = 0;
     virtual bool supportsSpaceConfig() const { return false; }
-    virtual void configureSpace(const QString& workspaceId, const QStringList& worktreePatterns, Done done)
+    virtual void configureSpace(const QString& workspaceId, const QStringList& worktreePatterns,
+                                const QString& cwd, Done done)
     {
         Q_UNUSED(worktreePatterns);
+        Q_UNUSED(cwd);
         done(false, workspaceId, QCoreApplication::translate("AgentBackend", "not supported on this server"));
     }
     virtual void createTerminal(const QString& workspaceId, const QString& name, const QString& cwd,
