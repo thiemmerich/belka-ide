@@ -1,6 +1,6 @@
 # Controle remoto: a Belka pelo celular
 
-Proposto em 22/12/2026 (post-it n6). Protótipo local em `docs/prototipo/remoto.html` (abre direto no navegador). A ideia original está em `docs/proximas-features.md`.
+Proposto e aprovado em 22/12/2026 (post-it n6). Protótipo local em `docs/prototipo/remoto.html` (abre direto no navegador). A ideia original está em `docs/proximas-features.md`.
 
 ## O problema
 
@@ -8,9 +8,10 @@ Os agentes continuam trabalhando com a janela fechada, mas a pessoa só sabe o q
 
 ## O que é
 
-- **Uma página servida pelo `belka-server`**, por HTTPS, com as ferramentas da janela em abas no rodapé: **Console**, **Git**, **PRs**, **Issues**, **Post-its** e um **Menu** mínimo (trocar de space, sair).
+- **Uma página servida pelo `belka-server`**, por HTTPS, com as ferramentas da janela em abas no rodapé: **Console**, **Git**, **PRs**, **Issues**, **Post-its** e um **Menu** mínimo (sair deste aparelho).
 - **Um app de celular**, casca fina em Capacitor (MIT), que abre essa página numa WebView. A mesma página abre num navegador comum, como plano B.
-- **Console** é a única aba que envia alguma coisa:
+- **Um space por vez:** o topo traz o nome do space com um seletor, que vale para todas as abas. Bloqueado em outro space aparece na faixa laranja do topo, no sino e numa marca no seletor; o do próprio space, só destacado na lista.
+- **Console** é a aba de onde a pessoa fala com os agentes:
   - lista dos agentes e do shell do space, com o estado e a última linha da tela;
   - terminal do agente com prompt, teclas soltas (Esc, Ctrl+C, setas, Enter) e `/clear`, que pede confirmação;
   - o shell comum (`Term`) aceita comando, igual ao agente;
@@ -18,8 +19,8 @@ Os agentes continuam trabalhando com a janela fechada, mas a pessoa só sabe o q
 - **Git, Issues e Post-its são só leitura:**
   - Git: alterações por agente e diff unificado. Sem caixa de revisado, sem comentário, sem envio de revisão, sem Aprovar. O lado a lado fica na janela.
   - Issues: as abertas do repositório do space, sem filtro; detalhe com descrição e comentários. Sem "Criar post-it".
-  - Post-its: seções Priorizados (com a posição na fila) e Ideias; detalhe com o corpo em markdown. Sem criar, editar, ordenar nem concluir.
-- **PRs:** lista com CI, revisão, conflito e comentários novos; detalhe com Resumo e Comentários. Arquivos e Commits ficam na janela. Merge e aprovação continuam no GitHub.
+  - Post-its: seções Priorizados (com a posição na fila) e Ideias, com quem assumiu e sem os concluídos; detalhe com o corpo em markdown. Sem criar, editar, ordenar nem concluir.
+- **PRs são só leitura mais "Enviar ao agente":** lista com CI, revisão, conflito e comentários novos; detalhe com Resumo e Comentários. **Enviar ao agente** manda o job que falhou e os comentários novos ao agente dono, como na janela. Arquivos e Commits ficam na janela. Merge e aprovação continuam no GitHub.
 - **Avisos:** agente bloqueou e agente concluiu. Abrem pelo sino do topo, sem aba própria.
 - **Atividades fica fora.**
 
@@ -42,7 +43,7 @@ Tudo roda no `belka-server`, que vive com a janela fechada.
 - **HTTP mínimo próprio** para servir a página (arquivos estáticos embutidos no binário) e **Qt WebSockets** para a conexão viva. O módulo `WebSockets` do Qt entra como dependência nova do servidor.
 - **Terminal na página com xterm.js** (MIT), alimentado pelo mesmo fluxo de bytes que a janela recebe no modo terminal. A entrada do celular não vai tecla a tecla ao pty: sai como prompt (texto e Enter, como o `agent.prompt`) ou como tecla solta da fileira.
 - A porta só abre depois do primeiro pareamento e fecha quando não sobra aparelho pareado.
-- O que o aparelho pode fazer é uma lista fechada, menor que a da janela: ler o estado, ler a tela, mandar prompt e tecla, ler Git, PRs, issues e post-its. Abrir, fechar, reiniciar terminal e mexer em configuração continuam só da janela.
+- O que o aparelho pode fazer é uma lista fechada, menor que a da janela: ler o estado, ler a tela, mandar prompt e tecla, ler Git, PRs, issues e post-its, e enviar ao agente o que falhou num PR. Abrir, fechar, reiniciar terminal e mexer em configuração continuam só da janela.
 
 ## Pareamento
 
@@ -84,11 +85,6 @@ Erros novos com código estável, que a página traduz: `device_revoked`, `devic
 3. **Git só leitura:** o servidor passa a usar o `belka_git` (`src/git`, biblioteca estática) para calcular as alterações e o diff da worktree informada.
 4. **PRs, Issues e Post-its:** as issues passam a ser buscadas pelo servidor, e a janela também lê de lá, como já faz com os PRs.
 5. **Fora de casa:** até lá, uma VPN (Tailscale, por exemplo) funciona como rede local, sem nada a fazer na Belka. Depois, um ponto de encontro próprio, com o conteúdo cifrado de ponta a ponta.
-
-## Pendente
-
-- **Console, versão 1 ou 2.** O protótipo traz as duas: a versão 1 lista todos os spaces e, embaixo, os agentes do escolhido; a versão 2 mostra um space por vez, com seletor no topo, e avisa do bloqueado em outro space pela faixa laranja, pelo sino e por uma marca no seletor. A pessoa ainda escolhe.
-- **"Enviar ao agente" nos PRs.** Está no protótipo (job que falhou e comentários novos) desde a segunda rodada. Falta confirmar se fica ou se PRs também vira só leitura, como Git.
 
 ## Dúvidas para depois da primeira versão
 

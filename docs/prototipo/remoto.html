@@ -230,8 +230,7 @@
   .later { width: 406px; border: 1px dashed #5A5E66; border-radius: 12px; padding: 20px 22px; color: var(--dim); line-height: 1.6; }
   .later b { color: var(--text); display: block; margin-bottom: 8px; font-size: 14px; }
 
-  /* Terceira rodada: Console em duas versões, Post-its */
-  h3 .ver { background: var(--accent); color: var(--on-accent); border-radius: 4px; padding: 1px 7px; margin-left: 8px; letter-spacing: 0; }
+  /* Terceira rodada: seletor de space, Post-its */
   .spacesel { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #5A5E66; border-radius: 9px; padding: 3px 10px 3px 9px; font-size: 16px; font-weight: 600; }
   .spacesel .dot { width: 8px; height: 8px; }
   .spacesel i { font-style: normal; color: var(--accent); font-size: 12px; }
@@ -418,31 +417,10 @@
 
   <section class="group">
     <h2><i>3</i>Celular: Console</h2>
-    <p>A tela de início é a aba Console. Duas versões lado a lado, para escolher: a Versão 1 lista todos os spaces; a Versão 2 mostra um space por vez, com seletor no topo.</p>
+    <p>A tela de início é a aba Console. Um space por vez, com seletor no topo.</p>
     <div class="row">
       <div class="frame">
-        <h3>3a · Console <span class="ver">Versão 1</span></h3>
-        <div class="phone" data-sb>
-          <div class="top"><svg class="logo"><use href="#logo"/></svg><div class="t"><b>Console</b><small>estacao-casa · Rede local · conectado</small></div><div class="bell"><svg><use href="#i-bell"/></svg><em>1</em></div></div>
-          <div class="body">
-            <div class="alert"><div>1 agente aguardando permissão<small>agent-api · demo-app · há 2 min</small></div><span>›</span></div>
-            <div class="sec">Spaces</div>
-            <div class="item sel"><span class="dot blocked"></span><div class="m"><b>demo-app</b><small>feat/pedidos</small>
-              <div class="counts"><span><i class="dot working"></i>1 trabalhando</span><span><i class="dot blocked"></i>1 bloqueado</span><span><i class="dot done"></i>1 concluído</span></div></div></div>
-            <div class="item"><span class="dot working"></span><div class="m"><b>site</b><small>main</small>
-              <div class="counts"><span><i class="dot working"></i>1 trabalhando</span><span><i class="dot blocked"></i>0 bloqueados</span><span><i class="dot done"></i>0 concluídos</span></div></div><span class="chev">›</span></div>
-            <div class="sec">Agentes de demo-app</div>
-            <div class="item is-blocked"><span class="dot blocked"></span><div class="m"><b>agent-api</b><small>claude · bloqueado · aguardando permissão</small><code>Do you want to proceed?</code></div><span class="chev">›</span></div>
-            <div class="item"><span class="dot working"></span><div class="m"><b>agent-web</b><small>claude · trabalhando · 3 alterações</small><code>● Ajustando o formulário de login...</code></div><span class="chev">›</span></div>
-            <div class="item"><span class="dot done"></span><div class="m"><b>agent-docs</b><small>claude · concluído · 2 alterações</small><code>* Worked for 4m 12s</code></div><span class="chev">›</span></div>
-            <div class="item"><span class="dot"></span><div class="m"><b>Term</b><small>shell · ocioso</small><code>$</code></div><span class="chev">›</span></div>
-          </div>
-          <div data-tabs="console"></div>
-        </div>
-        <p class="why"><b>Versão 1: todos os spaces.</b> A lista de spaces fica em cima e os agentes do space escolhido embaixo. Bolinha do space segue o estado mais urgente (bloqueado vence trabalhando). Os contadores repetem os da barra superior da janela. O bloqueado aparece duas vezes: na faixa laranja do topo, que vale para qualquer space, e com fundo e borda laranja na lista. Cada agente mostra a última linha da tela, cortada em uma linha. O rodapé tem as ferramentas da janela (Console, Git, PRs, Issues, Post-its) e o Menu; Atividades não entra. Custo: com muitos spaces, os agentes ficam abaixo da dobra. O sino abre os avisos.</p>
-      </div>
-      <div class="frame">
-        <h3>3a · Console <span class="ver">Versão 2</span></h3>
+        <h3>3a · Console</h3>
         <div class="phone" data-sb>
           <div class="top"><svg class="logo"><use href="#logo"/></svg><div class="t"><span class="spacesel"><span class="dot blocked"></span>demo-app<i>▼</i></span><small style="margin-top:4px">feat/pedidos · estacao-casa · conectado</small></div><div class="bell"><svg><use href="#i-bell"/></svg><em>1</em></div></div>
           <div class="body">
@@ -455,10 +433,10 @@
           </div>
           <div data-tabs="console"></div>
         </div>
-        <p class="why"><b>Versão 2: um space por vez.</b> O topo traz o nome do space com um seletor; embaixo, só os agentes dele, sem lista de spaces. Os agentes aparecem logo, sem rolar, e o mesmo space vale para Git, PRs, Issues e Post-its (o seletor se repete no topo dessas abas e sai do Menu). O bloqueado do próprio space aparece só na lista, com fundo e borda laranja: a faixa do topo fica para o bloqueado de outro space (ao lado).</p>
+        <p class="why"><b>Decisão de 22/12/2026: um space por vez.</b> O topo traz o nome do space com um seletor; embaixo, só os agentes dele, sem lista de spaces. Os agentes aparecem logo, sem rolar, e o mesmo space vale para Git, PRs, Issues e Post-its (o seletor se repete no topo dessas abas e sai do Menu). O bloqueado do próprio space aparece só na lista, com fundo e borda laranja: a faixa do topo fica para o bloqueado de outro space (ao lado). Cada agente mostra a última linha da tela, cortada em uma linha. O rodapé tem as ferramentas da janela (Console, Git, PRs, Issues, Post-its) e o Menu; Atividades não entra. O sino abre os avisos.</p>
       </div>
       <div class="frame">
-        <h3>3a · Versão 2: bloqueado em outro space, seletor aberto</h3>
+        <h3>3a · Bloqueado em outro space, seletor aberto</h3>
         <div class="phone" data-sb>
           <div class="top"><svg class="logo"><use href="#logo"/></svg><div class="t"><span class="spacesel mark"><span class="dot blocked"></span>site<i>▼</i></span><small style="margin-top:4px">main · estacao-casa · conectado</small></div><div class="bell"><svg><use href="#i-bell"/></svg><em>1</em></div></div>
           <div class="body">
@@ -473,7 +451,7 @@
             <div class="item" style="padding-left:12px; padding-right:12px"><span class="dot working"></span><div class="m"><b>site</b><small>main · 1 trabalhando</small></div><span class="chev" style="color:var(--accent)">✓</span></div>
           </div>
         </div>
-        <p class="why"><b>Como o bloqueado de outro space aparece na Versão 2.</b> Três sinais, do mais discreto ao mais forte: o seletor ganha borda e bolinha laranja; o sino conta o aviso; e a faixa laranja no topo diz o agente e o space, e tocar nela troca de space e abre o agente. No seletor aberto, o space com bloqueado vem primeiro, com fundo laranja. Sem a faixa, a pessoa só descobriria abrindo o seletor.</p>
+        <p class="why"><b>Como o bloqueado de outro space aparece.</b> Três sinais, do mais discreto ao mais forte: o seletor ganha borda e bolinha laranja; o sino conta o aviso; e a faixa laranja no topo diz o agente e o space, e tocar nela troca de space e abre o agente. No seletor aberto, o space com bloqueado vem primeiro, com fundo laranja. Sem a faixa, a pessoa só descobriria abrindo o seletor.</p>
       </div>
     </div>
     <div class="row" style="margin-top:36px">
@@ -536,16 +514,13 @@ dist/assets/index.js   212.30 kB
         <div class="phone" data-sb>
           <div class="top"><svg class="logo"><use href="#logo"/></svg><div class="t"><b>Menu</b><small>estacao-casa · Rede local</small></div><div class="bell"><svg><use href="#i-bell"/></svg><em>1</em></div></div>
           <div class="body">
-            <div class="sec">Space</div>
-            <div class="item sel"><span class="dot blocked"></span><div class="m"><b>demo-app</b><small>feat/pedidos · 4 terminais</small></div><span class="chev" style="color:var(--accent)">✓</span></div>
-            <div class="item"><span class="dot working"></span><div class="m"><b>site</b><small>main · 1 terminal</small></div></div>
             <div class="sec">Este aparelho</div>
             <div class="item"><div class="m"><b>Celular · Chrome</b><small>Pareado com estacao-casa em 22/12 · vence em 22/03 ou com 30 dias sem uso</small></div></div>
             <div class="item danger"><div class="m"><b>Sair deste aparelho</b><small>Apaga a chave daqui e tira o aparelho da lista da janela na hora. Para voltar, pareie de novo.</small></div></div>
           </div>
           <div data-tabs="menu"></div>
         </div>
-        <p class="why"><b>Decisões.</b> Configurações mínimas: trocar de space e sair. "Sair deste aparelho" apaga a chave do celular e remove o aparelho da lista da janela na hora, sem esperar o prazo. Se a Versão 2 do Console for a escolhida, a troca de space sai daqui e fica só no seletor do topo. Aparência, idioma e o resto ficam na janela. A tela "Aparelho" completa fica para outra rodada.</p>
+        <p class="why"><b>Decisões.</b> O Menu traz só este aparelho e a saída. "Sair deste aparelho" apaga a chave do celular e remove o aparelho da lista da janela na hora, sem esperar o prazo. A troca de space fica só no seletor do topo. Aparência, idioma e o resto ficam na janela. A tela "Aparelho" completa fica para outra rodada.</p>
       </div>
     </div>
   </section>
