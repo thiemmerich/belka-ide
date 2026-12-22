@@ -194,7 +194,7 @@ void NoteReadView::layoutCard()
     const int textWidth = cardWidth - 2 * theme::px(20) - theme::px(10);
     const int contentHeight = 2 * theme::px(20) + m_title->heightForWidth(textWidth) + theme::px(12)
                               + m_body->heightForWidth(textWidth);
-    const int scrollHeight = cardHeight - m_footer->sizeHint().height();
+    const int scrollHeight = qMax(0, cardHeight - m_footer->sizeHint().height());
 
     m_scroll->widget()->setFixedHeight(qMax(contentHeight, scrollHeight));
     m_scroll->setFixedHeight(scrollHeight);
