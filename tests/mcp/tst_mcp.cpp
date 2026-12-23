@@ -459,6 +459,7 @@ private slots:
         const QString instructions = first.value(QStringLiteral("instructions")).toString();
         QVERIFY(instructions.contains(QStringLiteral("done_note")));
         QVERIFY(instructions.contains(QStringLiteral("read_note")));
+        QVERIFY(instructions.contains(QStringLiteral("GitHub issue")));
         QVERIFY(instructions.contains(QStringLiteral("start_activity")));
         QVERIFY(instructions.contains(QStringLiteral("done_activity")));
         QVERIFY(instructions.contains(QStringLiteral("set_worktree")));
