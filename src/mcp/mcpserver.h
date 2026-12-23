@@ -43,6 +43,7 @@ private:
     void dispatchTool(const QString& name, const QJsonObject& args, const Actors& actors, QString* text, bool* isError) const;
     void listNotes(const QString& board, const QJsonObject& args, const Actors& actors, QString* text, bool* isError) const;
     void addNote(const QString& board, const QJsonObject& args, const Actors& actors, QString* text, bool* isError) const;
+    void readNote(const QString& board, const QJsonObject& args, const Actors& actors, QString* text, bool* isError) const;
     void updateNote(const QJsonObject& args, const Actors& actors, QString* text, bool* isError) const;
     void doneNote(const QJsonObject& args, QString* text, bool* isError) const;
     void assignToMe(const QJsonObject& args, const Actors& actors, QString* text, bool* isError) const;
