@@ -59,7 +59,7 @@ Eventos: `note.created`, `note.updated`, `note.done` (com `title` e quem conclui
 
 - Executável `belka-mcp` (stdio), que fala com o socket do servidor. Configurado uma vez no agente (`claude mcp add belka -- belka-mcp`, ou o equivalente de cada ferramenta). Agnóstico: Claude Code, Codex, Gemini e outros falam MCP.
 - Identidade pelo `BELKA_TERMINAL_TOKEN` do ambiente (o mesmo do escopo por space): o MCP só funciona dentro de um terminal da Belka e só enxerga o quadro do próprio space.
-- Ferramentas: `list_notes` (filtro por tag), `add_note`, `update_note`, `done_note` (remove), `assign_to_me` (parâmetro `board`: `space` ou `general`).
+- Ferramentas: `list_notes` (filtro por tag; marca `has text` quem tem corpo), `read_note` (corpo inteiro e links), `add_note`, `update_note`, `done_note` (remove), `assign_to_me` (parâmetro `board`: `space` ou `general`).
 - O texto de cada ferramenta diz ao agente para que serve: anotar pendências em vez de listar no chat, assumir o post-it ao começar e marcar como feito ao entregar.
 
 ## Fora da V3

@@ -23,6 +23,7 @@ using namespace belka;
 namespace {
 
 const QString kToken = QStringLiteral("tok");
+const QString kNoteBody = QStringLiteral("## Ação\n\n- primeiro **item**\n- `código`\n\n    recuo à toa  \n");
 
 QJsonObject lockedObject(const QString& id, const QString& boardId, int queuePosition)
 {
@@ -230,11 +231,15 @@ private:
             second.insert(QStringLiteral("queuePosition"), 2);
             QJsonObject first = noteObject(QStringLiteral("q1"), boardId, QStringLiteral("Próximo"), {});
             first.insert(QStringLiteral("queuePosition"), 1);
+            QJsonObject withText = noteObject(QStringLiteral("n1"), boardId, QStringLiteral("Primeiro"), {QStringLiteral("bug")});
+            withText.insert(QStringLiteral("body"), kNoteBody);
+            withText.insert(QStringLiteral("links"), QJsonArray {QStringLiteral("docs/plano.md"),
+                                                                 QStringLiteral("https://github.com/acme/demo-app/pull/1")});
+            QJsonObject blank = noteObject(QStringLiteral("n2"), boardId, QStringLiteral("Segundo"), {},
+                                           QStringLiteral("t7"), QStringLiteral("t3"));
+            blank.insert(QStringLiteral("body"), QStringLiteral("  \n\t "));
             return resultReply(id, {{QStringLiteral("notes"),
-                                     QJsonArray {noteObject(QStringLiteral("n1"), boardId, QStringLiteral("Primeiro"),
-                                                            {QStringLiteral("bug")}),
-                                                 noteObject(QStringLiteral("n2"), boardId, QStringLiteral("Segundo"), {},
-                                                            QStringLiteral("t7"), QStringLiteral("t3")),
+                                     QJsonArray {withText, blank,
                                                  noteObject(QStringLiteral("n3"), boardId, QStringLiteral("Orfão"), {},
                                                             QStringLiteral("user"), QStringLiteral("t9")),
                                                  lockedObject(QStringLiteral("n4"), boardId, 0),
@@ -453,11 +458,13 @@ private slots:
         QCOMPARE(first.value(QStringLiteral("serverInfo")).toObject().value(QStringLiteral("name")).toString(), QStringLiteral("belka"));
         const QString instructions = first.value(QStringLiteral("instructions")).toString();
         QVERIFY(instructions.contains(QStringLiteral("done_note")));
+        QVERIFY(instructions.contains(QStringLiteral("read_note")));
+        QVERIFY(instructions.contains(QStringLiteral("GitHub issue")));
         QVERIFY(instructions.contains(QStringLiteral("start_activity")));
         QVERIFY(instructions.contains(QStringLiteral("done_activity")));
         QVERIFY(instructions.contains(QStringLiteral("set_worktree")));
         QVERIFY(instructions.contains(QStringLiteral("clear_worktree")));
-        QVERIFY(instructions.size() < 2800);
+        QVERIFY(instructions.size() < 3100);
         for (const char* keyword : {"SendMessage", "FIM", "/clear", "list_agents", "read_agent", "prompt_agent", "open_agent",
                                     "stop_agent", "clear_agent", "dialog", "add_pr", "list_prs", "pr_failure"}) {
             QVERIFY2(instructions.contains(QString::fromUtf8(keyword)), keyword);
@@ -473,7 +480,7 @@ private slots:
             names.append(value.toObject().value(QStringLiteral("name")).toString());
         }
         QCOMPARE(names, (QStringList {QStringLiteral("list_notes"), QStringLiteral("add_note"), QStringLiteral("update_note"),
-                                      QStringLiteral("done_note"), QStringLiteral("assign_to_me"),
+                                      QStringLiteral("read_note"), QStringLiteral("done_note"), QStringLiteral("assign_to_me"),
                                       QStringLiteral("list_activities"), QStringLiteral("add_activity"),
                                       QStringLiteral("start_activity"), QStringLiteral("done_activity"),
                                       QStringLiteral("set_worktree"), QStringLiteral("clear_worktree"),
@@ -1014,7 +1021,65 @@ private slots:
             toolCall(1, QStringLiteral("list_notes"), {{QStringLiteral("tag"), QStringLiteral("bug")}}),
         }, kToken);
         const QString text = resultText(run.replyFor(1).value(QStringLiteral("result")).toObject());
-        QCOMPARE(text, QStringLiteral("[n1] Primeiro · bug · assignee: nobody · author: user"));
+        QCOMPARE(text, QStringLiteral("[n1] Primeiro · bug · assignee: nobody · author: user · has text"));
+    }
+
+    void readNoteReturnsLineLinksAndBodyUntouched()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("read_note"), {{QStringLiteral("id"), QStringLiteral("n1")}}),
+        }, kToken);
+        const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(!result.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(resultText(result),
+                 QStringLiteral("[n1] Primeiro · bug · assignee: nobody · author: user · has text\n"
+                                "Links:\n- docs/plano.md\n- https://github.com/acme/demo-app/pull/1\n\n")
+                     + kNoteBody);
+    }
+
+    void readNoteWithoutBodySaysSo()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("read_note"), {{QStringLiteral("id"), QStringLiteral("n2")}}),
+        }, kToken);
+        QCOMPARE(resultText(run.replyFor(1).value(QStringLiteral("result")).toObject()),
+                 QStringLiteral("[n2] Segundo · no tags · assignee: agent-belka-worker1 (you) · author: agent-belka-worker2\n\nNo body."));
+    }
+
+    void readNoteReadsGeneralBoard()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("read_note"), {{QStringLiteral("id"), QStringLiteral("n1")},
+                                                     {QStringLiteral("board"), QStringLiteral("general")}}),
+        }, kToken);
+        QVERIFY(!run.replyFor(1).value(QStringLiteral("result")).toObject().value(QStringLiteral("isError")).toBool());
+        QCOMPARE(findRequest(QStringLiteral("note.list")).value(QStringLiteral("params")).toObject()
+                     .value(QStringLiteral("boardId")).toString(), QStringLiteral("general"));
+    }
+
+    void readNoteRejectsMissingAndUnknownId()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("read_note"), {}),
+            toolCall(2, QStringLiteral("read_note"), {{QStringLiteral("id"), QStringLiteral("n99")}}),
+        }, kToken);
+        const QJsonObject missing = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(missing.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(resultText(missing), QStringLiteral("id is required"));
+        const QJsonObject unknown = run.replyFor(2).value(QStringLiteral("result")).toObject();
+        QVERIFY(unknown.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(resultText(unknown), QStringLiteral("Note n99 is not on this board. It may have been marked done, "
+                                                     "or be on the other board (`board`: space or general)."));
+    }
+
+    void readNoteRefusesLockedNote()
+    {
+        const Run run = runMcp(BELKA_MCP_PATH, {}, {
+            toolCall(1, QStringLiteral("read_note"), {{QStringLiteral("id"), QStringLiteral("q4")}}),
+        }, kToken);
+        const QJsonObject result = run.replyFor(1).value(QStringLiteral("result")).toObject();
+        QVERIFY(result.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(resultText(result), QStringLiteral("[q4] locked by the person · queue: 3"));
     }
 
     void listNotesShowsTerminalNamesAndYou()
@@ -1027,7 +1092,7 @@ private slots:
             QStringLiteral("[q1] Próximo · queue: 1 · no tags · assignee: nobody · author: user"),
             QStringLiteral("[q2] Depois · queue: 2 · feature · assignee: nobody · author: user"),
             QStringLiteral("[q4] locked by the person · queue: 3"),
-            QStringLiteral("[n1] Primeiro · bug · assignee: nobody · author: user"),
+            QStringLiteral("[n1] Primeiro · bug · assignee: nobody · author: user · has text"),
             QStringLiteral("[n2] Segundo · no tags · assignee: agent-belka-worker1 (you) · author: agent-belka-worker2"),
             QStringLiteral("[n3] Orfão · no tags · assignee: t9 · author: user"),
             QStringLiteral("[n4] locked by the person"),
